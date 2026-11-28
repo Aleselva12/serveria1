@@ -20,3 +20,7 @@ export function splitHash(hash: string): [string, string | undefined] {
   const [page, sub] = hash.replace(/^#/, "").split("/", 2);
   return [page, sub];
 }
+
+export function personalizationSectionFor(hash: string): "aspetto" | "home" {
+  return hash === "#settings/personalizzazione/aspetto" ? "aspetto" : "home";
+}

@@ -40,6 +40,7 @@ import ConversationSidebar from "./components/ConversationSidebar";
 import { uploadAttachment, attachLibraryFile, type Attachment } from "./services/mediaApi";
 import Home from "./components/Home";
 import HomeSettings from "./components/home/HomeSettings";
+import AppearanceSettings from "./components/personalization/AppearanceSettings";
 import {
   HOME_PREFERENCES_KEY, loadHomePreferences, saveHomePreferences, type HomePreferences,
 } from "./services/homePreferences";
@@ -63,7 +64,7 @@ import ModelSettings from "./components/ModelSettings";
 import RuntimeSettingsOverview from "./components/RuntimeSettingsOverview";
 import AgentPermissions from "./components/AgentPermissions";
 import AccountsSettings from "./components/AccountsSettings";
-import { SETTINGS_TABS, isSettingsTab, splitHash, type SettingsTab } from "./components/settingsTabs";
+import { SETTINGS_TABS, isSettingsTab, personalizationSectionFor, splitHash, type SettingsTab } from "./components/settingsTabs";
 import { api, apiBaseUrl } from "./services/api";
 import { useBackend } from "./services/useBackend";
 import { useConversations } from "./services/useConversations";
@@ -145,6 +146,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
     const [requested, sub] = splitHash(window.location.hash);
     return requested === "settings" && isSettingsTab(sub) ? sub : "generale";
   });
+  const [personalizationSection, setPersonalizationSection] = useState(() => personalizationSectionFor(window.location.hash));
   const [homePreferences, setHomePreferences] = useState(loadHomePreferences);
   const [menu, setMenu] = useState(false);
   // Menu badge: unseen alerts plus decisions waiting for the owner.
@@ -192,7 +194,10 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
       const system = systemTabFor(requested, sub);
       if (system) { setPage("system"); setSystemTab(system); return; }
       if (isPage(requested)) setPage(requested);
-      if (requested === "settings") setSettingsTab(isSettingsTab(sub) ? sub : "generale");
+      if (requested === "settings") {
+        setSettingsTab(isSettingsTab(sub) ? sub : "generale");
+        setPersonalizationSection(personalizationSectionFor(window.location.hash));
+      }
     };
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);
@@ -216,7 +221,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
     if (page === "home" || (page === "settings" && settingsTab === "personalizzazione")) {
       window.scrollTo(0, 0);
     }
-  }, [page, settingsTab]);
+  }, [page, settingsTab, personalizationSection]);
 
   function updateHomePreferences(next: HomePreferences) {
     setHomePreferences(next);
@@ -239,6 +244,10 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
       const tab: SettingsTab = isSettingsTab(sub) ? sub : "generale";
       setSettingsTab(tab);
       if (tab !== "generale") suffix = "/" + tab;
+      if (tab === "personalizzazione") {
+        setPersonalizationSection("aspetto");
+        suffix += "/aspetto";
+      }
     }
     if (system) {
       setSystemTab(system);
@@ -396,7 +405,8 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
     }
   }
   const withSidebar = page === "chat";
-  const mainClass = page === "home" ? "home-v2-main" : withSidebar ? "chat-main"
+  const personalizing = page === "settings" && settingsTab === "personalizzazione";
+  const mainClass = personalizing ? "personalization-main" : page === "home" ? "home-v2-main" : withSidebar ? "chat-main"
     : page === "system" && systemTab === "aggiornamenti" ? "updates-main" : "";
   return (
     <div
@@ -822,8 +832,17 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
                 </section>
               </>}
 
-              {settingsTab === "personalizzazione" && (
-                <HomeSettings value={homePreferences} onChange={updateHomePreferences} />
+              {personalizing && (
+                <>
+                  <nav className="personalization-nav" aria-label="Sezioni di personalizzazione">
+                    <a className="v2-control" href="#settings/personalizzazione/aspetto"
+                      aria-current={personalizationSection === "aspetto" ? "page" : undefined}>Aspetto</a>
+                    <a className="v2-control" href="#settings/personalizzazione"
+                      aria-current={personalizationSection === "home" ? "page" : undefined}>Home</a>
+                  </nav>
+                  {personalizationSection === "aspetto" ? <AppearanceSettings />
+                    : <HomeSettings value={homePreferences} onChange={updateHomePreferences} />}
+                </>
               )}
 
               {settingsTab === "modelli" && <section className="section-card settings-panel settings-wide">
