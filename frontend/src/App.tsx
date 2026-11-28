@@ -406,8 +406,8 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
   }
   const withSidebar = page === "chat";
   const personalizing = page === "settings" && settingsTab === "personalizzazione";
-  const mainClass = personalizing ? "personalization-main" : page === "home" ? "home-v2-main" : withSidebar ? "chat-main"
-    : page === "system" && systemTab === "aggiornamenti" ? "updates-main" : "";
+  const mainClass = page === "home" ? "home-v2-main" : withSidebar ? "chat-main"
+    : page === "system" && systemTab === "aggiornamenti" ? "updates-main" : "workspace-v2-main";
   return (
     <div
       className={"app app-" + page + " " + (withSidebar ? "has-sidebar" : "")}
@@ -785,10 +785,12 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
                 </button>
               </div>
 
-              <nav className="settings-tabs" role="tablist" aria-label="Sezioni delle impostazioni">
+              <div className="settings-workspace">
+                <nav className="settings-tabs settings-sections" role="tablist" aria-label="Sezioni delle impostazioni">
                 {SETTINGS_TABS.map(t => <button key={t.id} role="tab" aria-selected={settingsTab === t.id}
                   className={settingsTab === t.id ? "active" : ""} onClick={() => navigate("settings", t.id)}>{t.label}</button>)}
-              </nav>
+                </nav>
+                <div className="settings-content">
 
               {settingsTab === "generale" && <>
                 <div className="settings-status-strip">
@@ -932,6 +934,8 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
                 <LibraryMonitorSettings />
                 <button className="settings-open-link" onClick={()=>navigate("files")}><span><strong>File › Libreria IA</strong><small>Scegli le cartelle da tenere sotto controllo</small></span><ArrowRight size={17}/></button>
               </section>}
+                </div>
+              </div>
             </section>
           )}
         </main>

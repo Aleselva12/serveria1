@@ -7,11 +7,11 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #f3f5f9;
+  background: var(--v2-panel);
   border-radius: 18px;
-  box-shadow: 0 20px 80px #15283d30;
+  box-shadow: 0 20px 80px var(--v2-shadow);
   overflow: hidden;
-  color: #344156;
+  color: var(--v2-text);
 }
 .word-header {
   display: flex;
@@ -19,8 +19,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 18px 22px;
-  background: white;
-  border-bottom: 1px solid #e3e9f2;
+  background: var(--v2-panel);
+  border-bottom: 1px solid var(--v2-border);
 }
 .word-header > div {
   display: flex;
@@ -35,7 +35,7 @@
 }
 .word-header small {
   font-size: 11px;
-  color: #8a98aa;
+  color: var(--v2-muted);
 }
 .word-header button,
 .word-paragraph-tools button,
@@ -44,7 +44,7 @@
   place-items: center;
   border: 0;
   background: transparent;
-  color: #7f90a7;
+  color: var(--v2-muted);
   padding: 7px;
   border-radius: 7px;
 }
@@ -53,9 +53,9 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  background: white;
+  background: var(--v2-panel);
   padding: 10px 18px;
-  border-bottom: 1px solid #e5eaf1;
+  border-bottom: 1px solid var(--v2-border);
 }
 .word-toolbar label {
   display: flex;
@@ -63,7 +63,7 @@
   gap: 8px;
   padding: 9px 12px;
   border-radius: 9px;
-  background: #eef3fb;
+  background: var(--v2-panel);
 }
 .word-toolbar input {
   width: 200px;
@@ -72,29 +72,29 @@
   outline: 0;
   background: none;
   font-size: 12px;
-  color: #344156;
+  color: var(--v2-text);
 }
 .word-toolbar > button {
   display: flex;
   align-items: center;
   gap: 7px;
   font-size: 11px;
-  background: #f4f7fc;
-  color: #536b8b;
-  border: 1px solid #e3eaf4;
+  background: var(--v2-panel);
+  color: var(--v2-muted);
+  border: 1px solid var(--v2-border);
   border-radius: 8px;
   padding: 9px 10px;
 }
 .word-toolbar > button.word-save {
-  background: #dceaff;
-  color: #245c9b;
+  background: var(--v2-raised);
+  color: var(--v2-muted);
 }
 .word-toolbar-spacer {
   flex: 1;
 }
 .word-toolbar small {
   font-size: 10px;
-  color: #8a98aa;
+  color: var(--v2-muted);
 }
 .word-document-scroll {
   overflow: auto;
@@ -102,13 +102,24 @@
   min-height: 0;
   padding: 28px;
 }
+/* Document content stays on paper while editor controls follow the site theme. */
 .word-paper {
+  --v2-bg: #ffffff;
+  --v2-panel: #ffffff;
+  --v2-text: #243248;
+  --v2-muted: #53647a;
+  --v2-link: #245c9b;
+  --v2-accent: #245c9b;
+  --v2-raised: #eef3fb;
+  --v2-border: #bcc9da;
+  color: var(--v2-text);
+  color-scheme: light;
   max-width: 800px;
   margin: auto;
   padding: 48px 58px;
-  background: white;
-  box-shadow: 0 3px 20px #243c5910;
-  border: 1px solid #e5eaf1;
+  background: var(--v2-panel);
+  box-shadow: 0 3px 20px var(--v2-shadow);
+  border: 1px solid var(--v2-border);
   min-height: 100%;
   box-sizing: border-box;
 }
@@ -160,8 +171,8 @@
   opacity: 1;
 }
 .word-paragraph-tools button:hover {
-  background: #eaf2ff;
-  color: #316cae;
+  background: var(--v2-raised);
+  color: var(--v2-muted);
 }
 .word-paragraph textarea,
 .word-new-note textarea {
@@ -169,10 +180,10 @@
   width: 100%;
   min-height: 100px;
   padding: 12px;
-  border: 1px solid #aac7ec;
+  border: 1px solid var(--v2-border);
   border-radius: 7px;
-  background: #fbfdff;
-  color: #344156;
+  background: var(--v2-panel);
+  color: var(--v2-text);
   font-family: inherit;
   font-size: 14px;
   line-height: 1.6;
@@ -183,12 +194,12 @@
   border-radius: 4px;
 }
 .word-empty-line {
-  color: #b5becb;
+  color: var(--v2-text);
   font-size: 12px;
 }
 .word-locked-note {
   font-size: 11px;
-  color: #97a0af;
+  color: var(--v2-muted);
 }
 .word-table-wrap {
   overflow-x: auto;
@@ -199,7 +210,7 @@
   border-collapse: collapse;
 }
 .word-table td {
-  border: 1px solid #dce4ef;
+  border: 1px solid var(--v2-border);
   vertical-align: top;
   padding: 9px 24px 9px 10px;
   min-width: 100px;
@@ -208,19 +219,19 @@
   position: relative;
   margin: 12px 0;
   padding: 12px;
-  border-left: 3px solid #82addf;
+  border-left: 3px solid var(--v2-border);
   border-radius: 7px;
-  background: #f2f7ff;
+  background: var(--v2-panel);
 }
 .word-new-note label {
   display: block;
   font: 11px/1.5 system-ui;
-  color: #7791af;
+  color: var(--v2-muted);
 }
 .word-new-note textarea {
   display: block;
   margin-top: 7px;
-  background: white;
+  background: var(--v2-panel);
 }
 .word-new-note > button {
   position: absolute;
@@ -233,9 +244,9 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 12px 20px;
-  color: #8c99aa;
+  color: var(--v2-muted);
   font-size: 10px;
-  background: white;
+  background: var(--v2-panel);
 }
 .word-footer small {
   font-size: 10px;
@@ -248,17 +259,17 @@
   overflow-wrap: anywhere;
 }
 .word-error {
-  background: #fff0ef;
-  color: #a44e4e;
+  background: var(--v2-panel);
+  color: var(--v2-status-error);
 }
 .word-saved {
-  background: #eaf6f0;
-  color: #4e876c;
+  background: var(--v2-raised);
+  color: var(--v2-status-success);
 }
 .word-loading {
   padding: 30px;
   text-align: center;
-  color: #8c99aa;
+  color: var(--v2-muted);
   font-size: 13px;
 }
 @media (max-width: 650px) {
