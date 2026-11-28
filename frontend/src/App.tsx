@@ -39,6 +39,10 @@ import ChatToolPicker from "./components/ChatToolPicker";
 import ConversationSidebar from "./components/ConversationSidebar";
 import { uploadAttachment, attachLibraryFile, type Attachment } from "./services/mediaApi";
 import Home from "./components/Home";
+import HomeSettings from "./components/home/HomeSettings";
+import {
+  HOME_PREFERENCES_KEY, loadHomePreferences, saveHomePreferences, type HomePreferences,
+} from "./services/homePreferences";
 import NotificationsPage, { HomeNotifications, useInbox, type NotificationsTab } from "./components/Notifications";
 import { useDecisions } from "./components/Decisions";
 import PushSettings from "./components/PushSettings";
@@ -46,7 +50,6 @@ import SystemUpdate from "./components/SystemUpdate";
 import SystemHealth from "./components/SystemHealth";
 import ManagedApplications from "./components/ManagedApplications";
 import { SYSTEM_TABS, systemTabFor, type SystemTab } from "./components/systemTabs";
-import MobileHome from "./components/MobileHome";
 import MobilePhotos from "./components/MobilePhotos";
 import Programmer from "./components/Programmer";
 import Mail from "./components/Mail";
@@ -142,6 +145,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
     const [requested, sub] = splitHash(window.location.hash);
     return requested === "settings" && isSettingsTab(sub) ? sub : "generale";
   });
+  const [homePreferences, setHomePreferences] = useState(loadHomePreferences);
   const [menu, setMenu] = useState(false);
   // Menu badge: unseen alerts plus decisions waiting for the owner.
   const unseen = (useInbox(false).inbox?.unseen ?? 0) + (useDecisions().decisions?.pending ?? 0);
@@ -197,6 +201,27 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
     if (page === "chat" && !history.messagesLoading && (currentChat.messages.length > 0 || sending))
       messagesEnd.current?.scrollIntoView({ block: "end" });
   }, [page, currentChat.id, currentChat.messages.length, history.messagesLoading, sending]);
+
+  useEffect(() => {
+    const syncPreferences = (event: StorageEvent) => {
+      if (event.key === HOME_PREFERENCES_KEY || event.key === null) {
+        setHomePreferences(loadHomePreferences());
+      }
+    };
+    window.addEventListener("storage", syncPreferences);
+    return () => window.removeEventListener("storage", syncPreferences);
+  }, []);
+
+  useEffect(() => {
+    if (page === "home" || (page === "settings" && settingsTab === "personalizzazione")) {
+      window.scrollTo(0, 0);
+    }
+  }, [page, settingsTab]);
+
+  function updateHomePreferences(next: HomePreferences) {
+    setHomePreferences(next);
+    return saveHomePreferences(next);
+  }
 
   const statusLabel = backend.health
     ? "Backend collegato"
@@ -371,6 +396,8 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
     }
   }
   const withSidebar = page === "chat";
+  const mainClass = page === "home" ? "home-v2-main" : withSidebar ? "chat-main"
+    : page === "system" && systemTab === "aggiornamenti" ? "updates-main" : "";
   return (
     <div
       className={"app app-" + page + " " + (withSidebar ? "has-sidebar" : "")}
@@ -477,7 +504,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
             </div>
           </div>
         </header>
-        <main className={"main " + (page === "chat" ? "chat-main" : page === "system" && systemTab === "aggiornamenti" ? "updates-main" : "")}>
+        <main className={"main " + mainClass}>
           {backend.error && !(page === "system" && systemTab === "aggiornamenti") && (
             <div className="connection-error" role="alert">
               <span>{backend.error}</span>
@@ -490,25 +517,12 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
             </div>
           )}
           {page === "home" && (
-            mobileUi ? (
-              <div className="mobile-home-slot">
-                <MobileHome
-                  health={backend.health}
-                  checking={backend.checking}
-                  onRefresh={() => void backend.refresh()}
-                  onNavigate={(next) => navigate(next, next === "settings" ? "notifiche" : "generale")}
-                  onOpenUpdates={() => navigate("updates")}
-                />
-              </div>
-            ) : (
-              <Home
-                health={backend.health}
-                checking={backend.checking}
-                checkedAt={backend.checkedAt}
-                onOpenUpdates={() => navigate("updates")}
-                onOpenHealth={() => navigate("system", "salute")}
-              />
-            )
+            <Home
+              health={backend.health}
+              checking={backend.checking}
+              preferences={homePreferences}
+              onRefresh={() => void backend.refresh()}
+            />
           )}
           {page === "home" && <HomeNotifications onOpenAll={() => { setNotificationsTab("alerts"); navigate("notifications"); }} onOpenDecisions={() => { setNotificationsTab("decisions"); navigate("notifications"); }} />}
           {page === "notifications" && <NotificationsPage key={notificationsTab} initialTab={notificationsTab} onOpenSettings={() => navigate("settings", "notifiche")} onOpenAudio={() => navigate("audio")} />}
@@ -807,6 +821,10 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
                   </div>
                 </section>
               </>}
+
+              {settingsTab === "personalizzazione" && (
+                <HomeSettings value={homePreferences} onChange={updateHomePreferences} />
+              )}
 
               {settingsTab === "modelli" && <section className="section-card settings-panel settings-wide">
                 <div className="settings-section-head">

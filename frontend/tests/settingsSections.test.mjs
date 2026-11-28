@@ -24,10 +24,11 @@ test('settings sub-pages are addressed as #settings/<id> and unknown ids fall ba
   assert.deepEqual(tabs.splitHash('#settings'), ['settings', undefined]);
   assert.deepEqual(tabs.splitHash(''), ['', undefined]);
   assert.equal(tabs.isSettingsTab('notifiche'), true);
+  assert.equal(tabs.isSettingsTab('personalizzazione'), true);
   assert.equal(tabs.isSettingsTab('nope'), false);
   assert.equal(tabs.isSettingsTab(undefined), false);
   assert.deepEqual(tabs.SETTINGS_TABS.map(t => t.label),
-    ['Generale', 'Modelli IA', 'Memoria', 'Account collegati', 'Notifiche', 'Accesso e permessi', 'Libreria IA']);
+    ['Generale', 'Personalizzazione', 'Modelli IA', 'Memoria', 'Account collegati', 'Notifiche', 'Accesso e permessi', 'Libreria IA']);
 });
 
 let mail, calendar;

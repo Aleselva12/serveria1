@@ -1,6 +1,7 @@
 /** Impostazioni sub-pages, addressed as #settings/<id>. */
 export const SETTINGS_TABS = [
   { id: "generale", label: "Generale" },
+  { id: "personalizzazione", label: "Personalizzazione" },
   { id: "modelli", label: "Modelli IA" },
   { id: "memoria", label: "Memoria" },
   { id: "account", label: "Account collegati" },

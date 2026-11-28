@@ -1334,38 +1334,11 @@ body {
 }
 
 /* Server overview, adapted from the Figma performance page. */
-.home-page {
-  max-width: 1380px;
-  margin: auto;
-}
 .system-card {
   background: #fff;
   border: 1px solid #e3e3e3;
   border-radius: 16px;
   box-shadow: none;
-}
-.home-hero {
-  padding: 28px;
-  margin-bottom: 20px;
-}
-.home-hero h1 {
-  font-size: 32px;
-  line-height: 1.2;
-  margin: 0 0 9px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-.home-hero p {
-  color: #4f4f4f;
-  margin: 0;
-  font-size: 15px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.home-hero svg {
-  color: #10b981;
-  flex: none;
 }
 .home-backlog {
   padding: 22px 24px;
@@ -1959,12 +1932,6 @@ body {
   .home-secondary {
     grid-template-columns: 1fr;
   }
-  .home-hero {
-    padding: 20px;
-  }
-  .home-hero h1 {
-    font-size: 25px;
-  }
   .file-toolbar-left,
   .file-toolbar-actions {
     flex-wrap: wrap;
@@ -2172,11 +2139,6 @@ select:disabled {
   text-align: center;
 }
 
-.home-hero > small {
-  display: block;
-  margin-top: 10px;
-  color: #777;
-}
 .home-cpu-chart {
   margin: 18px 0 6px;
 }
@@ -3405,7 +3367,6 @@ select:disabled {
 
 
 /* Cora Mobile PWA */
-.mobile-home-slot,
 .mobile-more-wrap {
   display: none;
 }
@@ -3419,13 +3380,11 @@ select:disabled {
   gap: 14px;
   margin-bottom: 18px;
 }
-.mobile-feature-hero h1,
-.mobile-home h1 {
+.mobile-feature-hero h1 {
   margin: 4px 0;
   font-size: 28px;
 }
 .mobile-feature-hero p,
-.mobile-hero p,
 .mobile-card-copy {
   margin: 4px 0 0;
   color: #6f7874;
@@ -3492,21 +3451,7 @@ select:disabled {
   width: 100%;
 }
 
-/* Keep the update entry point visible and touch-friendly on mobile Home. */
-.mobile-home .mobile-update-button {
-  width: 100%;
-  margin-top: 12px;
-  margin-bottom: 0;
-}
-.mobile-home .mobile-update-help {
-  margin: 7px 2px 16px;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #6f7874;
-}
-
-.mobile-large-dot,
-.mobile-service-row i {
+.mobile-large-dot {
   display: inline-block;
   border-radius: 50%;
 }
@@ -3514,16 +3459,11 @@ select:disabled {
   width: 12px;
   height: 12px;
 }
-.mobile-large-dot.ok,
-.mobile-service-row i.ok {
+.mobile-large-dot.ok {
   background: #20b486;
 }
-.mobile-large-dot.unknown,
-.mobile-service-row i.unknown {
+.mobile-large-dot.unknown {
   background: #c0c8c4;
-}
-.mobile-service-row i.down {
-  background: #d45d54;
 }
 .mobile-info-card {
   display: flex;
@@ -3547,10 +3487,6 @@ select:disabled {
   .global-sidebar {
     display: none;
   }
-  .desktop-home {
-    display: none;
-  }
-  .mobile-home-slot,
   .mobile-more-wrap {
     display: block;
   }
@@ -3598,138 +3534,11 @@ select:disabled {
     padding: 18px 14px calc(92px + env(safe-area-inset-bottom));
     max-width: none;
   }
-  .mobile-home {
-    max-width: 680px;
-    margin: 0 auto;
-  }
-  .mobile-hero {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 6px 2px 14px;
-  }
-  .mobile-hero h1 {
-    font-size: 29px;
-    letter-spacing: -.04em;
-  }
-  .mobile-icon-button {
-    width: 42px;
-    height: 42px;
-    border: 1px solid #e3e7e5;
-    border-radius: 13px;
-    background: #fff;
-    display: grid;
-    place-items: center;
-    flex: none;
-  }
   .spin {
     animation: cora-spin 1s linear infinite;
   }
-  .mobile-primary-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 18px;
-  }
-  .mobile-primary-grid button {
-    min-height: 128px;
-    border: 1px solid #e5e9e7;
-    border-radius: 18px;
-    background: #fff;
-    padding: 16px;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    color: #18221e;
-  }
-  .mobile-primary-grid button svg {
-    width: 24px;
-    height: 24px;
-    margin-bottom: 7px;
-  }
-  .mobile-primary-grid strong {
-    font-size: 16px;
-  }
-  .mobile-primary-grid span {
-    color: #7a837f;
-    font-size: 11px;
-    line-height: 1.35;
-  }
   .mobile-status-card {
     box-shadow: 0 8px 28px rgba(31, 47, 39, .04);
-  }
-  .mobile-metrics {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin: 17px 0;
-  }
-  .mobile-metrics > div {
-    background: #f5f7f6;
-    border-radius: 13px;
-    padding: 12px;
-    min-width: 0;
-  }
-  .mobile-metrics span,
-  .mobile-metrics small {
-    display: block;
-    color: #7a837f;
-    font-size: 10px;
-  }
-  .mobile-metrics strong {
-    display: block;
-    margin: 4px 0 2px;
-    font-size: 17px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .mobile-service-list {
-    border-top: 1px solid #eef1ef;
-    margin-top: 12px;
-  }
-  .mobile-service-row {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 11px 0;
-    border-bottom: 1px solid #f1f3f2;
-    font-size: 12px;
-  }
-  .mobile-service-row span {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .mobile-service-row i {
-    width: 8px;
-    height: 8px;
-    flex: none;
-  }
-  .mobile-service-row strong {
-    font-size: 11px;
-  }
-  .mobile-inline-error {
-    font-size: 11px;
-    color: #a4453d;
-  }
-  .mobile-secondary-links {
-    display: grid;
-    gap: 8px;
-    margin: 14px 0 0;
-  }
-  .mobile-secondary-links button {
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    padding: 12px 4px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: #4f5b55;
-    text-align: left;
   }
   .mobile-nav {
     height: calc(66px + env(safe-area-inset-bottom));
@@ -4302,10 +4111,8 @@ select:disabled {
   .home-goal-group { padding: 12px; }
   .home-goal-group summary { gap: 8px; }
   .home-backlog { padding: 18px 16px; }
-  .mobile-service-row strong { text-align: right; }
 }
 
-.home-hero .home-connection.is-unknown svg { color: #946b28; }
 
 
 /* Explicit architecture nodes and evidence-based M2 review. */
@@ -4496,9 +4303,6 @@ select:disabled {
 .system-tabs{max-width:1180px;margin:0 auto 18px}
 .system-apps{margin-top:18px}
 .system-apps h2{font-size:17px;margin:0 0 10px}
-.home-quick-services{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.home-quick-service{border:1px solid #e3e3e3;border-radius:999px;padding:6px 12px;font-size:12px;color:#222;text-decoration:none;background:#fafafa}
-.home-quick-service.offline,.home-quick-service.error{border-color:#f0b4ae;color:#b42318}
 .home-update-actions .file-tool svg{vertical-align:-2px;margin-left:4px}
 .server-telemetry{display:grid;gap:14px;margin-bottom:18px}
 .server-telemetry .home-bottom{grid-template-columns:1fr}

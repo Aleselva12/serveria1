@@ -1,0 +1,72 @@
+:root {
+  --v2-color-scheme: dark;
+  --v2-bg: oklch(0.135 0.006 95);
+  --v2-panel: oklch(0.185 0.008 95);
+  --v2-text: oklch(0.88 0.016 90);
+  --v2-muted: oklch(0.73 0.013 90);
+  --v2-accent: oklch(0.74 0.175 50);
+  --v2-link: oklch(0.8 0.11 175);
+  --v2-border: oklch(0.31 0.014 90);
+  --v2-font-body: "Work Sans", system-ui, sans-serif;
+  --v2-font-heading: "JetBrains Mono", ui-monospace, monospace;
+  --v2-status-success: oklch(0.80 0.12 153);
+  --v2-status-warning: oklch(0.82 0.13 80);
+  --v2-status-error: oklch(0.78 0.15 25);
+}
+
+.cora-v2 {
+  background: var(--v2-bg);
+  color: var(--v2-text);
+  color-scheme: var(--v2-color-scheme);
+  font: 400 14px/1.5 var(--v2-font-body);
+  overflow-wrap: anywhere;
+}
+
+.cora-v2 :is(a, button, input):focus-visible {
+  outline: 2px solid var(--v2-link);
+  outline-offset: 3px;
+}
+
+.v2-panel {
+  min-width: 0;
+  padding: 18px;
+  background: var(--v2-panel);
+  border: 1px solid var(--v2-border);
+}
+
+.v2-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.v2-panel-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font: 400 16px/1.4 var(--v2-font-heading);
+}
+
+.v2-panel-heading h2 svg { color: var(--v2-accent); flex: none; }
+.v2-muted { color: var(--v2-muted); }
+
+.v2-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 7px 12px;
+  border: 1px solid var(--v2-border);
+  background: var(--v2-panel);
+  color: var(--v2-text);
+  font: inherit;
+  text-decoration: none;
+}
+
+.v2-control svg { flex: none; }
+.v2-control:hover:not(:disabled) { border-color: var(--v2-accent); }
+.v2-control:disabled { cursor: default; opacity: .45; }

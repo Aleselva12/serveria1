@@ -1,12 +1,12 @@
 /* Shared Serveria Design Studio palette for the dark operational pages. */
 :where(.ops-page, .updates-main) {
-  --ops-bg: oklch(0.135 0.006 95); --ops-panel: oklch(0.185 0.008 95);
-  --ops-text: oklch(0.88 0.016 90); --ops-muted: oklch(0.58 0.013 90);
-  --ops-accent: oklch(0.74 0.175 50); --ops-cyan: oklch(0.8 0.11 175);
-  --ops-border: oklch(0.31 0.014 90);
+  --ops-bg: var(--v2-bg); --ops-panel: var(--v2-panel);
+  --ops-text: var(--v2-text); --ops-muted: oklch(0.58 0.013 90);
+  --ops-accent: var(--v2-accent); --ops-cyan: var(--v2-link);
+  --ops-border: var(--v2-border);
   --ops-danger: oklch(0.68 0.19 25);
-  --font-body: "Work Sans", system-ui, sans-serif;
-  --font-heading: "JetBrains Mono", ui-monospace, monospace;
+  --font-body: var(--v2-font-body);
+  --font-heading: var(--v2-font-heading);
 }
 
 .main.updates-main {
@@ -17,7 +17,7 @@
   background: var(--ops-bg);
   color: var(--ops-text);
   font: 400 14px/1.6 var(--font-body);
-  color-scheme: dark;
+  color-scheme: var(--v2-color-scheme);
   --update-ok: var(--ops-cyan);
   --update-error: oklch(0.77 0.15 25);
   --update-warning: var(--ops-accent);

@@ -8,159 +8,155 @@ import React from 'react';
 import { create, act } from 'react-test-renderer';
 
 const require = createRequire(import.meta.url);
-const external = name => JSON.stringify(pathToFileURL(require.resolve(name)).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const data = JSON.parse(await readFile(new URL('../src/project-status.generated.json', import.meta.url), 'utf8'));
-globalThis.__homeRoadmap = { ...data, categories: data.categories.map(c => ({ ...c, goals: data.goals.filter(g => g.category === c.id) })) };
-function url(code) { return 'data:text/javascript;base64,' + Buffer.from(code).toString('base64'); }
-async function compile(path, replacements = []) {
-  const source = await readFile(new URL(path, import.meta.url), 'utf8');
-  let code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  code = code.replace(/from ["']react\/jsx-runtime["']/g, 'from ' + external('react/jsx-runtime')).replace(/from ["']react["']/g, 'from ' + external('react'));
-  for (const [from, to] of replacements) code = code.replace(from, to);
-  return import(url(code));
+
+async function compile(path, imports = {}) {
+  const source = await readFile(new URL('../src/' + path, import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, {
+    compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022, jsx: ts.JsxEmit.ReactJSX},
+  }).outputText
+    .replace(/import ["'][^"']+\.css["'];/g, '')
+    .replace(/from ["'](react\/jsx-runtime|react|lucide-react)["']/g,
+      (_, name) => 'from ' + JSON.stringify(pathToFileURL(require.resolve(name)).href))
+    .replace(/from ["'](\.[^"']+)["']/g, (_, name) => 'from ' + JSON.stringify(imports[name]));
+  return 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 }
-const status = await compile('../src/services/homeStatus.ts');
-globalThis.__homeStatus = status;
-globalThis.__projectApi = { projectChecks: async () => ({
-  checkedAt: new Date().toISOString(), intervalSeconds: 300, scope: "preflight_only",
-  checks: ["database", "library", "audio", "ollama", "word_sample"].map(id => ({
-    id, label: id, status: "pass", detail: "Prerequisito di prova", checkedAt: new Date().toISOString(),
-  })),
-}) };
-const { default: ProjectRoadmap } = await compile('../src/components/ProjectRoadmap.tsx', [
-  [/import \{ homeRoadmap \} from .*?;/, 'const homeRoadmap = globalThis.__homeRoadmap;'],
-  [/import \{ api \} from .*?;/, 'const api = globalThis.__projectApi;'],
-]);
-globalThis.__ProjectRoadmap = ProjectRoadmap;
-let monitoring, refreshes, backendRefreshes, updateOpens;
-const reset = () => { refreshes = 0; backendRefreshes = 0; updateOpens = 0; monitoring = { telemetry: null, services: [], telemetryError: '', servicesError: '', refresh: () => refreshes++ }; };
-reset();
-globalThis.__useHomeMonitoring = () => monitoring;
-globalThis.__push = { currentPushState: async () => ({ supported: false, permission: 'unsupported', subscribed: false }) };
-const { default: MobileHome } = await compile('../src/components/MobileHome.tsx', [
-  [/import PriorityAssessment from .*?;/, 'const PriorityAssessment=()=>null;'],
-  [/import \{[^}]+\} from "lucide-react";/, 'const Activity=()=>null, CalendarDays=Activity, FileAudio=Activity, Files=Activity, Images=Activity, MessageCircle=Activity, RefreshCw=Activity, Settings=Activity, Server=Activity;'],
-  [/import ProjectRoadmap from .*?;/, 'const ProjectRoadmap=globalThis.__ProjectRoadmap;'],
-  [/import \{ serviceStatusLabels, serviceSummary \} from .*?;/, 'const { serviceStatusLabels, serviceSummary }=globalThis.__homeStatus;'],
-  [/import \{ useHomeMonitoring \} from .*?;/, 'const useHomeMonitoring=globalThis.__useHomeMonitoring;'],
-  [/import \{[^}]+\} from "\.\.\/services\/pushNotifications";/, 'const {currentPushState}=globalThis.__push;'],
-]);
+
+const homeStatus = await compile('services/homeStatus.ts');
+const homePreferences = await compile('services/homePreferences.ts');
+const {DEFAULT_HOME_PREFERENCES, parseHomePreferences} = await import(homePreferences);
+const links = await compile('components/home/homeLinks.ts');
+const roadmap = await compile('components/ProjectRoadmap.tsx');
+const stub = 'data:text/javascript,export default () => null;';
+const monitorStub = 'data:text/javascript,export const useHomeMonitoring = () => globalThis.__homeMonitoring;';
+const widgets = await compile('components/home/homeWidgets.tsx', {
+  '../../services/homeStatus': homeStatus,
+  '../PriorityAssessment': stub,
+  '../ProjectRoadmap': roadmap,
+  './homeLinks': links,
+});
+const {default: Home} = await import(await compile('components/Home.tsx', {
+  './CurrentCommit': stub,
+  './home/homeLinks': links,
+  './home/homeWidgets': widgets,
+  '../services/homePreferences': homePreferences,
+  '../services/homeStatus': homeStatus,
+  '../services/useHomeMonitoring': monitorStub,
+}));
+
 const text = renderer => JSON.stringify(renderer.toJSON());
-const props = health => ({ health, checking: false, onRefresh: () => backendRefreshes++, onNavigate: () => {}, onOpenUpdates: () => updateOpens++ });
+const service = (id, label, status, browserUrl) => ({id, label, status, browserUrl, checkedAt: ''});
+function resetMonitoring(overrides = {}) {
+  globalThis.__homeMonitoring = {
+    telemetry: null, services: [], telemetryError: '', servicesError: '', refresh() {}, ...overrides,
+  };
+}
 
-test('Home preview opens the tree instead of duplicating the roadmap',async()=>{
- let r;await act(async()=>{r=create(React.createElement(ProjectRoadmap))});
- assert.equal(r.root.findByType('a').props.href,'#homepage-schema-albero');
- await act(async()=>r.unmount());
-});
-test('mobile Home has a dedicated Update Cora button, independent from server-state refresh', async () => {
-  reset();
-  let r;
-  await act(async () => { r = create(React.createElement(MobileHome, props(null))); });
-  const update = r.root.findByProps({className: 'mobile-primary-button mobile-update-button'});
-  assert.ok(update.children.some(child => typeof child === 'string' && child.includes('Aggiorna Cora')));
-  assert.ok(text(r).includes('Apre gli aggiornamenti'));
-  await act(async () => update.props.onClick());
-  assert.equal(updateOpens, 1);
-  assert.equal(backendRefreshes, 0);
-  assert.equal(refreshes, 0);
-  await act(async () => r.unmount());
-});
+async function mountHome(overrides = {}) {
+  let renderer;
+  await act(async () => {
+    renderer = create(React.createElement(Home, {
+      health: null, checking: false, preferences: DEFAULT_HOME_PREFERENCES, onRefresh() {}, ...overrides,
+    }));
+  });
+  return renderer;
+}
 
-test('mobile with no backend preserves unknown Ollama and absent measurements', async () => {
-  reset(); let r; await act(async () => { r = create(React.createElement(MobileHome, props(null))); });
-  const rows = r.root.findAllByProps({ className: 'mobile-service-row' });
-  assert.equal(rows.length, 2);
-  assert.ok(rows.every(row => row.findByType('strong').children.join('') === 'Non verificato'));
-  assert.ok(!text(r).includes('servizi operativi'));
-  assert.ok(!text(r).includes('Offline'));
-  assert.ok(!text(r).includes('0%'));
-  assert.ok(r.root.findAllByProps({href:'#homepage-schema-albero'}).length);
-  await act(async () => r.unmount());
+test('Home keeps distinct entry points for updates, health, preferences and the tree', async () => {
+  resetMonitoring();
+  const renderer = await mountHome();
+  const hrefs = renderer.root.findAllByType('a').map(a => a.props.href);
+  assert.ok(hrefs.includes('#system/aggiornamenti'));
+  assert.ok(hrefs.includes('#system'));
+  assert.ok(hrefs.includes('#settings/personalizzazione'));
+  assert.ok(hrefs.includes('#homepage-schema-albero'));
+  await act(async () => renderer.unmount());
 });
 
-test('mobile does not duplicate returned service rows and refresh updates both health and monitoring', async () => {
-  reset(); monitoring.services = [
-    { id: 'fastapi', label: 'FastAPI', status: 'ready', checkedAt: '' },
-    { id: 'ollama', label: 'Ollama', status: 'offline', checkedAt: '' },
-    { id: 'immich', label: 'Immich', status: 'unknown', checkedAt: '' },
-  ];
-  let r; await act(async () => { r = create(React.createElement(MobileHome, props({ ollama_online: false }))); });
-  assert.equal(r.root.findAllByProps({ className: 'mobile-service-row' }).length, 3);
-  assert.ok(text(r).includes('1/3 servizi raggiungibili'));
-  assert.ok(text(r).includes('1 non verificati'));
-  await act(async () => r.root.findByProps({ 'aria-label': 'Aggiorna stato server' }).props.onClick());
-  assert.equal(refreshes, 1); assert.equal(backendRefreshes, 1);
-  await act(async () => r.unmount());
+test('Home without a backend preserves unknown services and absent measurements', async () => {
+  resetMonitoring();
+  const renderer = await mountHome();
+  const states = renderer.root.findAllByProps({className: 'home-v2-service-state'});
+  assert.equal(states.length, 2);
+  assert.ok(states.every(state => state.children.join('') === 'Non verificato'));
+  assert.ok(!text(renderer).includes('0%'));
+  await act(async () => renderer.unmount());
 });
 
-test('service lookup failure is never summarized as all services operational', () => {
+test('Home uses real measurements, avoids duplicate services and refreshes both sources', async () => {
+  let refreshes = 0, backendRefreshes = 0;
+  resetMonitoring({
+    telemetry: {cpu: {percent: 42}, ram: {percent: 10}, disks: []},
+    services: [service('fastapi', 'FastAPI', 'ready'), service('ollama', 'Ollama', 'offline'),
+      service('immich', 'Immich', 'unknown')],
+    refresh: () => refreshes++,
+  });
+  const renderer = await mountHome({health: {ollama_online: false}, onRefresh: () => backendRefreshes++});
+  assert.equal(renderer.root.findAllByProps({className: 'home-v2-service-state'}).length, 3);
+  assert.match(text(renderer), /1\/3 servizi raggiungibili/);
+  assert.match(text(renderer), /1 non verificati/);
+  assert.match(text(renderer), /42%/);
+  await act(async () => renderer.root.findByProps({'aria-label': 'Aggiorna stato del server'}).props.onClick());
+  assert.equal(refreshes, 1);
+  assert.equal(backendRefreshes, 1);
+  await act(async () => renderer.unmount());
+});
+
+test('Home follows saved order and visibility while handling stale IDs and unavailable links', async () => {
+  resetMonitoring({
+    services: [
+      service('immich', 'Immich', 'ready', 'https://foto.example/'),
+      service('nextcloud', 'Nextcloud', 'offline', 'javascript:alert(1)'),
+      service('ollama', 'Ollama', 'ready', 'https://ollama.example/'),
+    ],
+  });
+  const renderer = await mountHome({
+    preferences: parseHomePreferences(JSON.stringify({
+      links: {order: ['retired', 'files', 'files', 'immich'], hidden: ['chat', 12]},
+      widgets: {order: ['priorities', 'server', 'roadmap'], hidden: ['roadmap']},
+    })),
+  });
+  const shortcuts = renderer.root.findByProps({className: 'home-v2-links'});
+  const anchors = shortcuts.findAllByType('a');
+  assert.deepEqual(anchors.slice(0, 3).map(a => a.props.href), ['#files', 'https://foto.example/', '#calendar']);
+  assert.equal(anchors[1].props.rel, 'noopener noreferrer');
+  assert.ok(!anchors.some(a => ['#chat', 'javascript:alert(1)', 'https://ollama.example/'].includes(a.props.href)));
+  assert.equal(renderer.root.findAllByProps({href: '#homepage-schema-albero'}).length, 0);
+  assert.deepEqual(parseHomePreferences('invalid'), DEFAULT_HOME_PREFERENCES);
+  await act(async () => renderer.unmount());
+});
+
+test('service lookup failure is never summarized as all services operational', async () => {
+  const status = await import(homeStatus);
   assert.equal(status.serviceSummary([], 'offline'), 'Stato dei servizi non disponibile');
   assert.equal(status.serviceStatusLabels.unknown, 'Non verificato');
 });
 
-
 test('manual monitoring refresh refetches both sources, clears failed metrics and stops after unmount', async () => {
   let metricCalls = 0, serviceCalls = 0, fail = false;
-  globalThis.window = { setInterval: () => 0 };
+  globalThis.window = {setInterval: () => 0};
   globalThis.__monitorApi = {
-    telemetry: async () => { metricCalls++; if (fail) throw Error('Metrics unavailable'); return { sampledAt: 'test' }; },
-    services: async () => { serviceCalls++; return { services: [{ id: 'api', status: 'ready' }] }; },
+    telemetry: async () => { metricCalls++; if (fail) throw Error('Metrics unavailable'); return {sampledAt: 'test'}; },
+    services: async () => { serviceCalls++; return {services: [{id: 'api', status: 'ready'}]}; },
   };
-  const { useHomeMonitoring } = await compile('../src/services/useHomeMonitoring.ts', [[/import \{ api \} from .*?;/, 'const api=globalThis.__monitorApi;']]);
-  let state;
+  const {useHomeMonitoring} = await import(await compile('services/useHomeMonitoring.ts', {
+    './api': 'data:text/javascript,export const api = globalThis.__monitorApi;',
+  }));
+  let state, renderer;
   function Driver() { state = useHomeMonitoring(); return null; }
-  let r; await act(async () => { r = create(React.createElement(Driver)); });
-  assert.equal(metricCalls, 1); assert.equal(serviceCalls, 1);
+  await act(async () => { renderer = create(React.createElement(Driver)); });
+  assert.equal(metricCalls, 1);
+  assert.equal(serviceCalls, 1);
   fail = true;
   await act(async () => state.refresh());
-  assert.equal(metricCalls, 2); assert.equal(serviceCalls, 2);
+  assert.equal(metricCalls, 2);
+  assert.equal(serviceCalls, 2);
   assert.equal(state.telemetry, null);
   assert.equal(state.services.length, 1);
   assert.equal(state.telemetryError, 'Metrics unavailable');
   const refresh = state.refresh;
-  await act(async () => r.unmount());
+  await act(async () => renderer.unmount());
   refresh();
-  assert.equal(metricCalls, 2); assert.equal(serviceCalls, 2);
-});
-
-test('mobile Home lists programs but leaves measurements and checks to Sistema › Salute', async () => {
-  reset(); monitoring.telemetry = { cpu: { percent: 42 }, ram: { percent: 10 }, disks: [] };
-  const opened = [];
-  let r; await act(async () => { r = create(React.createElement(MobileHome, { ...props({ ollama_online: true }), onNavigate: page => opened.push(page) })); });
-  assert.ok(!text(r).includes('42%'));
-  assert.ok(!text(r).includes('Misurazioni di Cora'));
-  const link = r.root.findAll(n => n.type === 'button' && typeof n.props.children === 'string' && n.props.children.includes('Sistema › Salute'))[0];
-  await act(async () => link.props.onClick());
-  assert.deepEqual(opened, ['system']);
-  await act(async () => r.unmount());
-});
-
-globalThis.__homeServices = { serviceSummary: status.serviceSummary };
-const { default: Home } = await compile('../src/components/Home.tsx', [
-  [/import PriorityAssessment from .*?;/, 'const PriorityAssessment=()=>null;'],
-  [/import \{[^}]+\} from "lucide-react";/, 'const ArrowRight=()=>null, ShieldCheck=ArrowRight, Wifi=ArrowRight;'],
-  [/import CurrentCommit from .*?;/, 'const CurrentCommit=()=>null;'],
-  [/import ProjectRoadmap from .*?;/, 'const ProjectRoadmap=()=>"roadmap";'],
-  [/import \{ useHomeMonitoring \} from .*?;/, 'const useHomeMonitoring=globalThis.__useHomeMonitoring;'],
-  [/import \{ serviceSummary \} from .*?;/, 'const { serviceSummary }=globalThis.__homeServices;'],
-]);
-
-test('desktop Home keeps the roadmap, one status line and links; the rest lives in Sistema', async () => {
-  reset(); monitoring.services = [
-    { id: 'immich', label: 'Immich', status: 'ready', checkedAt: '', browserUrl: 'https://foto.example' },
-    { id: 'nextcloud', label: 'Nextcloud', status: 'offline', checkedAt: '', browserUrl: 'javascript:alert(1)' },
-    { id: 'ollama', label: 'Ollama', status: 'ready', checkedAt: '', browserUrl: 'https://ollama.example' },
-  ];
-  const opened = [];
-  let r; await act(async () => { r = create(React.createElement(Home, { health: { ollama_online: true }, checking: false, checkedAt: '',
-    onOpenUpdates: () => opened.push('updates'), onOpenHealth: () => opened.push('health') })); });
-  assert.ok(text(r).includes('2/3 servizi raggiungibili'));
-  assert.ok(text(r).includes('roadmap'));
-  assert.deepEqual(r.root.findAllByType('a').map(a => a.props.href), ['https://foto.example']);
-  assert.ok(!text(r).includes('Gestisci applicazioni'));
-  for (const b of r.root.findAllByType('button')) await act(async () => b.props.onClick());
-  assert.deepEqual(opened, ['health', 'updates']);
-  await act(async () => r.unmount());
+  assert.equal(metricCalls, 2);
+  assert.equal(serviceCalls, 2);
 });

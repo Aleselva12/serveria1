@@ -64,7 +64,7 @@ test('empty history and unavailable storage remain distinguishable',async()=>{
  finally{if(r)await act(async()=>r.unmount());available=true;}
 });
 test('desktop Home, mobile Home and Architecture share the same assessment component',()=>{
- for(const name of ['Home','MobileHome'])assert.ok(read('../src/components/'+name+'.tsx').includes('<PriorityAssessment />'));
+ assert.ok(read('../src/components/home/homeWidgets.tsx').includes('<PriorityAssessment />'));
  assert.ok(read('../src/components/Architecture.tsx').includes('<PriorityAssessment mode="model"/>'));
 });
 
