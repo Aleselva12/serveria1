@@ -1,5 +1,5 @@
 .personal-terminal { margin: 0 0 20px; }
-.terminal-panel { margin-top: 12px; padding: 16px; border: 1px solid #3c4657; border-radius: 12px; min-width: 0; }
+.terminal-panel { margin-top: 12px; padding: 16px; border: 1px solid var(--v2-border); border-radius: 12px; min-width: 0; }
 .terminal-heading, .terminal-login, .terminal-keys { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .terminal-heading { justify-content: space-between; }
 .terminal-heading h2 { margin: 0; font-size: 1.1rem; }

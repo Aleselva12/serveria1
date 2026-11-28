@@ -58,7 +58,7 @@ export default function ServerTelemetry({ telemetry, error }: { telemetry: Telem
                   style={
                     known
                       ? {
-                          background: `conic-gradient(#10b981 ${value * 3.6}deg, #eeeeee 0deg)`,
+                          background: `conic-gradient(var(--v2-link) ${value * 3.6}deg, var(--v2-border) 0deg)`,
                         }
                       : undefined
                   }
@@ -174,7 +174,7 @@ export default function ServerTelemetry({ telemetry, error }: { telemetry: Telem
                   <polyline
                     points={points}
                     fill="none"
-                    stroke="#10b981"
+                    stroke="var(--v2-link)"
                     strokeWidth="2"
                     vectorEffect="non-scaling-stroke"
                   />
