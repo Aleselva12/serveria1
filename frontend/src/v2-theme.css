@@ -1,0 +1,134 @@
+:root {
+  --v2-color-scheme: dark;
+  --v2-bg: #0B0A08;
+  --v2-panel: #171510;
+  --v2-text: #E0DCD3;
+  --v2-accent: #FF8A2A;
+  --v2-link: #56D6C3;
+  --v2-muted: color-mix(in srgb, var(--v2-text) 74%, var(--v2-panel));
+  --v2-border: color-mix(in srgb, var(--v2-text) 23%, var(--v2-panel));
+  --v2-raised: color-mix(in srgb, var(--v2-accent) 10%, var(--v2-panel));
+  --v2-font-body: "Work Sans", system-ui, sans-serif;
+  --v2-font-heading: "JetBrains Mono", ui-monospace, monospace;
+  --v2-status-success: oklch(0.80 0.12 153);
+  --v2-status-warning: oklch(0.82 0.13 80);
+  --v2-status-error: oklch(0.78 0.15 25);
+}
+
+:root[data-cora-scheme="light"] {
+  --v2-status-success: #21643D;
+  --v2-status-warning: #785000;
+  --v2-status-error: #A22B26;
+}
+
+.cora-v2 {
+  background: var(--v2-bg);
+  color: var(--v2-text);
+  color-scheme: var(--v2-color-scheme);
+  font: 400 14px/1.5 var(--v2-font-body);
+  overflow-wrap: anywhere;
+}
+
+.cora-v2 :is(a, button, input):focus-visible {
+  outline: 2px solid var(--v2-link);
+  outline-offset: 3px;
+}
+
+.v2-panel {
+  min-width: 0;
+  padding: 18px;
+  background: var(--v2-panel);
+  border: 1px solid var(--v2-border);
+}
+
+.v2-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.v2-panel-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font: 400 16px/1.4 var(--v2-font-heading);
+}
+
+.v2-panel-heading h2 svg { color: var(--v2-accent); flex: none; }
+.v2-muted { color: var(--v2-muted); }
+
+.v2-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 7px 12px;
+  border: 1px solid var(--v2-border);
+  background: var(--v2-panel);
+  color: var(--v2-text);
+  font: inherit;
+  text-decoration: none;
+}
+
+.v2-control svg { flex: none; }
+.v2-control:hover:not(:disabled) { border-color: var(--v2-accent); }
+.v2-control:disabled { cursor: default; opacity: .45; }
+
+/* The application shell is shared by migrated and legacy pages. */
+.app :is(.topbar, .dropdown, .mobile-nav) {
+  background: var(--v2-panel);
+  border-color: var(--v2-border);
+  color: var(--v2-text);
+  color-scheme: var(--v2-color-scheme);
+}
+
+.app :is(.topbar, .mobile-nav) button { color: var(--v2-muted); }
+.app :is(.topbar, .mobile-nav) button.active { color: var(--v2-text); }
+.app .mobile-more-button,
+.app .mobile-nav button.active,
+.app .dropdown button:hover { background: var(--v2-raised); }
+.app :is(.primary-nav, .more-wrap) button.active::after { background: var(--v2-accent); }
+
+.app .topbar .connection-tag {
+  background: var(--v2-bg);
+  color: var(--v2-muted);
+}
+
+.app .topbar .connection-tag.online { color: var(--v2-status-success); }
+
+.app :is(.topbar, .mobile-nav, .personalization-main) :is(button, a):focus-visible {
+  outline-color: var(--v2-link);
+}
+
+.main.personalization-main {
+  background: var(--v2-bg);
+  color: var(--v2-text);
+  color-scheme: var(--v2-color-scheme);
+}
+
+.personalization-main .settings-hero :is(p, .eyebrow) { color: var(--v2-muted); }
+
+.app .main .solid-button,
+.app-settings .settings-tabs button.active {
+  background: var(--v2-accent);
+  border-color: var(--v2-accent);
+  color: var(--v2-bg);
+}
+
+.personalization-main .settings-tabs button:not(.active) {
+  background: var(--v2-panel);
+  border-color: var(--v2-border);
+  color: var(--v2-text);
+}
+
+.personalization-main .settings-tabs button:hover:not(.active),
+.personalization-nav a[aria-current="page"] {
+  background: var(--v2-raised);
+  border-color: var(--v2-accent);
+}
+
+.personalization-nav { display: flex; gap: 8px; margin-bottom: 14px; }

@@ -1,0 +1,46 @@
+.home-settings {
+  border-top: 3px solid var(--v2-accent);
+  padding: clamp(14px, 3vw, 24px);
+}
+
+.home-settings-heading { margin-bottom: 18px; }
+.home-settings-heading p { margin: 5px 0 0; color: var(--v2-muted); }
+
+.home-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.home-settings-list {
+  margin: 0;
+  min-width: 0;
+  padding: 0 12px 8px;
+  border: 1px solid var(--v2-border);
+  background: var(--v2-panel);
+}
+
+.home-settings-list legend {
+  padding: 0 5px;
+  font-family: var(--v2-font-heading);
+}
+
+.home-settings-list ul { margin: 0; padding: 0; list-style: none; }
+.home-settings-list li, .home-settings-list label, .home-settings-order, .home-settings-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-settings-list li { justify-content: space-between; padding: 6px 0; }
+.home-settings-list li + li { border-top: 1px solid var(--v2-border); }
+.home-settings-list label { min-height: 44px; cursor: pointer; }
+.home-settings-list input { flex: none; margin: 0; width: 17px; height: 17px; accent-color: var(--v2-link); }
+.home-settings-order .v2-control { width: 44px; min-height: 44px; padding: 0; }
+.home-settings-footer { flex-wrap: wrap; gap: 12px; }
+.home-settings-footer [role="status"] { color: var(--v2-muted); }
+
+@media (max-width: 740px) {
+  .home-settings-grid { grid-template-columns: minmax(0, 1fr); }
+}

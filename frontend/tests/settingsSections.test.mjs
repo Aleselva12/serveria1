@@ -19,15 +19,22 @@ const load = async (file, replacements = []) => {
 
 const tabs = await load('settingsTabs.ts');
 
+test('appearance and Home preferences have direct links within personalization', () => {
+  assert.equal(tabs.personalizationSectionFor('#settings/personalizzazione/aspetto'), 'aspetto');
+  assert.equal(tabs.personalizationSectionFor('#settings/personalizzazione'), 'home');
+  assert.deepEqual(tabs.splitHash('#settings/personalizzazione/aspetto'), ['settings', 'personalizzazione']);
+});
+
 test('settings sub-pages are addressed as #settings/<id> and unknown ids fall back', () => {
   assert.deepEqual(tabs.splitHash('#settings/permessi'), ['settings', 'permessi']);
   assert.deepEqual(tabs.splitHash('#settings'), ['settings', undefined]);
   assert.deepEqual(tabs.splitHash(''), ['', undefined]);
   assert.equal(tabs.isSettingsTab('notifiche'), true);
+  assert.equal(tabs.isSettingsTab('personalizzazione'), true);
   assert.equal(tabs.isSettingsTab('nope'), false);
   assert.equal(tabs.isSettingsTab(undefined), false);
   assert.deepEqual(tabs.SETTINGS_TABS.map(t => t.label),
-    ['Generale', 'Modelli IA', 'Memoria', 'Account collegati', 'Notifiche', 'Accesso e permessi', 'Libreria IA']);
+    ['Generale', 'Personalizzazione', 'Modelli IA', 'Memoria', 'Account collegati', 'Notifiche', 'Accesso e permessi', 'Libreria IA']);
 });
 
 let mail, calendar;

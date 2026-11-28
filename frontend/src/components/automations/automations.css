@@ -1,6 +1,7 @@
 /* Automazioni: copied from the Lovable "Serveria Design Studio" control room (ops + auto rules), then extended. */
 .ops-page {
- --ops-network: oklch(0.5 0.025 95);
+ --ops-network: var(--v2-muted);
+ color-scheme: var(--v2-color-scheme);
  --ops-overlay: oklch(0.1 0.005 95 / 0.88);
  --fx-read: oklch(0.8 0.11 175); --fx-compute: oklch(0.76 0.11 245); --fx-write: oklch(0.74 0.175 50); --fx-delegate: oklch(0.72 0.14 305); --fx-none: oklch(0.7 0.02 90);
  background: var(--ops-bg); color: var(--ops-text); min-height: calc(100vh - 60px);
@@ -23,7 +24,7 @@
 .ops-avatar { display: grid; place-items: center; width: 28px; height: 28px; font-size: 10px; background: var(--ops-panel); border: 1px solid var(--ops-border); border-radius: 50%; }
 .ops-modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: var(--ops-overlay); }
 .ops-modal { max-width: 430px; width: 100%; border: 1px solid var(--ops-border); border-radius: 6px; background: var(--ops-bg); padding: 26px; }.ops-modal > svg { color: var(--ops-accent); }.ops-modal h2 { margin-top: 12px; font-size: 25px; }.ops-modal > p { color: var(--ops-muted); margin: 8px 0 24px; font-size: 12px; }.ops-modal-item { display: flex; gap: 12px; padding: 15px 0; border-top: 1px solid var(--ops-border); font-size: 12px; }.ops-modal > small { display: block; color: var(--ops-muted); font-size: 9px; margin-top: 18px; }
-.auto-page { --auto-line: var(--ops-network); --auto-grid: var(--ops-border); --auto-success: var(--ops-cyan); --auto-node-shadow: 0 8px 22px var(--ops-overlay); }
+.auto-page { --auto-line: var(--ops-network); --auto-grid: var(--ops-border); --auto-success: var(--v2-status-success); --auto-node-shadow: 0 8px 22px var(--ops-overlay); }
 .auto-page * { letter-spacing: 0; }
 .auto-workspace { display: grid; grid-template-columns: 236px minmax(0,1fr); max-width: 2000px; margin: auto; min-height: calc(100vh - 74px); }
 .auto-sidebar { border-right: 1px solid var(--ops-border); padding: 24px 16px 16px; display: flex; flex-direction: column; min-width: 0; }
