@@ -81,9 +81,19 @@ export default function HomeSettings({
         <HomeListSettings title="Collegamenti" items={HOME_LINKS} value={value.links}
           onChange={links => update({ ...value, links }, "Collegamenti aggiornati.")}
         />
-        <HomeListSettings title="Riquadri" items={HOME_WIDGETS} value={value.widgets}
-          onChange={widgets => update({ ...value, widgets }, "Riquadri aggiornati.")}
-        />
+        <div className="home-settings-widgets">
+          {(["left", "right"] as const).map(side => {
+            const items = HOME_WIDGETS.filter(item => item.side === side);
+            const ids = new Set(items.map(item => item.id));
+            return <HomeListSettings key={side} title={side === "left" ? "Workspace e server" : "Priorità e attività"}
+              items={items} value={value.widgets}
+              onChange={widgets => update({
+                ...value,
+                widgets: { hidden: widgets.hidden, order: [...value.widgets.order.filter(id => !ids.has(id)), ...widgets.order] },
+              }, "Riquadri aggiornati.")}
+            />;
+          })}
+        </div>
       </div>
       <p className="v2-muted">I programmi esterni compaiono quando Cora ha un indirizzo configurato per aprirli.</p>
       <footer className="home-settings-footer">

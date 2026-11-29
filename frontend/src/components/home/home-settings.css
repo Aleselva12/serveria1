@@ -44,3 +44,5 @@
 @media (max-width: 740px) {
   .home-settings-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.home-settings-widgets { display: grid; gap: 16px; min-width: 0; }

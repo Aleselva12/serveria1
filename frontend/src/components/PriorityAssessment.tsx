@@ -1,3 +1,4 @@
+import { ArrowUpRight, Zap } from "lucide-react";
 import {useEffect,useState} from "react";
 import {priorityApi,type PriorityEvaluation,type PriorityStatus,type PriorityRating} from "../services/priorityApi";
 import "./priority-assessment.css";
@@ -5,7 +6,7 @@ import "./priority-assessment.css";
 const dimensions:Record<string,string>={importance:"Importanza",urgency:"Urgenza",blockers:"Dipendenze",impact:"Impatto",effort:"Sforzo",risk:"Rischio"};
 const date=(value?:string)=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString("it-IT"):"Data non disponibile";
 
-export default function PriorityAssessment({mode="list"}:{mode?:"list"|"model"}){
+export default function PriorityAssessment({mode="list"}:{mode?:"list"|"model"|"home"}){
   const [evaluation,setEvaluation]=useState<PriorityEvaluation|null>(null);
   const [status,setStatus]=useState<PriorityStatus|null>(null);
   const [busy,setBusy]=useState(true),[error,setError]=useState("");
@@ -33,6 +34,23 @@ export default function PriorityAssessment({mode="list"}:{mode?:"list"|"model"})
     <div><strong><span className="priority-code">{row.id}</span> {row.title?.replace(/^[A-Z][\d.]* · /,"")||row.id}</strong><b>{row.score}/100</b></div>
     <p>{row.explanation}</p><small>Confidenza: {row.confidence==="high"?"alta":row.confidence==="medium"?"media":"bassa"}</small>
   </li>;
+  if(mode==="home")return <section className="home-ops-section home-focus" aria-labelledby="home-focus-title">
+    <header className="home-ops-heading"><h2 id="home-focus-title"><Zap size={16} aria-hidden="true" /> Focus di oggi</h2>
+      <button type="button" disabled={busy} onClick={()=>setRevision(v=>v+1)}>Aggiorna</button></header>
+    <a className="home-focus-title" href="#homepage-schema-albero"><span>Prossimi passi<br />di Cora</span><ArrowUpRight size={20} aria-hidden="true" /></a>
+    {busy&&<p className="v2-muted" role="status">Caricamento priorità…</p>}
+    {error&&<p className="v2-muted" role="alert">{error}</p>}
+    {!evaluation&&!busy&&!error&&<p className="v2-muted">Nessuna valutazione salvata. Puoi avviarla dalla Roadmap.</p>}
+    {evaluation&&<>
+      <ol className="home-focus-list">{evaluation.ratings.slice(0,3).map(row=>
+        <li key={row.id}><span>{row.title?.replace(/^[A-Z][\d.]* · /,"")||row.id}</span><strong>{row.score}/100</strong></li>)}</ol>
+      <details className="home-ops-details"><summary>Dettaglio valutazione</summary>
+        <ol className="priority-ranking">{evaluation.ratings.map(rating)}</ol>
+        <small>{evaluation.warning}</small>
+      </details>
+    </>}
+    <a href="#homepage-schema-albero" className="home-focus-link">Apri la Roadmap</a>
+  </section>;
   return <section className="system-card priority-assessment" aria-label={mode==="model"?"Modello valutazione priorità":"Priorità valutate"}>
     <header><div><h2>{mode==="model"?"Modello per le priorità":"Priorità valutate"}</h2>
       <p>{mode==="model"?"Valutatore dedicato, separato dal modello del Supervisor.":"Ultima valutazione salvata: primi cinque punti in evidenza."}</p></div>
