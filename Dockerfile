@@ -1,4 +1,11 @@
-FROM python:3.12-slim-bookworm AS api
+FROM python:3.12-slim-bookworm AS python-runtime
+# Apply Debian fixes even when the upstream Python image has not been rebuilt yet.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+        libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM python-runtime AS api
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements-deploy.lock ./
@@ -22,7 +29,7 @@ RUN pip install --no-cache-dir --require-hashes -r requirements-deploy-audio.loc
 USER cora
 
 # Optional personal terminal: no application data, Docker socket, or host shell.
-FROM python:3.12-slim-bookworm AS terminal
+FROM python-runtime AS terminal
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY terminal_service/requirements.lock ./requirements.lock

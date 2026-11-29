@@ -219,9 +219,19 @@ test('T14 is a planned common approval responsibility without duplicated existin
  const t14=nodes.find(n=>n.id==='T14');
  assert.equal(t14?.parent,'tronco');
  assert.equal(t14?.status,'planned');
- const descendants=nodes.filter(n=>n.id.startsWith('T14.'));
- assert.equal(descendants.length,6);
- assert.ok(descendants.every(n=>n.status==='planned'));
+ const approvalTree={
+  T14:['T14.p1','T14.p2'],
+  'T14.p1':['T14.p1.m1','T14.p1.m2','T14.p1.m3'],
+  'T14.p2':['T14.p2.m1','T14.p2.m2','T14.p2.m3','T14.p2.m4'],
+ };
+ for(const [parent,ids] of Object.entries(approvalTree)){
+  const children=nodes.filter(n=>n.parent===parent);
+  assert.deepEqual(children.map(n=>n.id).sort(),ids,parent);
+  for(const node of children){
+   assert.equal(node.status,'planned',node.id);
+   assert.ok(!checks[node.id]?.length,node.id);
+  }
+ }
  assert.ok(!t14.timeline.present.runtimeVerified);
  for(const id of ['R6.2','T2','T4'])
   assert.ok(nodes.some(n=>n.id===id),'Existing owner lost: '+id);
