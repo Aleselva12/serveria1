@@ -269,3 +269,9 @@
 .auto-block small { display: block; margin-top: 4px; font-size: 10px; line-height: 1.5; color: var(--ops-muted); }
 .auto-block em { display: block; margin-top: 6px; font: normal 8px var(--font-heading); color: var(--fx); text-transform: uppercase; }
 .auto-tech .auto-block-grid { margin-top: 16px; }
+
+.auto-mobile-picker { display: none; }
+@media (max-width: 900px) {
+  .auto-mobile-picker { display: grid; gap: 6px; padding: 14px 16px; border-bottom: 1px solid var(--ops-border); font-size: 13px; }
+  .auto-mobile-picker select { min-height: 44px; width: 100%; }
+}

@@ -200,10 +200,22 @@ export default function MemoryManagement({ registry, onBack }: Props) {
 
       {error && <div className="connection-error">{error}</div>}
 
-      <MemoryLibrary />
+      <nav className="memory-orbits" aria-label="Esplora i registri della memoria">
+        <div className="memory-orbit-core" aria-hidden="true"><Brain size={27} /><strong>CORA</strong></div>
+        {[
+          ["semantic", "Semantica", semanticMemories.length, "voci caricate"],
+          ["recent", "Episodica", recentMemories.length, "episodi caricati"],
+          ["working", "Di lavoro", workingMemory.length, "stati caricati"],
+          ["library", "Libreria", null, "Schede e fonti"],
+        ].map(([key, label, count, unit]) => <button type="button" key={key}
+          onClick={() => document.getElementById("memory-" + key)?.focus()}>
+          <strong>{label}</strong><small>{count === null ? unit : loading || error ? "Dati in attesa" : count + " " + unit}</small>
+        </button>)}
+      </nav>
+      <div id="memory-library" tabIndex={-1}><MemoryLibrary /></div>
 
       <div className="memory-grid">
-        <section className="memory-card semantic-memory-card">
+        <section id="memory-semantic" tabIndex={-1} className="memory-card semantic-memory-card">
           <div className="memory-card-head compact">
             <div className="memory-card-icon">
               <Brain size={18} />
@@ -319,7 +331,7 @@ export default function MemoryManagement({ registry, onBack }: Props) {
           </div>
         </section>
 
-        <section className="memory-card recent-memory-card">
+        <section id="memory-recent" tabIndex={-1} className="memory-card recent-memory-card">
           <div className="memory-card-head compact">
             <div className="memory-card-icon">
               <Clock3 size={18} />
@@ -364,7 +376,7 @@ export default function MemoryManagement({ registry, onBack }: Props) {
         </section>
       </div>
 
-      <section className="memory-card working-memory-card">
+      <section id="memory-working" tabIndex={-1} className="memory-card working-memory-card">
         <div className="memory-card-head">
           <div className="memory-card-icon">
             <Layers3 size={18} />

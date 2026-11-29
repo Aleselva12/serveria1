@@ -7,6 +7,20 @@
   --v2-link: #56D6C3;
   --v2-muted: color-mix(in srgb, var(--v2-text) 74%, var(--v2-panel));
   --v2-border: color-mix(in srgb, var(--v2-text) 23%, var(--v2-panel));
+  --v2-status-info: #83C9ED;
+  --v2-status-minor: #FFAC7B;
+  --v2-status-error-surface: color-mix(in srgb, var(--v2-status-error) 12%, var(--v2-panel));
+  --v2-status-warning-surface: color-mix(in srgb, var(--v2-status-warning) 12%, var(--v2-panel));
+  --v2-status-success-surface: color-mix(in srgb, var(--v2-status-success) 12%, var(--v2-panel));
+  --v2-status-info-surface: color-mix(in srgb, var(--v2-status-info) 12%, var(--v2-panel));
+  --v2-shadow: rgb(0 0 0 / .16);
+  --v2-shadow-strong: rgb(0 0 0 / .36);
+  --v2-overlay: rgb(0 0 0 / .64);
+  --surface: var(--v2-panel);
+  --panel: var(--v2-panel);
+  --text: var(--v2-text);
+  --line: var(--v2-border);
+  --border: var(--v2-border);
   --v2-raised: color-mix(in srgb, var(--v2-accent) 10%, var(--v2-panel));
   --v2-font-body: "Work Sans", system-ui, sans-serif;
   --v2-font-heading: "JetBrains Mono", ui-monospace, monospace;
@@ -16,6 +30,8 @@
 }
 
 :root[data-cora-scheme="light"] {
+  --v2-status-info: #1F5581;
+  --v2-status-minor: #8F411D;
   --v2-status-success: #21643D;
   --v2-status-warning: #785000;
   --v2-status-error: #A22B26;
@@ -78,7 +94,83 @@
 .v2-control:hover:not(:disabled) { border-color: var(--v2-accent); }
 .v2-control:disabled { cursor: default; opacity: .45; }
 
-/* The application shell is shared by migrated and legacy pages. */
+body, .app, .auth-page, .app > .app-shell > .main {
+  background: var(--v2-bg);
+  color: var(--v2-text);
+  color-scheme: var(--v2-color-scheme);
+}
+
+a { color: var(--v2-link); }
+:where(button, input, textarea, select) { accent-color: var(--v2-accent); }
+::placeholder { color: var(--v2-muted); opacity: 1; }
+
+:where(.solid-button, .v2-control, .file-tool) { white-space: normal; }
+.app .main .solid-button:disabled { opacity: .62; }
+
+.workspace-v2-main :is(.page-heading, .settings-hero, .memory-heading, .mobile-feature-hero, .v2-workspace-heading) {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding-bottom: 16px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--v2-border);
+}
+
+.workspace-v2-main :is(.page-heading, .settings-hero, .memory-heading, .mobile-feature-hero, .v2-workspace-heading) h1 {
+  margin: 0 0 6px;
+  font: 400 clamp(24px, 4.8vw, 36px)/1.2 var(--v2-font-heading);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.workspace-v2-main :is(.page-heading, .settings-hero, .memory-heading, .mobile-feature-hero, .v2-workspace-heading) p {
+  margin: 0;
+  color: var(--v2-muted);
+  line-height: 1.5;
+}
+
+.workspace-v2-main .eyebrow {
+  margin-bottom: 7px;
+  color: var(--v2-link);
+  font-family: var(--v2-font-heading);
+}
+
+.workspace-v2-main :is(.section-card, .system-card, .side-panel, .memory-card) {
+  border-color: var(--v2-border);
+  background: var(--v2-panel);
+  color: var(--v2-text);
+  border-radius: 8px;
+}
+
+.workspace-v2-main :is(.settings-status-strip > div, .settings-stat, .settings-mini-stats > div) {
+  background: var(--v2-raised);
+}
+
+.workspace-v2-main :is(.inline-link, .text-button):not(.danger) { color: var(--v2-link); }
+
+.workspace-v2-main :is(.settings-tabs, .file-subnav) button[aria-selected="true"] {
+  background: var(--v2-raised);
+  border-color: var(--v2-accent);
+  color: var(--v2-text);
+}
+
+.app :is(.connection-error, .calendar-error, .mail-page [role="alert"]) {
+  background: var(--v2-status-error-surface);
+  color: var(--v2-status-error);
+}
+
+.app .pill.success { background: var(--v2-status-success-surface); color: var(--v2-status-success); }
+.app .pill.error { background: var(--v2-status-error-surface); color: var(--v2-status-error); }
+.app .pill.pending { background: var(--v2-status-warning-surface); color: var(--v2-status-warning); }
+
+@media (max-width: 620px) {
+  .workspace-v2-main :is(.page-heading, .settings-hero, .memory-heading) { align-items: flex-start; }
+  .workspace-v2-main :is(.page-heading, .settings-hero, .memory-heading) > div { min-width: 0; }
+}
+
+/* The application shell is shared by all workspaces. */
 .app :is(.topbar, .dropdown, .mobile-nav) {
   background: var(--v2-panel);
   border-color: var(--v2-border);
@@ -100,35 +192,52 @@
 
 .app .topbar .connection-tag.online { color: var(--v2-status-success); }
 
-.app :is(.topbar, .mobile-nav, .personalization-main) :is(button, a):focus-visible {
+.app :is(.topbar, .mobile-nav, .workspace-v2-main) :is(button, a):focus-visible {
   outline-color: var(--v2-link);
 }
 
-.main.personalization-main {
-  background: var(--v2-bg);
-  color: var(--v2-text);
-  color-scheme: var(--v2-color-scheme);
-}
-
-.personalization-main .settings-hero :is(p, .eyebrow) { color: var(--v2-muted); }
-
-.app .main .solid-button,
-.app-settings .settings-tabs button.active {
+.app .main .solid-button {
   background: var(--v2-accent);
   border-color: var(--v2-accent);
   color: var(--v2-bg);
 }
 
-.personalization-main .settings-tabs button:not(.active) {
-  background: var(--v2-panel);
-  border-color: var(--v2-border);
-  color: var(--v2-text);
-}
-
-.personalization-main .settings-tabs button:hover:not(.active),
 .personalization-nav a[aria-current="page"] {
   background: var(--v2-raised);
   border-color: var(--v2-accent);
 }
 
 .personalization-nav { display: flex; gap: 8px; margin-bottom: 14px; }
+
+.settings-workspace {
+  display: grid;
+  grid-template-columns: minmax(165px, 215px) minmax(0, 1fr);
+  gap: clamp(14px, 3vw, 28px);
+  align-items: start;
+}
+
+.settings-workspace .settings-sections {
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+  padding: 7px;
+  margin: 0;
+  border: 1px solid var(--v2-border);
+  border-radius: 8px;
+  background: var(--v2-panel);
+}
+
+.settings-sections button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  text-align: start;
+}
+
+.settings-content { min-width: 0; }
+
+@media (max-width: 720px) {
+  .settings-workspace { grid-template-columns: minmax(0, 1fr); }
+  .settings-workspace .settings-sections { flex-direction: row; }
+  .settings-sections button { min-height: 44px; }
+}

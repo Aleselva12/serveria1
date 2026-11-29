@@ -239,7 +239,7 @@ export default function Machines() {
         : "Inventario automatico non configurato. Registra manualmente il nome MagicDNS del dispositivo; l'API Tailscale resta facoltativa."}</p>
       <p className="muted">Tailscale non assegna permessi di calcolo. Il worker nasce OFF e il modello si sceglie manualmente: gli agenti non possono modificarlo.</p>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(310px,1fr))",gap:14}}>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,310px),1fr))",gap:14}}>
       {(inventory?.machines || []).map(m => <article className="section-card" key={m.id} style={{margin:0}}>
         <div style={{display:"flex",gap:10,alignItems:"center",justifyContent:"space-between"}}>
           <div style={{display:"flex",gap:10,alignItems:"center"}}>

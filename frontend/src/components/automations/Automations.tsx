@@ -349,6 +349,14 @@ function Editor() {
   catalog.forEach(t => counts[t.effect]++);
 
   return <div className="auto-workspace">
+    <label className="auto-mobile-picker">Le mie automazioni
+      <select value={current.id ?? ""} disabled={busy || running} onChange={event => {
+        if (event.target.value) void openDraft(event.target.value);
+      }}>
+        <option value="" disabled>Seleziona un flusso salvato</option>
+        {drafts.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
+      </select>
+    </label>
     <aside className="auto-sidebar">
       <div className="auto-sidebar-title"><Workflow size={17} /><strong>Automazioni</strong></div>
       <div className="auto-side-label">LE MIE AUTOMAZIONI <span>{String(drafts.length).padStart(2, "0")}</span></div>

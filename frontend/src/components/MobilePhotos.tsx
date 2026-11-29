@@ -1,4 +1,4 @@
-import { ExternalLink, Images, RefreshCw, Upload } from "lucide-react";
+import { ExternalLink, Images, Upload } from "lucide-react";
 import { useHomeMonitoring } from "../services/useHomeMonitoring";
 
 function immichUrl() {
@@ -41,13 +41,6 @@ export default function MobilePhotos() {
         </a>
       </div>
 
-      <div className="mobile-status-card mobile-info-card">
-        <RefreshCw size={19} />
-        <div>
-          <strong>Prima versione</strong>
-          <p>La PWA apre l'interfaccia Immich reale, senza duplicarne galleria, ricerca e backup. In seguito possiamo integrare album recenti e upload rapido direttamente qui tramite API Immich.</p>
-        </div>
-      </div>
     </section>
   );
 }

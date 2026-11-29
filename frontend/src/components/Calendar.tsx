@@ -336,6 +336,18 @@ export default function Calendar() {
         </p>
       )}
       <div className="calendar-layout">
+        <aside className="calendar-agenda" aria-label="Agenda del giorno selezionato">
+          <div className="eyebrow">AGENDA</div>
+          <h2>{dayLabel(day)}</h2>
+          <label>Vai alla data<input type="date" value={day} disabled={busy}
+            onChange={e => { if (e.target.value) setDay(e.target.value); }} /></label>
+          {daily.map(event => <button key={event.id} type="button" disabled={busy}
+            onClick={() => void select(event)}>
+            <small>{event.all_day ? "Tutto il giorno" : clock(event.start)}</small>
+            <strong>{event.title}</strong>
+          </button>)}
+          {!daily.length && <p>{loading ? "Caricamento…" : error ? "Agenda non disponibile" : "Nessun impegno"}</p>}
+        </aside>
         <div className="section-card calendar-card">
           <div className="calendar-controls">
             <div

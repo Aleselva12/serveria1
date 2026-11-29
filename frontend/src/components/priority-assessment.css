@@ -2,7 +2,7 @@
 .priority-assessment header{display:flex;align-items:start;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .priority-assessment h2{font-size:18px;margin:0 0 6px}.priority-assessment p{line-height:1.5;margin:6px 0 10px}
 .priority-assessment button{font:inherit;border:1px solid var(--border,#94a3b8);border-radius:8px;padding:7px 12px;background:transparent;color:inherit;cursor:pointer}
-.priority-assessment button:disabled{opacity:.6;cursor:default}.priority-assessment [role=alert]{color:#c94b46}
+.priority-assessment button:disabled{opacity:.6;cursor:default}.priority-assessment [role=alert]{color:var(--v2-muted)}
 .priority-ranking{list-style:decimal;padding-left:28px;margin:12px 0;display:grid;gap:10px}
 .priority-ranking li{padding:10px 12px;border:1px solid var(--border,#94a3b8);border-radius:8px}
 .priority-ranking li>div{display:flex;align-items:start;justify-content:space-between;gap:14px}
