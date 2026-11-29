@@ -1,6 +1,7 @@
 +++
 id = "calendar"
 title = "Calendario"
+summary = "impegni, eventi e appuntamenti del calendario"
 priority = 90
 triggers = ["calendario", "agenda", "appuntamento", "appuntamenti", "evento", "eventi", "impegni", "domani", "oggi"]
 tools = ["calendar_list_events", "calendar_get_event", "calendar_create_event", "calendar_update_event", "calendar_delete_event"]

@@ -1,6 +1,7 @@
 +++
 id = "memory"
 title = "Memoria persistente"
+summary = "memoria persistente: ricordare, richiamare o dimenticare informazioni"
 priority = 85
 triggers = ["memoria", "ricorda", "ricordare", "ricordati", "dimentica", "dimenticare", "preferenza", "memorizza"]
 tools = ["recall_memory_tool", "remember_tool", "forget_memory_tool"]

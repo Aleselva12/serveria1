@@ -1,6 +1,7 @@
 +++
 id = "files_research"
 title = "File e ricerca locale"
+summary = "file del progetto, Libreria IA, documenti Word/PDF e ricerca locale"
 priority = 80
 triggers = ["file", "cartella", "documento", "documenti", "pdf", "word", "docx", "nas", "libreria", "cerca nel", "leggi il", "contratto", "copia", "copie", "copiare", "duplica", "modifica", "cestino", "sposta"]
 tools = ["list_project_files", "read_project_file", "search_agent_tool", "library_file_info", "library_copy", "library_replace_text", "library_trash", "library_read_document_chunk", "library_create_document", "library_append_document", "library_replace_document_text"]

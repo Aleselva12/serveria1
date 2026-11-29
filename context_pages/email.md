@@ -1,6 +1,7 @@
 +++
 id = "email"
 title = "Mail e preventivi"
+summary = "archivio mail, bozze e preventivi PDF (agente Mail)"
 priority = 90
 triggers = ["mail", "email", "e mail", "posta", "gmail", "preventivo", "preventivi", "bozza email"]
 tools = ["email_agent_tool"]

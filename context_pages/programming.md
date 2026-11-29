@@ -1,6 +1,7 @@
 +++
 id = "programming"
 title = "Programmazione"
+summary = "codice, repository e delega al Programmatore"
 priority = 90
 triggers = ["codice", "programma", "programmazione", "repository", "repo", "github", "branch", "commit", "bug", "funzione", "classe", "programmer", "programmatore"]
 tools = ["programmer_agent_tool", "list_project_files", "read_project_file"]

@@ -58,6 +58,8 @@ def primary_route(messages: Iterable[object]) -> str:
     for message in messages:
         for call in list(getattr(message, "tool_calls", []) or []):
             name = call.get("name", "") if isinstance(call, dict) else str(getattr(call, "name", ""))
+            if name == "context_page_tool":
+                continue  # loading context precedes the real routing decision
             if name:
                 return route_for_tool(name)
     return "direct"
