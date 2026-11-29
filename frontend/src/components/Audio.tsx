@@ -41,17 +41,17 @@ export default function Audio() {
   }
   const working=Boolean(record?.run&&!terminal.has(record.run.status));
   return <section className="media-page">
-    <div className="page-heading"><h1>Audio</h1><p>Registrazioni già salvate di telefonate e conversazioni. Trascrizione locale, senza microfono.</p></div>
+    <div className="page-heading"><div><div className="eyebrow">ARCHIVIO / REGISTRAZIONI</div><h1>Audio</h1><p>Registrazioni già salvate di telefonate e conversazioni. Trascrizione locale, senza microfono.</p></div></div>
     {readiness&&!readiness.ready&&<p className="connection-notice">{readiness.reason || (!readiness.engineInstalled?"Dipendenze Audio assenti. Sul Debian abilita il target api-audio-cpu.":"Modello Whisper locale non pronto.")} Puoi comunque caricare le registrazioni.</p>}
     {error&&<div className="connection-error" role="alert">{error}</div>}{notice&&<p role="status">{notice}</p>}
-    <div className="system-card audio-upload"><h2>Carica una registrazione</h2><p>Seleziona un file già registrato dal telefono o dal computer. I campi sotto sono facoltativi.</p>
+    <details className="system-card audio-upload"><summary>Carica una registrazione</summary><p>Seleziona un file già registrato dal telefono o dal computer. I campi sotto sono facoltativi.</p>
       <label>Titolo (facoltativo)<input value={title} maxLength={200} onChange={e=>setTitle(e.target.value)} disabled={busy}/></label>
       <label>Data della conversazione (facoltativa)<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)} disabled={busy}/></label>
       <label>Interlocutore 1 (facoltativo)<input value={one} maxLength={200} onChange={e=>setOne(e.target.value)} disabled={busy}/></label>
       <label>Interlocutore 2 (facoltativo)<input value={two} maxLength={200} onChange={e=>setTwo(e.target.value)} disabled={busy}/></label>
       <button className="upload-button" disabled={busy} onClick={()=>input.current?.click()}>{busy?'Operazione in corso…':'Seleziona file audio'}</button>
       <input ref={input} hidden type="file" accept=".wav,.mp3,.m4a,.mp4,.aac,.flac,.ogg,.opus,.webm" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);}}/>
-    </div>
+    </details>
     <div className="audio-workspace"><aside className="system-card"><h2>Registrazioni</h2><button disabled={busy} onClick={()=>void action(refresh)}>Aggiorna elenco</button>
       {!items.length&&<p>Nessuna registrazione caricata.</p>}{items.map(r=><button className={'audio-item '+(selected===r.id?'selected':'')} key={r.id} disabled={busy||dirty} onClick={()=>setSelected(r.id)}><strong>{r.title}</strong><small>{r.recordedAt||new Date(r.createdAt).toLocaleString('it-IT')} · {r.run?statuses[r.run.status]||r.run.status:'Da trascrivere'}</small></button>)}
     </aside><div className="system-card audio-detail" ref={details}>{!record?<p>Seleziona una registrazione per vedere i dettagli.</p>:<>

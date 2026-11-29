@@ -122,6 +122,9 @@ const primary: { id: Page; label: string }[] = [
 const secondary: { id: Page; label: string; icon: typeof FileText }[] = [
   { id: "notifications", label: "Notifiche", icon: Bell },
   { id: "system", label: "Sistema", icon: Server },
+  { id: "photos", label: "Foto", icon: Images },
+  { id: "homepage-schema-albero", label: "Roadmap", icon: Files },
+  { id: "memory-management", label: "Gestione memoria", icon: FileText },
   { id: "settings", label: "Impostazioni", icon: Settings },
 ];
 const mobilePrimary: { id: Page; label: string; icon: typeof House }[] = [
@@ -407,8 +410,8 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
   }
   const withSidebar = page === "chat";
   const personalizing = page === "settings" && settingsTab === "personalizzazione";
-  const mainClass = personalizing ? "personalization-main" : page === "home" ? "home-v2-main" : withSidebar ? "chat-main"
-    : page === "system" && systemTab === "aggiornamenti" ? "updates-main" : "";
+  const mainClass = page === "home" ? "home-v2-main" : withSidebar ? "chat-main"
+    : page === "system" && systemTab === "aggiornamenti" ? "updates-main" : "workspace-v2-main";
   return (
     <div
       className={"app app-" + page + " " + (withSidebar ? "has-sidebar" : "")}
@@ -456,7 +459,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
       )}
       <div className="app-shell">
         <header className="topbar">
-          {page === "home" && <span className="home-v2-brand">serveria <small>2.0</small></span>}
+          <button type="button" className="home-v2-brand studio-brand" aria-label="Serveria, torna alla Home" onClick={() => navigate("home")}>serveria <small>2.0</small></button>
           <nav className="primary-nav" aria-label="Navigazione principale">
             {primary.map((item) => (
               <button
@@ -507,10 +510,9 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
               </button>
               {menu && (
                 <div className="dropdown mobile-dropdown">
-                  <button onClick={() => navigate("chat")}><span>✦</span> Chat Cora</button>
-                  <button onClick={() => navigate("notifications")}><Bell size={17} /> Notifiche{unseen ? " (" + unseen + ")" : ""}</button>
-                  <button onClick={() => navigate("system")}><Server size={17} /> Sistema</button>
-                  <button onClick={() => navigate("settings")}><Settings size={17} /> Impostazioni</button>
+                  {[...primary, ...secondary].filter(item => !mobilePrimary.some(m => m.id === item.id)).map(item =>
+                    <button key={item.id} aria-current={page === item.id ? "page" : undefined}
+                      onClick={() => navigate(item.id)}>{item.label}{item.id === "notifications" && unseen > 0 ? " (" + unseen + ")" : ""}</button>)}
                 </div>
               )}
             </div>
@@ -784,18 +786,20 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
               <div className="settings-hero">
                 <div>
                   <div className="eyebrow">CONFIGURAZIONE</div>
-                  <h1>Impostazioni</h1>
-                  <p>Come si comporta Cora. Stato e manutenzione del server sono in Sistema.</p>
+                  <h1>{SETTINGS_TABS.find(t => t.id === settingsTab)?.label}</h1>
+                  <p>Impostazioni di Cora</p>
                 </div>
                 <button className="solid-button" disabled={backend.checking} onClick={() => void backend.refresh()}>
                   <RefreshCw size={15}/> Aggiorna stato
                 </button>
               </div>
 
-              <nav className="settings-tabs" role="tablist" aria-label="Sezioni delle impostazioni">
+              <div className="settings-workspace">
+                <nav className="settings-tabs settings-sections" role="tablist" aria-label="Sezioni delle impostazioni">
                 {SETTINGS_TABS.map(t => <button key={t.id} role="tab" aria-selected={settingsTab === t.id}
                   className={settingsTab === t.id ? "active" : ""} onClick={() => navigate("settings", t.id)}>{t.label}</button>)}
-              </nav>
+                </nav>
+                <div className="settings-content">
 
               {settingsTab === "generale" && <>
                 <div className="settings-status-strip">
@@ -939,6 +943,8 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
                 <LibraryMonitorSettings />
                 <button className="settings-open-link" onClick={()=>navigate("files")}><span><strong>File › Libreria IA</strong><small>Scegli le cartelle da tenere sotto controllo</small></span><ArrowRight size={17}/></button>
               </section>}
+                </div>
+              </div>
             </section>
           )}
         </main>

@@ -70,22 +70,28 @@ export default function Mail() {
    const link=document.createElement("a");link.href=url;link.download="mail-automazione-bozza.json";link.click();URL.revokeObjectURL(url);
   }catch(e){showError(e);}
  }
- return <section className="mail-page"><h1>Mail</h1><p>Consulta separatamente i tuoi account o riuniscili in una sola vista.</p>
+ return <section className="mail-page" aria-labelledby="mail-heading">
+  <header className="page-heading"><div>
+   <h1 id="mail-heading">Mail</h1><p>Consulta separatamente i tuoi account o riuniscili in una sola vista.</p>
+  </div></header>
+  <div className="mail-desk"><aside className="mail-controls">
   <div className="mail-toolbar"><label>Account <select value={selection} onChange={e=>setSelection(e.target.value as Selection)}>
    <option value="a">Account A · aletessituraselva@gmail.com</option><option value="b">Account B · aleselva97@gmail.com</option><option value="all">Tutti</option></select></label>
    <label>Ambito <select value={scope} onChange={e=>setScope(e.target.value as Scope)}><option value="inbox">Posta in arrivo</option><option value="unread">Non lette</option><option value="yesterday">Ricevute ieri · Europe/Rome</option></select></label>
    <button disabled={busy||!!summary?.pending||summary?.job?.status==="running"} onClick={summarize}>Riepilogo IA dell’ambito</button></div>
-  <div className="mail-toolbar">{accounts?.accounts.map(a=><div key={a.id}><span>{a.email} · {a.connected?"Autorizzazione salvata":"Da collegare"} </span><button disabled={busy||!accounts.webAuth.available} onClick={()=>connect(a.id)}>{a.connected?"Ricollega":"Collega"}</button></div>)}</div>
+  <div className="mail-accounts">{accounts?.accounts.map(a=><div className="mail-account" key={a.id}><span>{a.email} · {a.connected?"Autorizzazione salvata":"Da collegare"} </span><button disabled={busy||!accounts.webAuth.available} onClick={()=>connect(a.id)}>{a.connected?"Ricollega":"Collega"}</button></div>)}</div>
   {accounts&&!accounts.webAuth.available&&<p>Configura OAuth Google sul server prima di collegare gli account.</p>}
+  <section className="mail-panel"><h2>Riepilogo notturno</h2><p>Ogni notte, con avvio tra le 03:00 e le 04:00 (Europe/Rome), il server riassume le email ricevute il giorno prima su tutti gli account. Il risultato compare qui e, se le notifiche sono attive, ricevi un avviso. Nessuna email viene inviata o modificata.</p><button onClick={template}>Scarica bozza per Automazioni</button></section>
+  </aside><div className="mail-reader">
   <p role="status">{busy?"Operazione in corso…":""}</p>{error&&<p role="alert">{error}</p>}
   {Object.entries(listing?.errors||{}).map(([a,e])=><p role="alert" key={a}>Account {a.toUpperCase()}: {e}</p>)}
   {summary&&(summary.job||summary.pending)&&<article className="mail-summary"><h2>Riepilogo IA</h2>
    {summary.job&&<><p><small>{selectionLabel[summary.job.selection]||summary.job.selection} · {scopeLabel[summary.job.scope]||summary.job.scope} · {summary.job.trigger==="nightly"?"notturno":"manuale"}{summary.job.finished_at?" · completato "+when(summary.job.finished_at):""}</small></p><p>{summaryText(summary.job)}</p></>}
    {summary.pending&&<p>In coda: {selectionLabel[summary.pending.selection]} · {scopeLabel[summary.pending.scope]}. Parte appena il server è libero.</p>}</article>}
-  <div className="mail-columns"><div><h2>Messaggi</h2>{listing&&!listing.messages.length&&<p>Nessun messaggio disponibile nell’ambito selezionato.</p>}
+  <div className="mail-columns"><section className="mail-panel" aria-labelledby="mail-messages"><h2 id="mail-messages">Messaggi</h2>{listing&&!listing.messages.length&&<p>Nessun messaggio disponibile nell’ambito selezionato.</p>}
    <ul className="mail-list">{listing?.messages.map(m=><li key={m.account+m.id}><button onClick={()=>open(m)} aria-pressed={detail?.id===m.id&&detail?.account===m.account}><small>{m.email} · {new Date(m.timestamp).toLocaleString("it-IT",{timeZone:"Europe/Rome"})}</small><strong>{m.unread?"• ":""}{m.subject}</strong><span>{m.sender}</span><span>{m.snippet}</span></button></li>)}</ul>
-   {listing&&Object.keys(listing.next).length>0&&<button disabled={busy} onClick={more}>Carica altri messaggi</button>}</div>
-   <article aria-label="Dettaglio messaggio">{detail?<><h2>{detail.subject}</h2><p>Account: {detail.email}</p><p>Da: {detail.sender}</p><p>A: {detail.to}</p>{detail.cc&&<p>Cc: {detail.cc}</p>}<p>{detail.date}</p><pre>{detail.body||detail.snippet||"Contenuto testuale non disponibile."}</pre><p>HTML e allegati sono consultabili in Gmail.</p></>:<p>Seleziona un messaggio per leggerne i dettagli.</p>}</article></div>
-  <aside><h2>Riepilogo notturno</h2><p>Ogni notte, con avvio tra le 03:00 e le 04:00 (Europe/Rome), il server riassume le email ricevute il giorno prima su tutti gli account. Il risultato compare qui e, se le notifiche sono attive, ricevi un avviso. Nessuna email viene inviata o modificata.</p><button onClick={template}>Scarica bozza per Automazioni</button></aside>
+   {listing&&Object.keys(listing.next).length>0&&<button disabled={busy} onClick={more}>Carica altri messaggi</button>}</section>
+   <article className="mail-panel" aria-label="Dettaglio messaggio">{detail?<><h2>{detail.subject}</h2><p>Account: {detail.email}</p><p>Da: {detail.sender}</p><p>A: {detail.to}</p>{detail.cc&&<p>Cc: {detail.cc}</p>}<p>{detail.date}</p><pre>{detail.body||detail.snippet||"Contenuto testuale non disponibile."}</pre><p>HTML e allegati sono consultabili in Gmail.</p></>:<p>Seleziona un messaggio per leggerne i dettagli.</p>}</article></div>
+  </div></div>
  </section>;
 }

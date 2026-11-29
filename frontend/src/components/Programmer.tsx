@@ -294,7 +294,7 @@ export default function Programmer() {
       <div className="page-heading">
         <div>
           <div className="eyebrow">CORA · PROGRAMMA 2.0</div>
-          <h1>Il tuo laboratorio di sviluppo</h1>
+          <h1>Programmatore</h1>
           <p>Esplora il codice, lavora con il programmatore e verifica le modifiche.</p>
         </div>
         <span className={"pill " + (online ? "" : "pending")}>

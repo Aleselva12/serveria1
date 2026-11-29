@@ -167,19 +167,31 @@ export default function ArchitectureOverview({ selectedNode, onSelect }: { healt
     catch (e) { setDefaultModelsError(e instanceof Error ? e.message : 'Download non avviato.'); }
     finally { setPendingPack(''); }
   }
+  const machines = new Map<string, AgentCard[]>();
+  for (const agent of data?.agents ?? []) {
+    const machine = agent.machine_name || "Macchina non indicata";
+    const group = machines.get(machine);
+    if (group) group.push(agent);
+    else machines.set(machine, [agent]);
+  }
   const selected = data?.agents.find(a => a.id === selectedNode);
   const selectedProgram = services.find(s => s.id === program);
   return <div className="agent-catalog" aria-busy={loading}>
     <div className="catalog-heading"><div><h2>Agenti <span className="catalog-count">{data?.agents.length ?? '—'}</span></h2><p>Seleziona un agente per configurare modello, macchina e strumenti.</p></div><div className="catalog-refresh">{refreshMessage && !error && <small role="status">{refreshMessage}</small>}<button disabled={loading} onClick={() => void refresh()}>{loading ? 'Caricamento…' : 'Ricarica configurazione e stato'}</button></div></div>
     {error && <p role="alert" className="catalog-error">{error}</p>}
     {!data && loading && <p>Caricamento agenti…</p>}
-    {data && <><div className="agent-card-grid">{data.agents.map(a => <button className={`agent-card ${opened && selectedNode === a.id ? 'selected' : ''}`} key={a.id} aria-expanded={opened && selectedNode === a.id} onClick={() => { onSelect(a.id); setOpened(true); requestAnimationFrame(() => detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })); }}>
+    {data && <><div className="architecture-map" data-inspecting={opened && !!selected}>
+      <div className="architecture-machines">{Array.from(machines, ([machine, agents]) =>
+        <section key={machine} className="architecture-machine">
+          <h3>{machine}</h3>
+          <div className="agent-card-grid">{agents.map(a => <button className={`agent-card ${opened && selectedNode === a.id ? 'selected' : ''}`} key={a.id} aria-expanded={opened && selectedNode === a.id} onClick={() => { onSelect(a.id); setOpened(true); requestAnimationFrame(() => detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })); }}>
       <span className="agent-card-heading"><span className="catalog-monogram" aria-hidden="true">{initials(labels[a.id] || a.name)}</span><strong>{labels[a.id] || a.name}</strong><span aria-hidden="true">›</span></span>
       <span className="agent-card-model"><small>LLM configurato</small><b>{a.model}</b><span>{a.machine_name}</span></span>
       <span className="agent-card-footer"><span data-state={a.runtime.status}>● {states[a.runtime.status] || 'Non verificato'}</span><span>{a.tools.length} tool</span></span>
-    </button>)}</div>
+    </button>)}</div></section>)}</div>
       {!data.agents.length && <p>Nessun agente rilevato dal backend.</p>}
       <div ref={detailRef}>{opened && selected && <><div className="catalog-errors">{targetError && <p role="alert">Elenco macchine: {targetError}</p>}</div><AgentDetails key={`${selected.id}:${reloadEpoch}`} agent={selected} targets={targets} onSaved={reloadAgents} onClose={() => setOpened(false)} /></>}</div>
+      </div>
       {data.inventory_errors.map((e, i) => <p role="alert" className="catalog-error" key={i}>Inventario tool: {e}</p>)}
     </>}
     <section className="catalog-section" aria-label="Programmi e servizi">
