@@ -9,6 +9,7 @@ import { create, act } from 'react-test-renderer';
 
 const require = createRequire(import.meta.url);
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.window = {setInterval: () => 0, clearInterval() {}};
 
 async function compile(path, imports = {}) {
   const source = await readFile(new URL('../src/' + path, import.meta.url), 'utf8');
@@ -34,10 +35,13 @@ const widgets = await compile('components/home/homeWidgets.tsx', {
   '../PriorityAssessment': stub,
   '../ProjectRoadmap': roadmap,
   './homeLinks': links,
+  './HomeAgenda': stub,
+  '../../services/toolsApi': 'data:text/javascript,export const toolsApi = { schedules: async () => ({runner_active: true, schedules: []}) };',
 });
 const {default: Home} = await import(await compile('components/Home.tsx', {
   './CurrentCommit': stub,
   './home/homeLinks': links,
+  './home/HomeSphere': stub,
   './home/homeWidgets': widgets,
   '../services/homePreferences': homePreferences,
   '../services/homeStatus': homeStatus,
@@ -56,7 +60,7 @@ async function mountHome(overrides = {}) {
   let renderer;
   await act(async () => {
     renderer = create(React.createElement(Home, {
-      health: null, checking: false, preferences: DEFAULT_HOME_PREFERENCES, onRefresh() {}, ...overrides,
+      health: null, registry: null, checking: false, preferences: DEFAULT_HOME_PREFERENCES, onRefresh() {}, onOpenChat() {}, ...overrides,
     }));
   });
   return renderer;
@@ -79,7 +83,7 @@ test('Home without a backend preserves unknown services and absent measurements'
   const states = renderer.root.findAllByProps({className: 'home-v2-service-state'});
   assert.equal(states.length, 2);
   assert.ok(states.every(state => state.children.join('') === 'Non verificato'));
-  assert.ok(!text(renderer).includes('0%'));
+  assert.ok(renderer.root.findAllByType('dd').every(node => node.children.join('') === '—'));
   await act(async () => renderer.unmount());
 });
 
@@ -116,12 +120,13 @@ test('Home follows saved order and visibility while handling stale IDs and unava
       widgets: {order: ['priorities', 'server', 'roadmap'], hidden: ['roadmap']},
     })),
   });
-  const shortcuts = renderer.root.findByProps({className: 'home-v2-links'});
+  const shortcuts = renderer.root.findAllByProps({className: 'home-v2-links'})[0];
   const anchors = shortcuts.findAllByType('a');
   assert.deepEqual(anchors.slice(0, 3).map(a => a.props.href), ['#files', 'https://foto.example/', '#calendar']);
   assert.equal(anchors[1].props.rel, 'noopener noreferrer');
   assert.ok(!anchors.some(a => ['#chat', 'javascript:alert(1)', 'https://ollama.example/'].includes(a.props.href)));
   assert.equal(renderer.root.findAllByProps({href: '#homepage-schema-albero'}).length, 0);
+  assert.equal(renderer.root.findAllByProps({'aria-label': 'Apri Chat'}).length, 0);
   assert.deepEqual(parseHomePreferences('invalid'), DEFAULT_HOME_PREFERENCES);
   await act(async () => renderer.unmount());
 });

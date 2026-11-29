@@ -20,12 +20,13 @@ globalThis.__priorityApi={
 let code=ts.transpileModule(read('../src/components/PriorityAssessment.tsx'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText
  .replace(/from ["']react\/jsx-runtime["']/g,'from '+external('react/jsx-runtime'))
  .replace(/from ["']react["']/g,'from '+external('react'))
+ .replace(/from ["']lucide-react["']/g,'from '+external('lucide-react'))
  .replace(/import \{ priorityApi \} from .*?;/,'const priorityApi=globalThis.__priorityApi;')
  .replace(/import "\.\/priority-assessment.css";/,'');
 const Panel=(await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))).default;
 async function mount(mode='list'){let r;await act(async()=>{r=create(React.createElement(Panel,{mode}));});return r;}
 
-test('Home always displays five ranked points and keeps the rest in a collapsed list',async()=>{
+test('Full priority panel displays five ranked points and keeps the rest in a collapsed list',async()=>{
  count=8;offline=false;available=true;reads=0;modelReads=0;let r;
  try{
   r=await mount();
@@ -38,6 +39,15 @@ test('Home always displays five ranked points and keeps the rest in a collapsed 
   assert.equal(reads,1);assert.equal(modelReads,0);
  }finally{if(r)await act(async()=>r.unmount());}
 });
+test('Home shows three priorities and keeps the full ranking accessible',async()=>{
+ count=8;offline=false;available=true;
+ const r=await mount('home');
+ try{
+  assert.equal(r.root.findByProps({className:'home-focus-list'}).findAllByType('li').length,3);
+  assert.equal(r.root.findByType('details').findAllByType('li').length,8);
+ }finally{await act(async()=>r.unmount());}
+});
+
 test('a shorter list does not show an empty dropdown and saved updates refresh on notification',async()=>{
  count=3;let r;
  try{
@@ -64,7 +74,7 @@ test('empty history and unavailable storage remain distinguishable',async()=>{
  finally{if(r)await act(async()=>r.unmount());available=true;}
 });
 test('desktop Home, mobile Home and Architecture share the same assessment component',()=>{
- assert.ok(read('../src/components/home/homeWidgets.tsx').includes('<PriorityAssessment />'));
+ assert.ok(read('../src/components/home/homeWidgets.tsx').includes('<PriorityAssessment mode="home" />'));
  assert.ok(read('../src/components/Architecture.tsx').includes('<PriorityAssessment mode="model"/>'));
 });
 

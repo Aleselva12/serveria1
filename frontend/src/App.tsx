@@ -1,4 +1,5 @@
 import "@fontsource/work-sans/400.css";
+import "@fontsource/work-sans/500.css";
 import "@fontsource/work-sans/600.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./components/system-updates.css";
@@ -455,6 +456,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
       )}
       <div className="app-shell">
         <header className="topbar">
+          {page === "home" && <span className="home-v2-brand">serveria <small>2.0</small></span>}
           <nav className="primary-nav" aria-label="Navigazione principale">
             {primary.map((item) => (
               <button
@@ -529,9 +531,14 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
           {page === "home" && (
             <Home
               health={backend.health}
+              registry={backend.registry}
               checking={backend.checking}
               preferences={homePreferences}
               onRefresh={() => void backend.refresh()}
+              onOpenChat={message => {
+                setDraft(previous => previous.trim() ? previous + "\n\n" + message : message);
+                navigate("chat");
+              }}
             />
           )}
           {page === "home" && <HomeNotifications onOpenAll={() => { setNotificationsTab("alerts"); navigate("notifications"); }} onOpenDecisions={() => { setNotificationsTab("decisions"); navigate("notifications"); }} />}

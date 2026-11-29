@@ -1,6 +1,6 @@
 import {
   AudioLines, CalendarDays, Files, Images, Mail, MessageSquare,
-  Network, PanelsTopLeft, ReceiptText, Workflow, Bell,
+  Network, PanelsTopLeft, ReceiptText, Workflow, Bell, Activity, Code2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -8,18 +8,22 @@ type HomeLink = {
   id: string;
   label: string;
   icon: LucideIcon;
+  caption?: string;
 } & ({ href: string; serviceId?: never } | { href?: never; serviceId: string });
 
 export const HOME_LINKS: readonly HomeLink[] = [
-  { id: "chat", label: "Chat", icon: MessageSquare, href: "#chat" },
-  { id: "files", label: "File", icon: Files, href: "#files" },
-  { id: "calendar", label: "Calendario", icon: CalendarDays, href: "#calendar" },
-  { id: "mail", label: "Mail", icon: Mail, href: "#mail" },
-  { id: "audio", label: "Audio", icon: AudioLines, href: "#audio" },
-  { id: "photos", label: "Foto", icon: Images, href: "#photos" },
+  { id: "chat", caption: "Conversazioni con Cora", label: "Chat", icon: MessageSquare, href: "#chat" },
+  { id: "files", caption: "Server e Libreria IA", label: "File", icon: Files, href: "#files" },
+  { id: "calendar", caption: "Agenda e appuntamenti", label: "Calendario", icon: CalendarDays, href: "#calendar" },
+  { id: "mail", caption: "Account e riepiloghi", label: "Mail", icon: Mail, href: "#mail" },
+  { id: "audio", caption: "Registrazioni e trascrizioni", label: "Audio", icon: AudioLines, href: "#audio" },
+  { id: "photos", caption: "Foto in Immich", label: "Foto", icon: Images, href: "#photos" },
   { id: "push-settings", label: "Notifiche push", icon: Bell, href: "#settings/notifiche" },
-  { id: "architecture", label: "Architettura", icon: Network, href: "#architecture" },
-  { id: "automations", label: "Automazioni", icon: Workflow, href: "#automations" },
+  { id: "architecture", caption: "Agenti, modelli e servizi", label: "Architettura", icon: Network, href: "#architecture" },
+  { id: "automations", caption: "Flussi e routine programmate", label: "Automazioni", icon: Workflow, href: "#automations" },
+  { id: "activity", label: "Attività IA", caption: "Esecuzioni e tracce", icon: Activity, href: "#system/attivita" },
+  { id: "code", label: "Programmatore", caption: "Workspace di sviluppo", icon: Code2, href: "#code" },
+  { id: "notifications", label: "Notifiche", caption: "Avvisi e decisioni", icon: Bell, href: "#notifications" },
   { id: "immich", label: "Immich", icon: Images, serviceId: "immich" },
   { id: "nextcloud", label: "Nextcloud", icon: Files, serviceId: "nextcloud" },
   { id: "magazzino-tele", label: "Magazzino Tele", icon: PanelsTopLeft, serviceId: "magazzino_tele" },

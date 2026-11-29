@@ -7,6 +7,8 @@ import type { AutomationDraft, AutomationRun, DraftSummary, RunSummary, ToolDefi
 export class RunRejectedError extends ApiError {
   constructor(message: string, public readonly problems: string[]) { super(message, "http", 422); }
 }
+type ScheduledAutomation = { draft_id: string; title: string; time: string; mode: "dry_run" | "live" };
+
 const runStatuses = ["queued", "running", "waiting_approval", "succeeded", "failed", "rejected", "cancelled", "interrupted"];
 function runSummaryValid(r: RunSummary) {
   return r && typeof r.id === "string" && typeof r.draft_id === "string" && Number.isInteger(r.draft_version) &&
@@ -68,6 +70,15 @@ export const toolsApi = {
         !d.parameters.every((p: ToolDefinition["parameters"][number]) => p && typeof p.name === "string" && typeof p.type === "string" && typeof p.required === "boolean" && (p.default === null || typeof p.default === "string")))
       throw new ApiError("Definizione tool non valida.", "invalid");
     return d;
+  },
+  async schedules() {
+    const data = await request("/tools/schedules");
+    if (!data || typeof data.runner_active !== "boolean" || !Array.isArray(data.schedules) ||
+        !data.schedules.every((item: ScheduledAutomation) => item && typeof item.draft_id === "string" &&
+          typeof item.title === "string" && typeof item.time === "string" &&
+          (item.mode === "dry_run" || item.mode === "live")))
+      throw new ApiError("Pianificazioni non valide.", "invalid");
+    return data as { runner_active: boolean; schedules: ScheduledAutomation[] };
   },
   async listDrafts(token = ""): Promise<DraftSummary[]> {
     const d = await request("/tools/drafts", token);
