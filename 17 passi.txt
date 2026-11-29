@@ -7,8 +7,8 @@ La numerazione resta stabile: i collaudi sono riuniti al 17; il 16 prepara la ba
 I test di sviluppo verificano il codice e non sostituiscono il collaudo finale sul server.
 
 1 · Pulizia e roadmap unica
-Stato: Parziale
-Roadmap canonica in docs/roadmap.json e 17 passi.txt. Restano fast-path Supervisor e pulizia del vecchio prompt; non dichiarati risolti da questo aggiornamento.
+Stato: Completato
+Roadmap canonica in docs/roadmap.json e 17 passi.txt. Verifica del 29/11/2026 sul main 90959e0: il bootstrap del Supervisor (prompt.py) è ridotto a poche righe e il contesto del proprietario si carica solo su richiesta (owner_context_tool o pagina owner_context); il fast-path è attivo in graph.py (letture parallele limitate, scritture serializzate, deleghe e tool deterministici chiudono il turno senza riscrittura) e coperto da tests/test_graph_fastpath.py. Il contesto progressivo del Supervisor resta un lavoro separato dell'orchestratore.
 
 2 · File Server e Libreria agentici
 Stato: Rinviato: hardware
