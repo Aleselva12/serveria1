@@ -129,18 +129,19 @@ def _read_tags() -> set[str]:
     return {str(row.get("name", "")) for row in data.get("models", []) if isinstance(row, dict)}
 
 
-def model_status() -> dict:
-    if not MODEL_NAME.fullmatch(MODEL):
-        return {"model": MODEL, "installed": False, "available": False,
+def model_status(model: str | None = None) -> dict:
+    model_name = model or MODEL
+    if not MODEL_NAME.fullmatch(model_name):
+        return {"model": model_name, "installed": False, "available": False,
                 "detail": "Nome del modello configurato non valido."}
     try:
-        installed = MODEL in _read_tags()
+        installed = model_name in _read_tags()
     except (OSError, ValueError, URLError, TimeoutError):
-        return {"model": MODEL, "installed": False, "available": False,
+        return {"model": model_name, "installed": False, "available": False,
                 "detail": "Ollama non raggiungibile; nessuna inferenza eseguita."}
-    return {"model": MODEL, "installed": installed, "available": True,
+    return {"model": model_name, "installed": installed, "available": True,
             "detail": "Pronto per una valutazione manuale." if installed else
-                      "Modello assente. Installare sull'host Ollama con: ollama pull " + MODEL}
+                      "Modello assente. Installare sull'host Ollama con: ollama pull " + model_name}
 
 
 @router.get("/classifier/status")
@@ -174,14 +175,16 @@ _SYSTEM = (
 )
 
 
-def _evaluate(payload: PreviewRequest) -> dict:
-    state = model_status()
+def _evaluate(payload: PreviewRequest, model: str | None = None) -> dict:
+    """Run one evaluation. `model` overrides the configured model (benchmark only)."""
+    model_name = model or MODEL
+    state = model_status(model) if model else model_status()
     if not state["available"]:
         raise HTTPException(503, state["detail"])
     if not state["installed"]:
         raise HTTPException(409, state["detail"])
     body = {
-        "model": MODEL,
+        "model": model_name,
         "stream": False,
         "think": False,
         "format": _schema(),
@@ -219,13 +222,13 @@ def _evaluate(payload: PreviewRequest) -> dict:
         raise HTTPException(422, "La classificazione contiene ID mancanti, duplicati o inventati.")
     from core.model_evidence import matches_requested
     reported = reply.get("model") if isinstance(reply.get("model"), str) else None
-    if reply.get("done") is False or (reported and matches_requested(MODEL, reported) is not True):
+    if reply.get("done") is False or (reported and matches_requested(model_name, reported) is not True):
         raise HTTPException(422, "Valutazione incompleta o modello restituito diverso da quello configurato.")
     ordered = sorted(answer.items, key=lambda rating: (-score(rating), rating.id))
     titles = {item.id:item.title for item in payload.objectives}
     return {
         "mode": "local_preview",
-        "model": MODEL,
+        "model": model_name,
         "reported_model": reported,
         "model_verified": bool(reported and reply.get("done") is True),
         "provider": "Ollama",

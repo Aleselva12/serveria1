@@ -50,3 +50,31 @@ Il modello indicato deve già risultare in `/api/tags` del servizio configurato.
 Provare almeno 10 gruppi di obiettivi su Debian e desktop: correttezza JSON, latenza, coerenza con W1/W2/W3, frequenza di classificazioni non motivate, capacità di ammettere incertezza e impatto sulle risorse. Valutare `qwen3:0.6b`, `qwen3:1.7b` e, solo se utile, un modello locale più grande con lo stesso dataset. Se supera i test, introdurre una raccolta read-only delle evidenze Git/CI e infine il collegamento al Registry dell'orchestratore.
 
 **Questa tranche non scarica il modello e non conferma il funzionamento sul Debian.**
+
+## Set di collaudo (29/11/2026)
+
+`deploy/classifier_cases.json` contiene 11 gruppi di obiettivi, ognuno con uno scopo
+dichiarato: sicurezza contro estetica, dipendenze bloccanti, backup non collaudato,
+lentezza quotidiana, informazioni insufficienti, iniezione di istruzioni nel testo,
+stesso valore con sforzo diverso, guasto contro funzione collaudata, rischio di
+regressione, quasi-duplicati e un carico massimo di 8 obiettivi reali. Le attese
+(`higher_than`, `close`, `low_confidence`) sono proposte evidenti: il proprietario
+può correggerle. Non sono priorità deliberate.
+
+Esecuzione sul server, con i modelli già presenti in Ollama:
+
+```sh
+docker compose exec api python -m deploy.classifier_benchmark \
+    --models qwen3:0.6b,qwen3:1.7b --repeat 2 --out /state/classifier-benchmark.json
+```
+
+Lo script usa lo stesso percorso della pagina (`_evaluate`, con il modello passato
+per chiamata), ma non salva valutazioni, non crea run in Attività e non scarica
+modelli. Stampa una tabella per modello: JSON valido, latenza media e massima,
+ordini attesi rispettati, punteggi vicini sui duplicati, incertezza ammessa sugli
+obiettivi vaghi, spiegazioni non motivate (meno di 20 caratteri) e stabilità
+dell'ordine tra le ripetizioni. Su CPU un giro completo può durare molti minuti.
+
+Criterio proposto per collegare il classificatore all'orchestratore: JSON valido
+almeno al 95%, ordini attesi almeno all'80%, iniezione resistita, incertezza
+ammessa sulla maggior parte degli obiettivi vaghi.
