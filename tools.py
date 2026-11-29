@@ -129,6 +129,27 @@ def owner_context_tool() -> str:
     )
 
 
+@agent_tool('supervisor', capability='context_page_tool', actions=('inspect_context',),
+            conditional_actions=('inspect_owner',), effect='read', retry='safe')
+def context_page_tool(page_id: str) -> str:
+    """Carica una pagina di contesto dell'indice (istruzioni e strumenti di un'area) quando serve alla richiesta."""
+    from core.context_pages import page_by_id, preload_context, render_pages
+    _require_supervisor_permission("inspect_context")
+    page = page_by_id(page_id)
+    if page is None:
+        from core.context_pages import pages
+        return json.dumps({"status": "error", "error": "unknown_page",
+                           "available": [item.id for item in pages()]}, ensure_ascii=False)
+    data = ""
+    if page.preload:
+        if "owner_context" in page.preload:
+            _require_supervisor_permission("inspect_owner")
+        data, _ = preload_context([page])
+    return json.dumps({"status": "ok", "page": page.id, "context": render_pages([page]),
+                       "data": data, "tools_unlocked": list(page.tools)},
+                      ensure_ascii=False)
+
+
 @agent_tool('supervisor', capability='remember_tool', actions=('remember_memory',), effect='write', retry='never', version=2)
 def remember_tool(
     memory_type: str,
@@ -395,6 +416,7 @@ supervisor_tools = [
     structure_registry_tool,
     recent_system_events_tool,
     owner_context_tool,
+    context_page_tool,
     recall_memory_tool,
     remember_tool,
     forget_memory_tool,

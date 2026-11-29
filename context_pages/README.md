@@ -53,3 +53,18 @@ tool quando il task lo richiede.
 In selezione automatica, `core/domain/library_routing.py` può aggiungere `library_list/search/read` e rimuovere gli strumenti di esplorazione repository per richieste sulla sola Libreria IA. La lista manuale prevale e viene validata in `core/chat_tools.py`; gli specialisti mantengono i propri strumenti governati. Il budget finito e i metadati del modello possono ancora impedire una richiesta: selezione non significa esecuzione riuscita.
 
 Per verificare una modifica ai trigger, al contesto del proprietario o alla selezione dei tool, consulta i test in [`tests/`](../tests): `test_context_pages.py`, `test_owner_context_pages.py`, `test_chat_tools.py` e `test_library_routing.py`. [Audit del 25 ottobre](../docs/README_AUDIT_20261025.md): collegamento statico verificato, nessun collaudo di inferenza sul Debian reale.
+
+## Indice e caricamento su richiesta (opt-in)
+
+Con `CORA_SUPERVISOR_CONTEXT_INDEX=true` il Supervisor riceve, oltre alle pagine
+selezionate dalle parole chiave, un indice di una riga per ogni pagina non caricata
+(campo `summary` del frontmatter, oppure `title`). Se la richiesta riguarda una di
+quelle aree, il modello chiama `context_page_tool` con l'id della pagina: riceve il
+testo della pagina e, dalla chiamata successiva dello stesso turno, gli strumenti
+elencati nel suo `tools`. Le pagine caricate così non restano attive nei turni
+seguenti. La pagina `owner_context` richiede anche il permesso `inspect_owner`.
+
+Il flag è spento di default. Con modelli senza supporto ai tool l'indice resta nel
+prompt ma `context_page_tool` non viene associato, così la chat semplice continua a
+funzionare. Una selezione manuale dei tool disattiva l'indice per quella richiesta.
+Ogni nuova pagina deve avere un `summary` di una riga (verificato dai test).

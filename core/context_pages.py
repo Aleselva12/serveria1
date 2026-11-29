@@ -22,6 +22,7 @@ class ContextPage:
     preload: tuple[str, ...]
     body: str
     priority: int = 50
+    summary: str = ""
 
 
 def _parse(path: Path) -> ContextPage:
@@ -38,6 +39,7 @@ def _parse(path: Path) -> ContextPage:
         preload=tuple(str(item) for item in meta.get("preload", [])),
         body=body.strip(),
         priority=int(meta.get("priority", 50)),
+        summary=str(meta.get("summary", "")).strip(),
     )
 
 
@@ -139,3 +141,56 @@ def preload_context(selected: list[ContextPage]) -> tuple[str, list[str]]:
                 raise ValueError(f"Unknown context preload provider: {provider}")
             providers.append(provider)
     return "\n\n".join(block for block in blocks if block.strip()), providers
+
+
+def page_by_id(page_id: str) -> ContextPage | None:
+    """Return the page with this exact id, or None. Ids are never fuzzy-matched."""
+    wanted = str(page_id).strip()
+    for page in pages():
+        if page.id == wanted:
+            return page
+    return None
+
+
+def page_index(exclude: list[str] | tuple[str, ...] = ()) -> str:
+    """One line per page not already in the prompt: id, title and summary.
+
+    This is the only context the Supervisor sees about pages that the lexical
+    resolver did not select; the full body is loaded with context_page_tool.
+    """
+    skipped = set(exclude)
+    lines = []
+    for page in pages():
+        if page.id in skipped:
+            continue
+        description = page.summary or page.title
+        lines.append(f"- {page.id}: {description}")
+    return "\n".join(lines)
+
+
+def tools_for_loaded_pages(messages) -> list[str]:
+    """Tool names unlocked by context_page_tool calls in the current turn.
+
+    Only calls made after the latest user message count, so a page loaded in a
+    previous turn does not keep its tools exposed forever. Unknown ids add nothing.
+    """
+    calls: list[str] = []
+    for message in reversed(list(messages)):
+        role = message.get("role") if isinstance(message, dict) else getattr(message, "type", None)
+        if role in {"human", "user"}:
+            break
+        for call in list(getattr(message, "tool_calls", []) or []):
+            name = call.get("name") if isinstance(call, dict) else getattr(call, "name", "")
+            if name != "context_page_tool":
+                continue
+            args = call.get("args") if isinstance(call, dict) else getattr(call, "args", {})
+            calls.append(str((args or {}).get("page_id", "")))
+    result: list[str] = []
+    for page_id in reversed(calls):
+        page = page_by_id(page_id)
+        if page is None:
+            continue
+        for name in page.tools:
+            if name not in result:
+                result.append(name)
+    return result

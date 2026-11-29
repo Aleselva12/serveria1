@@ -12,6 +12,7 @@ const G: Record<string, Guide> = {
   recent_system_events_tool: { title: "Ultimi eventi del server", hint: "Cosa è successo di recente: avvii, errori, avvisi", area: "Server", essential: true },
   calculator_tool: { title: "Calcolatrice", hint: "Fa un calcolo, es. 6*7", area: "Server", essential: true },
   owner_context_tool: { title: "Le mie preferenze", hint: "Il contesto personale che hai salvato per Cora", area: "Server" },
+  context_page_tool: { title: "Pagine di contesto", hint: "Istruzioni e strumenti di un'area, caricati solo quando servono", area: "Server" },
   // Mail
   get_daily_emails: { title: "Mail di un giorno", hint: "Le mail ricevute in una data (vuoto = oggi)", area: "Mail", essential: true },
   search_email_archive: { title: "Cerca nelle mail", hint: "Trova mail per mittente, oggetto o parole", area: "Mail", essential: true },

@@ -69,6 +69,7 @@ SUPERVISOR_RULES: tuple[ActionPermission, ...] = (
     ActionPermission("supervisor", "inspect_structure", PermissionLevel.READ, ApprovalPolicy.AUTO),
     ActionPermission("supervisor", "inspect_events", PermissionLevel.READ, ApprovalPolicy.AUTO),
     ActionPermission("supervisor", "inspect_owner", PermissionLevel.READ, ApprovalPolicy.AUTO, "owner_context"),
+    ActionPermission("supervisor", "inspect_context", PermissionLevel.READ, ApprovalPolicy.AUTO, "context_pages"),
     ActionPermission("supervisor", "recall_memory", PermissionLevel.READ, ApprovalPolicy.AUTO),
     ActionPermission(
         "supervisor",
@@ -242,6 +243,7 @@ EXPECTED_ACTIONS: dict[str, set[str]] = {
         "inspect_structure",
         "inspect_events",
         "inspect_owner",
+        "inspect_context",
         "recall_memory",
         "remember_memory",
         "forget_memory",

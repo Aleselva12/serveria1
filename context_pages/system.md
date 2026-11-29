@@ -1,6 +1,7 @@
 +++
 id = "system"
 title = "Sistema e diagnostica"
+summary = "stato del server, servizi, architettura di Cora, diagnostica e calcoli"
 priority = 80
 triggers = ["server", "cpu", "ram", "disco", "stato", "cora", "architettura", "runtime", "errore", "problema", "servizio", "servizi", "componente", "componenti", "calcola", "calcolo"]
 tools = ["calculator_tool", "system_status_tool", "structure_registry_tool", "recent_system_events_tool", "structure_agent_tool"]

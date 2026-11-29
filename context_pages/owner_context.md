@@ -1,6 +1,7 @@
 +++
 id = "owner_context"
 title = "Contesto del proprietario"
+summary = "contesto personale mantenuto dal proprietario (profilo, azienda, obiettivi)"
 priority = 95
 triggers = ["usa il contesto", "contesto personale", "su di me", "chi sono", "mio profilo", "mie preferenze", "mia preferenza", "mia azienda", "mio lavoro", "miei obiettivi", "conosci di me", "sai di me"]
 tools = []
