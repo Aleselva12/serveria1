@@ -209,6 +209,30 @@ class RunStoreTests(unittest.TestCase):
         with self.assertRaises(drafts.VersionConflict):
             runs.cancel_run(run["id"], self.root)
 
+    def waiting_run(self):
+        run = self.create()
+        pending = SimpleNamespace(status="pending", value=None, operation_id="op", approval_id="appr", error=None)
+        calls = Calls({"search:cap": ok({"count": 1, "items": ["A"]}), "send:cap": pending})
+        return runs.process(run, self.root, execute=calls, decide=lambda _id: {"status": "pending"})
+
+    def test_cancelling_a_waiting_run_withdraws_its_request_in_attivita(self):
+        run = self.waiting_run()
+        withdrawn = []
+        cancelled = runs.cancel_run(run["id"], self.root, withdraw=withdrawn.append)
+        self.assertEqual(withdrawn, ["appr"])
+        self.assertEqual(cancelled["status"], "cancelled")
+        self.assertEqual(cancelled["nodes"]["send"]["status"], "cancelled")
+        self.assertIn("ritirata", cancelled["nodes"]["send"]["note"])
+
+    def test_cancel_still_succeeds_when_the_request_was_already_handled(self):
+        run = self.waiting_run()
+        def already(_id):
+            raise ValueError("Richiesta già gestita.")
+        cancelled = runs.cancel_run(run["id"], self.root, withdraw=already)
+        self.assertEqual(cancelled["status"], "cancelled")
+        self.assertIn("non ritirata", cancelled["nodes"]["send"]["note"])
+        self.assertEqual(runs.get_run(run["id"], self.root)["status"], "cancelled")
+
     def test_running_cancel_stops_before_next_node(self):
         run = self.create()
 
