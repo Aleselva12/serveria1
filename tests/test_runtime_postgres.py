@@ -19,6 +19,9 @@ from core.runtime import Runtime
 class RuntimePostgresTests(unittest.TestCase):
     def setUp(self):
         import api
+        shadow_prediction = patch('core.shadow_router.predict', return_value=('direct', 1.0, 'shadow-test'))
+        shadow_prediction.start()
+        self.addCleanup(shadow_prediction.stop)
         self.runtime = Runtime()
         self.patch = patch.object(api,'runtime',self.runtime);self.patch.start()
         # This client deliberately bypasses the application lifespan.
@@ -206,9 +209,13 @@ class RuntimePostgresTests(unittest.TestCase):
         self.assertIn('event: resync',streamed.text);self.assertIn('event: result',streamed.text)
         rows=self.client.get('/conversations/'+cid+'/messages').json()
         self.assertEqual([r['content'] for r in rows],['hello','Ciao'])
+        self.postprocess.shutdown()
         with db_connection() as c:
             rows=c.execute('SELECT embedding,embedding_model FROM messages WHERE conversation_id=%s',(cid,)).fetchall()
+            shadow = c.execute('SELECT shadow_route, shadow_model FROM shadow_router_examples WHERE run_id=%s',
+                               (run.id,)).fetchone()
         self.assertTrue(all(r['embedding'] is None and r['embedding_model'] is None for r in rows))
+        self.assertEqual(shadow, {'shadow_route': 'direct', 'shadow_model': 'shadow-test'})
 
     def test_summary_cache_covers_old_history_and_is_not_semantic_memory(self):
         from langchain_core.messages import AIMessage
