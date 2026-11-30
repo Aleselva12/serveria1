@@ -8,9 +8,9 @@ import {
 import planSource from "./cora-plan.snapshot.json";
 import { api, apiBaseUrl, type HealthDashboardData } from "../services/api";
 import { authenticatedFetch } from "../services/transport";
-import { checkState, starTone, verifiedLiveE2E, toneLabels, verificationSummary } from "./roadmapEvidence";
+import { checkState, evidenceType, isDebian, observationType, starTone, verifiedLiveE2E, toneLabels, verificationSummary } from "./roadmapEvidence";
 import { homeRoadmap } from "../services/connections";
-import { checks, type Node } from "./model";
+import { atlasCounts, checks, isWithoutDirectCheck, type Node } from "./model";
 import { closure } from "./closure";
 import atlasEvidence from "./atlas-evidence.json";
 import NodeVerificationPanel from "./NodeVerificationPanel";
@@ -21,7 +21,7 @@ import {codeLinks,pageLinks,sourceUrl} from "./codeLinks";
 import "./tree.css";
 
 type Relation = {from:string;to:string;kind:string;note:string;status?:string};
-type Source = {nodes:Node[];relations:Relation[];revision:string;nextWork:string[]};
+type Source = {nodes:Node[];relations:Relation[];revision:string;nextWork:string[];v3?:typeof planSource.v3};
 const source=planSource as Source;
 const workTargets:Record<string,string>={W1:"T12",W2:"T13",W3:"T11"};
 const nodes:Node[]=source.nodes;
@@ -32,6 +32,9 @@ const children=(id:string)=>childIndex.get(id)||[];
 const descendants=(id:string):Node[]=>children(id).flatMap(n=>[n,...descendants(n.id)]);
 const scopedIssues=(id:string)=>[byId.get(id),...descendants(id)].filter((n):n is Node=>Boolean(n)).flatMap(n=>(n.knownIssues||[]).map(text=>({node:n,text})));
 const stars=nodes.filter(n=>n.classification==="star");
+const catalogCounts=atlasCounts(nodes,checks);
+const noDirectChecks=nodes.filter(n=>isWithoutDirectCheck(n,checks));
+const catalogPath="frontend/src/tree/cora-plan.snapshot.json";
 const rootFor=(n:Node):Node=>{
   let current=n;
   while(current.parent&&current.classification!=="star") current=byId.get(current.parent)||current;
@@ -43,10 +46,6 @@ const ancestry=(n:Node):Node[]=>{
   return result;
 };
 const hasAncestor=(n:Node,id:string)=>ancestry(n).some(a=>a.id===id);
-const tones:Record<string,string>={
-  unknown:"Da valutare",ok:"Funzione collaudata",plan:"Lavoro previsto",
-  minor:"Attenzione",problem:"Test fallito",
-};
 const relNames:Record<string,string>={
   uses:"Utilizza",depends_on:"Dipende da",
   communicates_with:"Comunica con",produces_for:"Produce dati per",
@@ -54,7 +53,7 @@ const relNames:Record<string,string>={
 };
 const formatDate=(s?:string|null)=>{
   if(!s||Number.isNaN(Date.parse(s)))return "Data non disponibile";
-  return new Date(s).toLocaleString("it-IT");
+  return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:new Date(s).toLocaleString("it-IT",{timeZone:"Europe/Rome"});
 };
 /** Same installed-commit endpoint used by the Home; read-only, no additional test runner. */
 async function activeRelease():Promise<string|null>{
@@ -103,46 +102,46 @@ export default function TreeHome(){
   const selected=byId.get(selectedId)||byId.get("T1")!;
   const root=rootFor(selected);
   // A release pointer is not sufficient proof: compare it with the revision embedded in the running API image.
-  const verifiedCommit=health&&"runtimeCommit" in health
-    ? (health.runtimeCommit&&activeCommit&&health.runtimeCommit.toLowerCase()===activeCommit.toLowerCase()?activeCommit:null)
-    : activeCommit; // Legacy health responses stay unverified by their individual missing test SHA.
+  const verifiedCommit=health?.runtimeCommit&&activeCommit&&health.runtimeCommit.toLowerCase()===activeCommit.toLowerCase()?activeCommit:null;
   const tone=(n:Node)=>starTone(n,health,verifiedCommit,checks,nodes);
-  const selectedTone=tone(root);
+  const selectedTone=tone(selected);
   const indicators=(n:Node)=>({development:developmentIndicator(n),verification:verificationIndicator(n,health,verifiedCommit,checks)});
   const summary=(n:Node)=>verificationSummary(n,health,verifiedCommit,checks,nodes);
-  const counts=Object.fromEntries(Object.keys(toneLabels).map(key=>[key,stars.filter(n=>tone(n)===key).length]));
   const relationRows=source.relations.filter(r=>r.from===root.id||r.to===root.id);
   // The inspector reuses check IDs from the canonical registry; it never runs tests.
-  const mappedChecks=[...new Set([...(checks[root.id]||[]),...(checks[selected.id]||[])])];
-  const selectedEvidence=checks[selected.id]||[];
+  const mappedChecks=checks[selected.id]||[];
+  const selectedEvidence=mappedChecks;
   const newlyObserved=selectedEvidence.some(cid=>{
     const def=health?.catalog.find(d=>d.id===cid),result=health?.latest[cid];
     return verifiedLiveE2E(def,result,verifiedCommit);
   });
   const healthCatalog=health?.catalog||[];
-  const matching=useMemo(()=>{
+  const candidates=useMemo(()=>{
     const q=query.trim().toLocaleLowerCase("it");
-    const descendants=(n:Node):string=>{
-      const values=[n.id,n.title,n.note||"",...scopedIssues(n.id).map(i=>i.text),...(n.timeline?.future||[])];
-      const walk=(id:string):void=>{for(const c of children(id)){values.push(c.title,c.note||"");walk(c.id);}};
-      walk(n.id);return values.join(" ").toLocaleLowerCase("it");
-    };
+    const searchText=(n:Node):string=>[n,...descendants(n.id)].flatMap(child=>
+      [child.id,child.title,child.note||"",...(child.knownIssues||[]),...(child.timeline?.future||[])]
+    ).join(" ").toLocaleLowerCase("it");
     return stars.filter(n=>
-      (healthFilter==="all"||tone(n)===healthFilter)&&
       (group==="all"||group==="T"&&n.parent==="tronco"||group!=="T"&&hasAncestor(n,group))&&
-      (!q||descendants(n).includes(q))&&
+      (!q||searchText(n).includes(q))&&
       (mode==="all"||mode==="issues"&&(scopedIssues(n.id).length||["problem","minor"].includes(tone(n)))||
-       mode==="future"&&(n.status==="planned"||n.status==="idea"||Boolean(n.timeline?.future?.length)))
+       mode==="future"&&[n,...descendants(n.id)].some(child=>child.status==="planned"||child.status==="idea"||Boolean(child.timeline?.future?.length)))
     );
   // Health changes are reflected when the response refreshes; no separate test execution.
-  },[query,group,mode,health,activeCommit,healthFilter]);
+  },[query,group,mode,health,verifiedCommit]);
+  const counts=Object.fromEntries(Object.keys(toneLabels).map(key=>[key,candidates.filter(n=>tone(n)===key).length]));
+  const matching=healthFilter==="all"?candidates:candidates.filter(n=>tone(n)===healthFilter);
   const found=new Set(matching.map(n=>n.id));
-  const visible=(n:Node)=>n.classification!=="star"||found.has(n.id);
+  const visible=(n:Node)=>found.has(rootFor(n).id);
+  const activeFocus=focusId&&found.has(focusId)?focusId:null;
+  const visibleNodes=matching.length===stars.length?nodes:nodes.filter(visible);
+  const visibleCounts=atlasCounts(visibleNodes,checks);
+  const missingInView=noDirectChecks.filter(visible);
   const choose=(id:string)=>{
     let node=byId.get(id);
     if(!node)return;
     if(node.classification==="area"||node.role==="ramo"){
-      node=stars.find(s=>hasAncestor(s,node!.id));
+      node=matching.find(s=>hasAncestor(s,node!.id));
       if(!node)return;
     }
     const parent=rootFor(node);
@@ -160,9 +159,14 @@ export default function TreeHome(){
   const exportData=()=>{
     const json=JSON.stringify({
       schema:source.revision,
-      source:"ServerIA frontend snapshot",
+      source:catalogPath,
+      totals:catalogCounts,
+      view:{filters:{query,group,mode,health:healthFilter},counts:visibleCounts,nodeIds:visibleNodes.map(n=>n.id)},
+      coverage:{withoutDirectCheck:noDirectChecks.map(n=>n.id),visibleWithoutDirectCheck:missingInView.map(n=>n.id),directChecks:checks},
+      references:{codeLinks,pageLinks,closure},
+      atlas:source.v3||null,
       projectStatus:{updatedAt:homeRoadmap.updatedAt,nextWork:homeRoadmap.nextWork},
-      verification:{activeCommit,updatedAt:health?.updatedAt,stars:stars.map(n=>({id:n.id,tone:tone(n),checks:checks[n.id]||[]})),latest:health?.latest},
+      verification:{activeCommit,runtimeCommit:health?.runtimeCommit,verifiedCommit,updatedAt:health?.updatedAt,catalog:healthCatalog,stars:stars.map(n=>({id:n.id,tone:tone(n),checks:checks[n.id]||[]})),latest:health?.latest,developmentEvidence:{D5:atlasEvidence}},
       nodes:source.nodes,
       relations:source.relations,
     },null,2);
@@ -171,11 +175,13 @@ export default function TreeHome(){
     URL.revokeObjectURL(url);
   };
   const copyOutline=async()=>{
-    const lines=stars.map(s=>`${s.code||s.id} — ${s.title} · ${summary(s)}\n${scopedIssues(s.id).map(v=>"  Problema ["+v.node.id+"]: "+v.text).join("\n")}\n${(s.timeline?.future||[]).map(v=>"  Obiettivo: "+v).join("\n")}`);
+    const lines=matching.map(s=>`${s.code||s.id} — ${s.title} · ${summary(s)}\n${scopedIssues(s.id).map(v=>"  Problema ["+v.node.id+"]: "+v.text).join("\n")}\n${(s.timeline?.future||[]).map(v=>"  Obiettivo: "+v).join("\n")}`);
     try{await navigator.clipboard.writeText(lines.join("\n\n"));setCopied(true);}catch{setCopied(false);}
   };
-  const links=codeLinks[root.id]||[];
-  const pageLink=pageLinks[root.id];
+  const directLinks=codeLinks[selected.id]||[];
+  const links=directLinks.length?directLinks:codeLinks[root.id]||[];
+  const pageLink=pageLinks[selected.id]||pageLinks[root.id];
+  const criterion=closure[selected.id];
   const goalStars=stars.filter(n=>n.status==="planned"||n.status==="idea");
   const goalRefs=root.roadmapRefs||[];
   const goals=homeRoadmap.goals.filter(g=>goalRefs.includes(g.id));
@@ -185,7 +191,8 @@ export default function TreeHome(){
   const issues=scopedIssues(root.id);
   const otherIssues=mappedChecks.filter(id=>{
     const def=healthCatalog.find(c=>c.id===id);
-    return checkState(def,health?.latest[id],verifiedCommit)==="fail";
+    const result=health?.latest[id];
+    return isDebian(result)&&checkState(def,result,verifiedCommit)==="fail";
   });
   const relations=relationRows.map(r=>{
     const otherId=r.from===root.id?r.to:r.from;
@@ -210,12 +217,13 @@ export default function TreeHome(){
         <button onClick={exportData} type="button"><Download size={15}/>Esporta JSON</button>
       </div>
     </header>
-    <section className="rm2-footer-work"><div><small>SEQUENZA OPERATIVA · AUTO</small><h2>{workItems.slice(0,3).map(w=>w.id).join(" → ")}</h2><p>Stato letto dalla roadmap Home aggiornata il {homeRoadmap.updatedAt}.{currentWork?" Prossimo: "+currentWork.id+" · "+currentWork.title:""}</p></div>
+    <section className="rm2-footer-work"><div><small>SEQUENZA OPERATIVA</small><h2>{workItems.slice(0,3).map(w=>w.id).join(" → ")}</h2><p>Fonte: programma di lavoro del {homeRoadmap.updatedAt}.{currentWork?" Prossimo: "+currentWork.id+" · "+currentWork.title:""}</p></div>
       <div>{workItems.slice(0,3).map(w=><button type="button" key={w.id} onClick={()=>jump(workTargets[w.id]||"T1")}><b>{w.id}</b><span>{w.title}<small>{w.status}</small></span><ArrowRight size={16}/></button>)}</div>
     </section>
-    <div className="rm2-metrics">
-      <span><b>6</b> RADICI / 14 STELLE</span><span><b>13</b> TRONCO</span>
-      <span><b>7</b> RAMI / 18 STELLE</span><span><b>151</b> PIANETI · <b>304</b> LUNE</span>
+    <div className="rm2-metrics" aria-label="Totali del catalogo">
+      <span><b>{catalogCounts.total}</b> NODI</span><span><b>{catalogCounts.stars}</b> STELLE</span>
+      <span><b>{catalogCounts.planets}</b> PIANETI</span><span><b>{catalogCounts.moons}</b> LUNE</span>
+      <span><b>{catalogCounts.structural}</b> ELEMENTI STRUTTURALI</span>
     </div>
     <div className="rm2-top-controls">
       <div className="rm2-view-switch"><button type="button" aria-pressed={view==="map"} onClick={()=>setView("map")}><Orbit size={15}/>Costellazione</button><button type="button" aria-pressed={view==="list"} onClick={()=>setView("list")}><Layers3 size={15}/>Elenco</button></div>
@@ -224,12 +232,12 @@ export default function TreeHome(){
         <button aria-pressed={mode==="issues"} onClick={()=>setMode("issues")}>Problemi e attenzioni</button>
         <button aria-pressed={mode==="future"} onClick={()=>setMode("future")}>Da fare / futuri</button>
       </div>
-      <p>Grigio: non presente. Giallo: presente parzialmente. Rosso: non provato o collaudo fallito, con motivazione nella scheda.</p>
+      <p aria-live="polite">Vista filtrata: {visibleCounts.stars} stelle · {visibleCounts.planets} pianeti · {visibleCounts.moons} lune.</p>
     </div>
     <div className="rm2-health-summary" role="group" aria-label="Filtra stelle per esito dei test">
-      <button type="button" aria-pressed={healthFilter==="all"} onClick={()=>setHealthFilter("all")}>Tutte · {stars.length}</button>
+      <button type="button" aria-pressed={healthFilter==="all"} onClick={()=>setHealthFilter("all")}>Tutte · {candidates.length}</button>
       {Object.entries(toneLabels).map(([key,label])=><button type="button" key={key} className={"tone-"+key} aria-pressed={healthFilter===key} onClick={()=>setHealthFilter(key)}><i className="rm2-dot"/>{label} · {counts[key]}</button>)}
-      <p>Esiti sulla versione attiva del Debian. Verde: collaudo reale superato. Giallo: presente parzialmente. Grigio: non presente. Arancione: attenzione. Rosso: non provato o collaudo fallito. Elementi futuri e parziali non bloccano il verde del genitore.</p>
+      <IndicatorLegend/>
       {healthError&&<p role="status">{healthError}</p>}
     </div>
     <div className="rm2-goal-strip" aria-label="Stelle obiettivo da realizzare">
@@ -243,18 +251,23 @@ export default function TreeHome(){
         <label className="rm2-search"><Search size={16}/><input aria-label="Cerca stella, pianeta, problema o obiettivo" placeholder="Cerca stelle, problemi, obiettivi…" value={query} onChange={e=>setQuery(e.target.value)}/></label>
         <div className="rm2-side-label"><GitBranch size={14}/> MAPPA E AREE</div>
         <nav className="rm2-group-nav" aria-label="Aree dell'albero">
-          {leftGroups.map(g=><button type="button" aria-pressed={group===g.id} key={g.id} onClick={()=>setGroup(g.id)}>{g.label}<span>{g.id==="all"?45:stars.filter(s=>g.id==="T"?s.parent==="tronco":hasAncestor(s,g.id)).length}</span></button>)}
+          {leftGroups.map(g=><button type="button" aria-pressed={group===g.id} key={g.id} onClick={()=>setGroup(g.id)}>{g.label}<span>{g.id==="all"?catalogCounts.stars:stars.filter(s=>g.id==="T"?s.parent==="tronco":hasAncestor(s,g.id)).length}</span></button>)}
         </nav>
-        <div className="rm2-side-label">STELLE <span>{matching.length} / 45</span></div>
+        <div className="rm2-side-label">STELLE <span>{visibleCounts.stars} / {catalogCounts.stars}</span></div>
         <div className="rm2-star-index">
           {matching.map(n=><button type="button" key={n.id} onClick={()=>choose(n.id)} aria-pressed={root.id===n.id}>
             <i title={toneLabels[tone(n)]} aria-label={toneLabels[tone(n)]} className={"rm2-dot tone-"+tone(n)}/><span><b>{n.code||n.id}</b> · {n.title.replace(/^[A-Z][\d.]* · /,"")}</span><ChevronRight size={13}/>
           </button>)}
           {!matching.length&&<p>Nessuna stella corrispondente. Azzera i filtri.</p>}
         </div>
+        <details className="rm2-coverage">
+          <summary>{missingInView.length} nodi senza controllo diretto</summary>
+          <p>Presenti o parziali secondo il catalogo. Totale nell’Atlante {catalogCounts.withoutDirectCheck}.</p>
+          <ul>{missingInView.map(n=><li key={n.id}><button type="button" onClick={()=>choose(n.id)}>{n.id} · {n.title}</button></li>)}</ul>
+        </details>
       </aside>
       <div className="rm2-center">
-        {view==="map"?<Constellation nodes={nodes} selected={selected.id} focusId={focusId} onFocusChange={id=>id===null?showAll():setFocusId(id)} onSelect={choose} priority={tone} indicators={indicators} visible={visible} related={source.relations.filter(r=>r.from===root.id||r.to===root.id)}/>:
+        {view==="map"?<Constellation nodes={nodes} selected={selected.id} focusId={activeFocus} onFocusChange={id=>id===null?showAll():setFocusId(id)} onSelect={choose} priority={tone} indicators={indicators} visible={visible} counts={visibleCounts} related={relationRows}/>:
           <div className="rm2-list"><h2>Componenti e responsabilità</h2><p>Vista alternativa della stessa mappa: non una seconda roadmap.</p>
             {["radici","tronco","rami"].map(level=><section key={level}><h3>{level.toUpperCase()}</h3><div>{matching.filter(n=>level==="tronco"?n.parent==="tronco":level==="radici"?hasAncestor(n,"radici"):!hasAncestor(n,"radici")&&n.parent!=="tronco").map(n=><button type="button" key={n.id} onClick={()=>choose(n.id)}><i title={toneLabels[tone(n)]} aria-label={toneLabels[tone(n)]} className={"rm2-dot tone-"+tone(n)}/><span>{n.code} · {n.title.replace(/^[A-Z][\d.]* · /,"")}</span><ArrowRight size={14}/></button>)}</div></section>)}
           </div>}
@@ -265,9 +278,8 @@ export default function TreeHome(){
         <h2>{root.title.replace(/^[A-Z][\d.]* · /,"")}</h2>
         {focusId&&<button type="button" className="rm2-overview-link" onClick={showAll}>← Torna alla panoramica delle stelle</button>}
         <div className="rm2-badges">
-          <NodeIndicators {...indicators(root)}/>
-          <span className="rm2-impl">{selectedTone==="ok"?"Funziona":selectedTone==="problem"?"Non funziona":selectedTone==="unverified"?"Non verificato":selectedTone==="plan"?"Da migliorare":selectedTone==="unknown"?"Non presente":"Da controllare"}</span>
-          <span className={"rm2-attention tone-"+selectedTone}><i className="rm2-dot"/>{toneLabels[selectedTone]||tones[selectedTone]||"Da valutare"}</span>
+          <NodeIndicators {...indicators(selected)}/>
+          <span className={"rm2-attention tone-"+selectedTone}><i className="rm2-dot"/>{toneLabels[selectedTone]}</span>
         </div>
         {goals.length>0&&<div className="rm2-project-state">
           <strong>Stato progetto · aggiornato {homeRoadmap.updatedAt}</strong>
@@ -276,20 +288,22 @@ export default function TreeHome(){
         {selected.id!==root.id&&<div className="rm2-current-part">
           <strong>{selected.classification==="planet"?"Pianeta":selected.classification==="moon"?"Luna":"Elemento"} selezionato</strong>
           <span>{selected.title} · {summary(selected)}</span>
-          {selected.observations?.filter(o=>o.type==="manual_pass"||o.type==="manual_followup").map((o,i)=>
-            <div key={i} className={"rm2-manual-evidence "+(o.type==="manual_followup"?"is-followup":"")}>
-              <strong>{o.type==="manual_followup"?"Giallo · rifinitura da fare":"Verde · verificato manualmente"} · {o.observedAt||"data non disponibile"}</strong>
-              <p>{o.text}</p>
-              <small>Osservazione fornita dal proprietario. Non sostituisce i test del catalogo né certifica la versione installata.</small>
-            </div>
-          )}
+          {selected.note&&<p>{selected.note}</p>}
         </div>}
+        {selected.observations?.map((o,i)=><div key={i} className="rm2-closure">
+          <strong>{observationType(o.type)}</strong>
+          <p>{o.text}</p>
+          <small>{formatDate(o.observedAt)} · {o.environment||(o.type==="server_record"?"Debian di produzione":"Ambiente non documentato")}
+            {" · "}{o.commit?<code title={o.commit}>{o.commit.slice(0,12)}</code>:"Release non attribuita"}</small>
+        </div>)}
+        <div className="rm2-closure">
+          <strong>Criterio di chiusura · {selected.id}</strong>
+          <p>{criterion||"Criterio diretto da definire."}</p>
+          {!criterion&&selected.id!==root.id&&closure[root.id]&&<small>Ambito della stella {root.id} · {closure[root.id]}</small>}
+        </div>
         {newlyObserved&&<div className="rm2-observation"><CheckCircle2 size={15}/><div>Collaudo E2E attribuibile al commit attivo del Debian.
           <small>Ambiente Debian e versione corrispondente; la struttura della mappa non viene modificata.</small>
         </div></div>}
-        <p className="rm2-caveat">Verde = collaudo reale sul commit attivo oppure verifica manuale datata e circoscritta, esplicitamente indicata nella scheda. Grigio = verifica mancante, non guasto. Giallo = rifinitura/upgrade. Rosso = fallimento di un controllo reale sulla versione attiva. Un test manuale non certifica l’intera stella o l’hardware fisico.</p>
-        <IndicatorLegend/>
-        {selected.id!==root.id&&<div className="rm2-selected-indicators"><b>{selected.title}</b><NodeIndicators {...indicators(selected)}/></div>}
         <div className="rm2-tabs" role="tablist" aria-label="Tempo e problemi">
           {([
             ["present","Presente"],["issues","Problemi"],["future","Futuro"],["past","Storia"],
@@ -297,13 +311,12 @@ export default function TreeHome(){
         </div>
         <div className="rm2-tab-body">
           {tab==="present"&&<>
-            <p role="status" aria-live="polite">{summary(root)}</p>
+            <p role="status" aria-live="polite">{summary(selected)}</p>
             <details><summary>Descrizione di progetto</summary><p>{root.note||"Descrizione operativa da definire."}</p><small>Nota di progetto; lo stato dei collaudi è riportato sopra.</small></details>
-            {root.observations?.map((o,i)=><div className="rm2-observation" key={i}><CheckCircle2 size={15}/><div>{o.text}<small>Confermato dall'utente; non prova il commit installato.</small></div></div>)}
             <div className="rm2-section-head"><Orbit size={14}/> PIANETI <span>{children(root.id).length}</span></div>
             <div className="rm2-planets">{children(root.id).map(pl=><div key={pl.id} className="rm2-planet">
-              <button type="button" aria-expanded={openPlanet===pl.id} onClick={()=>setOpenPlanet(openPlanet===pl.id?null:pl.id)}><i title={toneLabels[tone(pl)]} className={"rm2-dot tone-"+tone(pl)}/><span>{pl.title}<small>{summary(pl)}</small><NodeIndicators {...indicators(pl)}/></span>{openPlanet===pl.id?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button>
-              {openPlanet===pl.id&&<div className="rm2-moonlist">{children(pl.id).map(m=><p key={m.id}><i title={toneLabels[tone(m)]} className={"rm2-dot tone-"+tone(m)}/>{m.title}<small>{summary(m)}</small><NodeIndicators {...indicators(m)}/></p>)}{!children(pl.id).length&&<p>Nessuna luna per questo pianeta.</p>}</div>}
+              <button type="button" aria-expanded={openPlanet===pl.id} onClick={()=>openPlanet===pl.id?setOpenPlanet(null):choose(pl.id)}><i title={toneLabels[tone(pl)]} className={"rm2-dot tone-"+tone(pl)}/><span>{pl.title}<small>{summary(pl)}</small><NodeIndicators {...indicators(pl)}/></span>{openPlanet===pl.id?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button>
+              {openPlanet===pl.id&&<div className="rm2-moonlist">{children(pl.id).map(m=><div key={m.id}><button type="button" onClick={()=>choose(m.id)}><i title={toneLabels[tone(m)]} className={"rm2-dot tone-"+tone(m)}/>{m.title}</button><small>{summary(m)}</small><NodeIndicators {...indicators(m)}/></div>)}{!children(pl.id).length&&<p>Nessuna luna per questo pianeta.</p>}</div>}
             </div>)}</div>
           </>}
           {tab==="issues"&&<>
@@ -313,16 +326,19 @@ export default function TreeHome(){
           {tab==="future"&&<>
             {root.timeline?.future?.length?<ul className="rm2-item-list">{root.timeline.future.map(future=><li key={future}><Target size={15}/>{future}</li>)}</ul>:<p>Nessun obiettivo futuro documentato per questa stella.</p>}
             {goals.map(g=><div key={g.id} className="rm2-goal"><b>{g.id}</b><span>{g.label}</span><small>{g.state}</small></div>)}
-            <div className="rm2-closure"><strong>Risultato verificabile richiesto</strong><p>{closure[root.id]||"Criterio puntuale ancora da definire; non segnare il punto come completato."}</p></div>
           </>}
           {tab==="past"&&<>
-            {root.timeline?.past?.length?<ul className="rm2-item-list">{root.timeline.past.map((entry,i)=><li key={i}><Clock3 size={15}/>{entry.text||entry.commit||"Evento storico"} · {formatDate(entry.at)}</li>)}</ul>:<p>Nessun commit storico associato con evidenza verificabile. Non vengono inventate date o versioni.</p>}
+            {root.timeline?.past?.length?<ul className="rm2-item-list">{root.timeline.past.map((entry,i)=>{
+              const record=typeof entry==="string"?{text:entry}:entry;
+              return <li key={i}><Clock3 size={15}/><span>{record.text||"Evento storico"}<br/>
+                <small>Osservazione storica · {formatDate(record.at)} · {record.environment||"Ambiente non documentato"} · {record.commit?<code title={record.commit}>{record.commit.slice(0,12)}</code>:"Release non attribuita"}</small></span></li>;
+            })}</ul>:<p>Nessun riscontro storico associato.</p>}
             {root.earlierNote&&<div className="rm2-goal"><b>Nota precedente · data non nota</b><span>{root.earlierNote}</span></div>}
-            {root.id==="D5"&&<div className="rm2-goal"><b>Prove CodeAtlas — ambiente separato</b><span>{atlasEvidence.environment}, commit {atlasEvidence.commit.slice(0,8)} · {atlasEvidence.cases.length} casi registrati</span><small>Non attestano il funzionamento del server Debian.</small></div>}
+            {root.id==="D5"&&<div className="rm2-goal"><b>Test di sviluppo CodeAtlas</b><span>{formatDate(atlasEvidence.at)} · {atlasEvidence.environment} · <code title={atlasEvidence.commit}>{atlasEvidence.commit.slice(0,12)}</code> · {atlasEvidence.cases.length} casi registrati</span></div>}
           </>}
         </div>
         <div className="rm2-inspect-bottom">
-          <div className="rm2-section-head"><CheckCircle2 size={14}/> TEST COLLEGATI <span>{mappedChecks.length}</span></div>
+          <div className="rm2-section-head"><CheckCircle2 size={14}/> CONTROLLI DIRETTI · {selected.id} <span>{mappedChecks.length}</span></div>
           <p className="rm2-test-note">Commit installato: {activeCommit?<code>{activeCommit.slice(0,12)}</code>:"non disponibile. Nessun risultato può confermare il verde sulla versione corrente."}</p>
           {healthError&&<p className="rm2-test-note">{healthError}</p>}
           {health?.runtimeCommit&&activeCommit&&health.runtimeCommit.toLowerCase()!==activeCommit.toLowerCase()&&<p className="rm2-test-note">Attenzione: il commit dell’API in esecuzione ({health.runtimeCommit.slice(0,12)}) non coincide con quello dichiarato dall’updater ({activeCommit.slice(0,12)}). I risultati dei collaudi non devono certificare una versione diversa: verificare il rilascio e riavviare il container corretto.</p>}
@@ -331,18 +347,26 @@ export default function TreeHome(){
           {!health&&!healthError&&<p className="rm2-test-note">Caricamento registro condiviso…</p>}
           {mappedChecks.map(cid=>{
             const def=healthCatalog.find(c=>c.id===cid),result=health?.latest[cid],st=verified(def,result,verifiedCommit);
+            const activeResult=isDebian(result)&&["pass","warn","fail"].includes(st);
+            const resultStyle=activeResult?def?.kind!=="e2e"&&st==="pass"?"limited":def?.kind!=="e2e"&&st==="fail"?"limited-fail":st:"";
+            const resultLabel=result?.status==="skipped"?"Saltato":result?.status==="unknown"?"Esito indeterminato":
+              !isDebian(result)&&["pass","warn","fail"].includes(st)?"Esito fuori dal Debian":
+              st==="pass"?(def?.kind==="e2e"?"Superato":"Prova circoscritta superata"):
+              st==="warn"?"Superato con avvisi":st==="fail"?"Fallito":st==="stale"?"Scaduto":
+              st==="outdated"?"Altra versione":st==="unattributed"?"Versione non attribuita":st==="planned"?"Da implementare":"Da verificare";
             return <div key={cid} className="rm2-check">
-              <div><strong>{def?.title||cid}</strong><span className={"rm2-check-state "+st}>{st==="pass"?"Superato sul commit attivo":st==="warn"?"Funziona con avvisi":st==="fail"?"Fallito sul commit attivo":st==="stale"?"Scaduto":st==="outdated"?"Altra versione":st==="unattributed"?"Versione non verificata":st==="planned"?"Da implementare":"Da verificare"}</span></div>
-              <small>{def?def.kind+" · "+(def.frequency==="to_implement"?"non implementato, nessun runner":def.automated?"automatico":"a richiesta"):"Controllo non ancora registrato nel catalogo"}</small>
-              <small>{def?.frequency==="to_implement"?"Controllo proposto: nessuna esecuzione automatica.":result?formatDate(result.at)+" · "+(result.environment||"ambiente ignoto")+(result.commit?" · "+result.commit.slice(0,10):" · commit non disponibile"):"Nessun esito disponibile"}</small>
+              <div><strong>{def?.title||cid}</strong><span className={"rm2-check-state "+resultStyle}>{resultLabel}</span></div>
+              <small>{evidenceType(def?.kind)}{result?.source&&" · "+result.source}</small>
+              <small>{formatDate(result?.at)} · {result?.environment||"Ambiente non disponibile"} · {result?.commit?<code title={result.commit}>{result.commit.slice(0,12)}</code>:"Release non disponibile"}</small>
               {def?.description&&<small>Ambito: {def.description}</small>}
               {result?.detail&&<small>{result.detail}</small>}
             </div>;
           })}
-          {!mappedChecks.length&&<p className="rm2-test-note">Nessun controllo associato a questa stella. Da progettare; non significa “tutto ok”.</p>}
+          {!mappedChecks.length&&<p className="rm2-test-note">Nessun controllo diretto associato a {selected.id}.</p>}
           <div className="rm2-section-head"><GitBranch size={14}/> CODICE E PAGINE <span>{links.length}</span></div>
           {pageLink&&<a className="rm2-code-link" href={pageLink.hash}><strong>{pageLink.label}</strong><small>Pagina esistente di ServerIA</small></a>}
-          {links.map((link,i)=><a key={i} className="rm2-code-link" href={sourceUrl(link)} target="_blank" rel="noopener noreferrer">
+          {!directLinks.length&&links.length>0&&<small>Riferimenti al codice della stella {root.id}.</small>}
+          {links.map((link,i)=><a key={i} className="rm2-code-link" href={sourceUrl(link,verifiedCommit)} target="_blank" rel="noopener noreferrer">
             <strong>{link.label} ↗</strong><small>{link.repo||"Aleselva12/serveria1"} / {link.path}</small>
           </a>)}
           {!links.length&&!pageLink&&<p className="rm2-test-note">Nessun collegamento al codice verificato per questa stella: la capacità potrebbe essere futura o da censire.</p>}
@@ -363,6 +387,6 @@ export default function TreeHome(){
     <HealthTimeline/>
     <button type="button" onClick={refreshVerification}>Aggiorna albero</button>
 
-    <footer className="rm2-footer"><CircleHelp size={14}/>{source.revision} · struttura da qwe · stato lavori da project-status · risultati test dal registro unico, senza eseguirli due volte. <a href="#home">Torna alla Home</a></footer>
+    <footer className="rm2-footer"><CircleHelp size={14}/>Catalogo {source.revision} · {catalogPath} · Priorità da project-status · Prove dal registro Salute. <a href="#home">Torna alla Home</a></footer>
   </section>;
 }

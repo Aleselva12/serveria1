@@ -2,9 +2,24 @@ export type Node = {
   id:string;title:string;parent?:string;role?:string;classification?:string;
   status?:string;priority?:string;note?:string;earlierNote?:string;trunkLinks?:string[];
   code?:string;knownIssues?:string[];roadmapRefs?:string[];
-  observations?:Array<{text:string;type?:string;commit?:string|null;observedAt?:string|null}>;
-  timeline?:{past?:Array<{text?:string;commit?:string;at?:string}>;present?:{statement?:string;source?:string;runtimeVerified?:boolean};future?:string[]};
+  observations?:Array<{text:string;type?:string;commit?:string|null;observedAt?:string|null;environment?:string}>;
+  timeline?:{past?:Array<string|{text?:string;commit?:string;at?:string;environment?:string}>;present?:{statement?:string;source?:string;runtimeVerified?:boolean};future?:string[]};
 };
+export const isWithoutDirectCheck=(node:Node,mapping:Readonly<Record<string,readonly string[]>>)=>
+  (node.status==="present"||node.status==="partial")&&!mapping[node.id]?.length;
+
+export function atlasCounts(nodes:readonly Node[],mapping:Readonly<Record<string,readonly string[]>>){
+  const counts={total:nodes.length,stars:0,planets:0,moons:0,structural:0,future:0,withoutDirectCheck:0};
+  for(const node of nodes){
+    if(node.classification==="star")counts.stars++;
+    else if(node.classification==="planet")counts.planets++;
+    else if(node.classification==="moon")counts.moons++;
+    else counts.structural++;
+    if(node.status==="planned"||node.status==="idea")counts.future++;
+    if(isWithoutDirectCheck(node,mapping))counts.withoutDirectCheck++;
+  }
+  return counts;
+}
 export const rank=["unknown","ok","plan","minor","problem"];
 /** Historical primitive retained for old coverage; run evidence and status use distinct helpers in TreeHome. */
 export function severity(n:Node,nodes:Node[],failures:Set<string>):string {
@@ -105,7 +120,7 @@ export const checks:Record<string,string[]>={
   "T4.p2.m2":["runtime_state_regression"],
   "T5.p1":["runtime_state_regression"],
   "T5.p1.m1":["runtime_state_regression"],
-  "T13.p2.m2":["runtime_state_regression"],
+  "T13.p2.m2":["runtime_state_regression","atlas_automation_execution_regression"],
   "T5.p2":["component_protocol_regression"],
   "T5.p2.m1":["component_protocol_regression"],
   "T5.p2.m2":["component_protocol_regression"],
@@ -178,8 +193,98 @@ export const checks:Record<string,string[]>={
   "installare":["worker_contract"],"assegnare":["worker_chat_regression","worker_e2e"],
   "T7":["memory_regression","memory_e2e","memory_owner_regression","memory_semantic_regression","memory_episodes_regression","memory_working_regression"],"B1":["files_regression","files_e2e"],"C3.p4":["audio_e2e","word_live_e2e"],
   "immich":["immich_e2e"],"nextcloud":["nextcloud_e2e"],"magazzino":["magazzino_e2e"],
-  "D4":["preventivi_e2e"],"R5.1":["backup_restore"],"R5.2":["updates_rollback"],
+  "D4":["preventivi_e2e"],"R5.1":["backup_restore"],"R5.2":["release_update_regression","updates_rollback"],
   "R5.2.p2":["dependency_audit","release_update_regression"],"R4.2.p2":["dependency_audit","backend_lifecycle_regression"],"R5.1.p1":["backup_regression"],"R5.2.p3":["managed_apps_regression"],"nextcloud.p4":["managed_apps_regression"],"T2.p3":["chat_tools_regression"],"A1.p1":["chat_context_regression"],"A2.p1":["conversation_history_regression"],"A2.p2":["conversation_history_regression"],"C2.p4":["documents_regression"],"C1.p6":["calendar_auth_regression"],"C3.p1":["audio_ui_regression"],"R3.1.p1":["models_config_regression"],"G1.p2":["programmer_agent_regression"],"T12.p2":["architecture_regression"],"T10.p1":["architecture_regression"],"R6.2.p2":["security_audit_regression"],"T12.p1":["roadmap_priority_regression"],
+  // Direct, bounded checks added in the Atlas coverage review.
+  "R1.1.p1.m1":["atlas_host_telemetry_regression"],
+  "R2.1.p1.m2":["diagnostic_trace_regression"],
+  "R3.2":["models_config_regression"],
+  "B2.p1.m2":["library_monitor_regression"],
+  "B2.p2.m2":["library_search_regression"],
+  "R6.2":["capability_permissions_regression"],
+  "R6.2.p3.m1":["capability_permissions_regression"],
+  "T7.p9.m3":["memory_library_e2e"],
+  "A1.p3.m2":["runtime_state_regression"],
+  "T12.p2.m1":["agent_bindings_regression"],
+  "R5.2.p2.m1":["release_update_regression"],
+  "D4.p1":["preventivi_e2e"],
+  "R1.1.p2":["atlas_host_telemetry_regression"],
+  "R1.1.p2.m1":["atlas_host_telemetry_regression"],
+  "R2.2":["atlas_host_telemetry_regression"],
+  "R2.2.p1":["atlas_host_telemetry_regression"],
+  "R2.2.p1.m1":["atlas_host_telemetry_regression"],
+  "R2.2.p2.m1":["atlas_host_telemetry_regression"],
+  "R4.2":["atlas_deployment_contract_regression"],
+  "R4.2.p1":["atlas_deployment_contract_regression"],
+  "R4.2.p1.m1":["atlas_deployment_contract_regression"],
+  "R4.2.p1.m2":["atlas_deployment_contract_regression"],
+  "R4.2.p2.m1":["atlas_deployment_contract_regression"],
+  "R4.2.p2.m2":["atlas_deployment_contract_regression"],
+  "R4.2.p3":["atlas_frontend_artifacts_regression"],
+  "R4.2.p3.m1":["atlas_frontend_artifacts_regression"],
+  "T12.p3":["atlas_frontend_artifacts_regression"],
+  "R5.1.p1.m1":["atlas_backup_contract_regression"],
+  "R5.1.p1.m2":["atlas_backup_contract_regression"],
+  "R5.1.p2":["atlas_backup_contract_regression"],
+  "R5.1.p2.m1":["atlas_backup_contract_regression"],
+  "R5.1.p2.m2":["atlas_backup_contract_regression"],
+  "R5.2.p3.m2":["atlas_managed_app_regression"],
+  "nextcloud.p4.m1":["atlas_managed_app_regression"],
+  "nextcloud.p4.m2":["atlas_managed_app_regression"],
+  "magazzino.p3":["atlas_managed_app_regression"],
+  "magazzino.p3.m1":["atlas_managed_app_regression"],
+  "T3.p2.m2":["atlas_service_status_regression"],
+  "magazzino.p3.m2":["atlas_service_status_regression"],
+  "R2.1.p1.m1":["atlas_runtime_admission_regression"],
+  "T4.p1":["atlas_runtime_admission_regression"],
+  "T4.p1.m1":["atlas_runtime_admission_regression"],
+  "T4.p1.m2":["atlas_runtime_admission_regression"],
+  "T1.p1.m1":["atlas_chat_route_regression"],
+  "T10.p1.m1":["atlas_chat_route_regression"],
+  "T10.p1.m2":["atlas_chat_route_regression"],
+  "T12.p4":["atlas_chat_route_regression"],
+  "T12.p4.m1":["atlas_chat_route_regression"],
+  "A1.p1.m1":["atlas_chat_route_regression"],
+  "A1.p1.m2":["atlas_chat_route_regression"],
+  "A1.p1.m3":["atlas_chat_route_regression"],
+  "A1.p3":["atlas_chat_route_regression"],
+  "A1.p3.m1":["atlas_chat_route_regression"],
+  "A1.p2.m1":["atlas_chat_input_regression"],
+  "A2":["atlas_conversation_routes_regression"],
+  "A2.p1.m1":["atlas_conversation_routes_regression"],
+  "A2.p1.m2":["atlas_conversation_routes_regression"],
+  "A2.p2.m2":["atlas_conversation_routes_regression"],
+  "T9":["atlas_plan_contract_regression"],
+  "T9.p1":["atlas_plan_contract_regression"],
+  "T9.p1.m1":["atlas_plan_contract_regression"],
+  "T13":["atlas_automation_execution_regression"],
+  "T13.p2":["atlas_automation_execution_regression"],
+  "T13.p3":["atlas_automation_execution_regression"],
+  "T13.p3.m1":["atlas_automation_execution_regression"],
+  "T13.p3.m2":["atlas_automation_execution_regression"],
+  "C1a.m2":["atlas_calendar_dates_regression"],
+  "C1.p6.m2":["atlas_calendar_dates_regression"],
+  "C2.p2":["atlas_mail_digest_regression"],
+  "C2.p2.m1":["atlas_mail_digest_regression"],
+  "R3.1.p2":["atlas_audio_diarization_regression"],
+  "R3.1.p2.m2":["atlas_audio_diarization_regression"],
+  "C3.p2":["atlas_audio_diarization_regression"],
+  "C3.p2.m2":["atlas_audio_diarization_regression"],
+  "worker.p4.m2":["atlas_worker_fallback_regression"],
+  "T10.p2.m2":["atlas_worker_fallback_regression"],
+  "R3.1.p3":["atlas_embedding_contract_regression"],
+  "R3.1.p3.m1":["atlas_embedding_contract_regression"],
+  "T12.p1.m1":["atlas_roadmap_catalog_regression"],
+  "T12.p1.m2":["atlas_roadmap_catalog_regression"],
+  "D5.p2":["atlas_roadmap_catalog_regression"],
+  "D5.p2.m1":["atlas_roadmap_catalog_regression"],
+  "D5.p4":["atlas_roadmap_catalog_regression"],
+  "D5.p4.m1":["atlas_roadmap_catalog_regression"],
+  "D5.p4.m2":["atlas_roadmap_catalog_regression"],
+  "C2.p4.m2":["preventivi_e2e"],
+  "G1":["atlas_programmer_release_regression"],
+  "G1.p2.m2":["atlas_programmer_release_regression"],
+  "T7.p8.m2":["atlas_memory_validity_regression"],
 };
 
 /**

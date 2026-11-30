@@ -89,16 +89,18 @@ senza avviare test o inferenza; il pannello collaudi aggiorna gli stessi dati ad
 avanzamento. Le descrizioni della verifica usano la stessa funzione dei colori.
 La nota statica è separata sotto “Descrizione di progetto”.
 
-Scala del proprietario (`starTone` in `roadmapEvidence.ts`). Contano solo gli
-esiti ottenuti sul Debian (`environment` che inizia con `debian`) per il commit
-attivo e non scaduti; vale qualunque tipo di controllo (E2E, suite isolate,
-contratti, preflight). Lo stato dichiarato `partial` non decide il colore.
+Il colore centrale viene da `starTone` in `roadmapEvidence.ts`. Un esito
+corrente deve essere attribuibile al Debian e alla stessa revisione comunicata
+da updater e API. Lo stato dichiarato si vede separatamente nell’indicatore S.
 
-- Verde · funziona: tutti i controlli collegati superati. Senza controlli propri,
-  verde solo se tutti i sottoelementi presenti sono verdi.
-- Giallo · funziona, da migliorare: un controllo in `warn` (es. aggiornamenti APT
-  in attesa), una rifinitura manuale aperta, oppure solo una parte dei controlli
-  ha un esito valido.
+- Verde · funziona: collaudo funzionale superato e altri eventuali controlli
+  diretti superati. Senza prova propria, verde solo se tutti i sottoelementi
+  presenti sono verdi.
+- Blu · prova circoscritta: test sintetico, contratto, controllo preliminare o
+  riscontro storico. Per esempio, la prova memoria scrive e rilegge una nota di
+  test in PostgreSQL.
+- Giallo · verifica parziale o avviso: collaudo funzionale con copertura
+  incompleta, avviso corrente o rifinitura manuale.
 - Arancione · problemi da controllare: un controllo non E2E fallito, criticità
   documentate (`knownIssues`) o un sottoelemento rosso/arancione.
 - Rosso · non funziona: un collaudo E2E reale fallito sulla versione attiva.
@@ -110,11 +112,18 @@ Sottoelementi gialli o grigi non tolgono il verde a un nodo i cui controlli
 passano; rami e aree sono verdi solo se tutte le loro stelle presenti lo sono.
 
 Rami e aree delle radici aggregano i figli: verde se tutti i figli attivi sono
-verdi/gialli, arancione per criticità miste, rosso se tutti quelli attivi sono
-falliti/non provati. Un insieme di soli obiettivi non presenti rimane grigio.
+verdi, arancione per criticità miste e rosso se tutti quelli attivi hanno
+un collaudo fallito. Un insieme di soli obiettivi non presenti rimane grigio.
 Il verde di un contenitore è un riepilogo, non un nuovo collaudo E2E.
 
 La revisione dell'API che ha eseguito il controllo deve corrispondere alla release attiva per attribuire l'esito a quella versione. Gli esiti sintetici e le evidenze storiche restano distinguibili dai collaudi E2E.
+
+Sintesi, Albero ed Elenco condividono la stessa selezione di stelle. Il JSON
+mantiene il catalogo completo in `nodes` e riporta filtri, conteggi e ID visibili
+in `view`. `coverage` elenca i nodi presenti o parziali senza controllo
+diretto, anche quando hanno prove storiche o verifiche nei sottoelementi.
+`atlas` esporta responsabilità e criticità della snapshot V3. Le prove
+CodeAtlas di sviluppo sono in `verification.developmentEvidence`.
 
 ## Prima estensione dei controlli
 
@@ -122,7 +131,7 @@ Quattro suite isolate riutilizzano unittest e il runner una tantum: esplorazione
 
 ## Estensione suite per nodi
 
-`core/verify/tree_verification_suites.py` dichiara 29 ulteriori suite, i test riutilizzati, i nodi associati e i limiti della prova. Catalogo e runner leggono questa fonte; un test verifica che ogni ID sia presente nella snapshot e nel mapping frontend, senza duplicati né associazioni a elementi pianificati. La scheda mostra la descrizione di ambito accanto agli esiti. La copertura diretta totale è 143/455 pianeti e lune; resta copertura di regressione isolata, non prova automatica di funzionamento reale.
+`core/verify/tree_verification_suites.py` dichiara le suite riutilizzate, i nodi associati e i limiti della prova. Catalogo e runner leggono questa fonte. Un test controlla le corrispondenze con la snapshot e il mapping frontend. La scheda mostra la descrizione di ambito accanto agli esiti. Il conteggio della copertura diretta viene dal catalogo e dai controlli associati ai singoli ID.
 
 
 Gli ambiti esplicitamente futuri (espansione GPU, espansione locale, NAS, ricerca modelli, trust futuro, bus distribuito, Custode, OCR e schede cliente) e i loro sottoelementi sono `planned`: 26 elementi riclassificati da parziali a non presenti. La struttura e gli identificativi restano invariati; gli altri parziali non vengono riclassificati senza evidenza.
@@ -131,21 +140,18 @@ Gli ambiti esplicitamente futuri (espansione GPU, espansione locale, NAS, ricerc
 
 Accanto al colore storico della mappa, ogni stella, pianeta e luna mostra due
 indicatori: **S** (sviluppo dichiarato) e **C** (collaudi del solo nodo).
-La legenda è disponibile nella scheda. Gli indicatori compaiono anche nei dettagli
+La legenda è disponibile accanto ai filtri. Gli indicatori compaiono anche nei dettagli
 dei pianeti e delle lune; selezionando un sottoelemento, il suo titolo accompagna
 sempre i suoi indicatori, senza attribuirli alla stella.
 
 - Sviluppo: grigio per `planned`/`idea` o stato sconosciuto, blu per `partial`,
   verde per `present`. Un test superato non cambia lo sviluppo dichiarato.
-- Collaudi: grigio senza evidenza valida; giallo per prove reali parziali o
-  rifiniture manuali; arancione per criticità documentate o fallimenti parziali;
-  rosso per fallimento di tutti gli E2E associati; verde per esito reale completo
-  oppure osservazione manuale datata, esplicitamente circoscritta.
+- Collaudi: gli stessi colori del riepilogo, applicati alle sole prove del nodo.
+  La scheda mostra tipo, data, ambiente e release per ogni riscontro.
 - Un esito scaduto, privo di attribuzione, di un altro commit o solo CI non è un
   fallimento corrente del Debian. Un successo sintetico non certifica la funzione.
-- Nessuna propagazione tra i nuovi indicatori: un fallimento della luna non
-  cambia quelli del pianeta. `starTone`, filtri e colore centrale conservano
-  il comportamento storico; la diagnosi delle priorità resta missione assistita.
+- Il colore centrale aggrega i sottoelementi. L’indicatore C del pianeta resta
+  distinto dall’esito di una sua luna.
 
 La funzione `verificationIndicator` usa il registro esistente, senza eseguire
 nuovi test o inferenze. I test in `tree_indicators.test.mjs` coprono sviluppo,
@@ -229,8 +235,9 @@ Questa revisione non certifica integrazione o funzionamento reale.
 
 `v3.atAGlanceReview` propone tre livelli: panorama (radici/tronco/rami),
 responsabilità (stelle raggruppate), operatività (pianeti/lune e prove).
-I gruppi sintetici coprono tutte le 45 stelle una sola volta e **non**
-modificano `parent`, ID, status o codice della UI. Le relazioni trasversali
+I gruppi sintetici coprono una sola volta ciascuna stella del catalogo. Il
+conteggio si ricava dalla snapshot e la proiezione conserva `parent`, ID e
+stato dichiarato. Le relazioni trasversali
 sono visualizzabili su richiesta, non linee permanenti nell'albero.
 Un problema su una luna è mostrato come conteggio di attenzione nella stella
 senza dichiarare guasto l'intero programma. Le verifiche runtime restano

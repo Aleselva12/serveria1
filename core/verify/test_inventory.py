@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS_ROOT = ROOT / "tests"
 
 PREEXISTING_LIVE_E2E_CHECKS = frozenset({
-    "memory_e2e",
     "calendar_e2e",
     "worker_e2e",
     "desktop_e2e",

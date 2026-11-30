@@ -13,11 +13,12 @@ const compile=source=>ts.transpileModule(source,{compilerOptions:{target:ts.Scri
 const url=code=>"data:text/javascript;base64,"+Buffer.from(code).toString("base64");
 const indicatorsUrl=url(compile(read("../src/tree/NodeIndicators.tsx")).replace(/from ["']react\/jsx-runtime["']/g,"from "+external("react/jsx-runtime")));
 const evidenceUrl=url(compile(read("../src/tree/roadmapEvidence.ts")));
+const modelUrl=url(compile(read("../src/tree/model.ts")));
 const sha="a".repeat(40),at=new Date().toISOString();
 const definition=id=>({id,title:id,component:"cora",kind:"e2e",frequency:"on_release",automated:false});
 let reads=0;
-globalThis.__treeHealth={catalog:[definition("good"),definition("bad")],latest:{good:{status:"pass",commit:sha,environment:"debian-api",at},bad:{status:"fail",commit:sha,environment:"debian-api",at}}};
-globalThis.__treePlan={revision:"test",relations:[],nodes:[{id:"tronco",title:"Tronco"},...[["T1","Supervisore"],["A1","Chat"]].map(([id,title])=>({id,title,parent:"tronco",classification:"star",priority:"minor",status:"partial",knownIssues:[],timeline:{future:[]}}))]};
+globalThis.__treeHealth={runtimeCommit:sha,catalog:[definition("good"),definition("bad")],latest:{good:{status:"pass",commit:sha,environment:"debian-api",at},bad:{status:"fail",commit:sha,environment:"debian-api",at}}};
+globalThis.__treePlan={revision:"test",relations:[],v3:{schemaVersion:3,issues:[{id:"sample-issue",ownerNodeId:"A1"}],nodeResponsibilities:{A1:"capability"}},nodes:[{id:"tronco",title:"Tronco"},...[["T1","Supervisore"],["A1","Chat"]].map(([id,title])=>({id,title,parent:"tronco",classification:"star",priority:"minor",status:"partial",knownIssues:[],timeline:{future:[]}}))]};
 globalThis.__treeApi={healthDashboard:async()=>{reads++;return globalThis.__treeHealth;}};
 globalThis.__treeTransport=async()=>({ok:true,json:async()=>({platform:"server",active_commit:sha})});
 globalThis.window={setInterval:()=>1};
@@ -33,12 +34,12 @@ let code=compile(read("../src/tree/TreeHome.tsx"))
  .replace(/from "\.\/NodeIndicators"/g,"from "+JSON.stringify(indicatorsUrl))
  .replace(/from "\.\/roadmapEvidence"/g,"from "+JSON.stringify(evidenceUrl))
  .replace(/import \{ homeRoadmap \} from .*?;/,"const homeRoadmap={goals:[],nextWork:[]};")
- .replace(/import \{ checks \} from .*?;/,"const checks={T1:['good'],A1:['bad']};")
+ .replace(/import \{ atlasCounts, checks, isWithoutDirectCheck \} from .*?;/,`import { atlasCounts, isWithoutDirectCheck } from "${modelUrl}";const checks={T1:['good'],A1:['bad']};`)
  .replace(/import \{ closure \} from .*?;/,"const closure={};")
- .replace(/import atlasEvidence from .*?;/,"const atlasEvidence={};")
+ .replace(/import atlasEvidence from .*?;/,`const atlasEvidence=${read("../src/tree/atlas-evidence.json")};`)
  .replace(/import NodeVerificationPanel from .*?;/,"const NodeVerificationPanel=props=>{globalThis.__verificationOnResults=props.onResults;return null;};")
  .replace(/import HealthTimeline from .*?;/,"const HealthTimeline=()=>null;")
- .replace(/import Constellation from .*?;/,"const Constellation=()=>null;")
+ .replace(/import Constellation from .*?;/,"const Constellation=props=>{globalThis.__constellation=props;return null;};")
  .replace(/import RoadmapPriorities from .*?;/,"const RoadmapPriorities=()=>null;")
  .replace(/import \{[^}]+\} from "\.\/codeLinks";/,"const codeLinks={},pageLinks={},sourceUrl=()=>'';")
  .replace(/import "\.\/tree.css";/,"");
@@ -73,14 +74,14 @@ test("refresh updates the rendered verification text and colors from the shared 
  try{
   globalThis.__treeHealth={...original,latest:{...original.latest,good:{...original.latest.good,status:"fail"}}};
   await act(async()=>{r=create(React.createElement(TreeHome));});
-  assert.match(text(r.root.findByProps({className:"rm2-badges"})),/Non funziona/);
+  assert.match(text(r.root.findByProps({className:"rm2-badges"})),/Rosso · non funziona/);
   globalThis.__treeHealth=original;
   const refresh=r.root.findAllByType("button").find(b=>text(b)==="Aggiorna albero");
   await act(async()=>refresh.props.onClick());
   assert.match(text(r.root.findByProps({className:"rm2-badges"})),/Verde · funziona/);
   globalThis.__treeHealth={...original,latest:{...original.latest,good:{...original.latest.good,status:"fail"}}};
   await act(async()=>globalThis.__verificationOnResults());
-  assert.match(text(r.root.findByProps({className:"rm2-badges"})),/Non funziona/);
+  assert.match(text(r.root.findByProps({className:"rm2-badges"})),/Rosso · non funziona/);
   const page=r.root.findByProps({className:"rm2-page"});
   const sections=page.children.filter(c=>typeof c!=="string");
   const sequence=sections.findIndex(c=>c.props.className==="rm2-footer-work");
@@ -92,5 +93,35 @@ test("refresh updates the rendered verification text and colors from the shared 
  }finally{
   globalThis.__treeHealth=original;
   if(r)await act(async()=>r.unmount());
+ }
+});
+
+test("the filtered map, list and export share the same catalog counts",async()=>{
+ let r,download;
+ const createUrl=URL.createObjectURL,revoke=URL.revokeObjectURL,document=globalThis.document;
+ try{
+  URL.createObjectURL=blob=>{download=blob;return "blob:test";};
+  URL.revokeObjectURL=()=>{};
+  globalThis.document={createElement:()=>({click(){}})};
+  await act(async()=>{r=create(React.createElement(TreeHome));});
+  const search=r.root.findByProps({"aria-label":"Cerca stella, pianeta, problema o obiettivo"});
+  await act(async()=>search.props.onChange({target:{value:"Chat"}}));
+  assert.equal(globalThis.__constellation.counts.stars,1);
+  assert.deepEqual(globalThis.__constellation.nodes.filter(globalThis.__constellation.visible).map(n=>n.id),["A1"]);
+  const content=n=>typeof n==="string"?n:n.children?.map(content).join("")||"";
+  const button=label=>r.root.findAllByType("button").find(b=>content(b)===label);
+  await act(async()=>button("Elenco").props.onClick());
+  assert.equal(r.root.findByProps({className:"rm2-list"}).findAllByType("button").length,1);
+  await act(async()=>button("Esporta JSON").props.onClick());
+  const exported=JSON.parse(await download.text());
+  assert.equal(exported.totals.stars,2);
+  assert.deepEqual(exported.view.nodeIds,["A1"]);
+  assert.deepEqual(exported.view.counts,globalThis.__constellation.counts);
+  assert.equal(exported.source,"frontend/src/tree/cora-plan.snapshot.json");
+  assert.deepEqual(exported.atlas,globalThis.__treePlan.v3);
+  assert.deepEqual(exported.verification.developmentEvidence.D5,JSON.parse(read("../src/tree/atlas-evidence.json")));
+ }finally{
+  if(r)await act(async()=>r.unmount());
+  URL.createObjectURL=createUrl;URL.revokeObjectURL=revoke;globalThis.document=document;
  }
 });

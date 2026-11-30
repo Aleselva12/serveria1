@@ -43,14 +43,14 @@ test("a CI-only E2E never certifies live Debian even for identical SHA",()=>{
   assert.equal(verifiedLiveE2E(d,r,sha),false);
   assert.equal(verifiedLiveE2E(d,result(d.id,sha,"debian-api"),sha),true);
 });
-test("current-commit Debian results of any kind color green; partial proof is yellow",()=>{
+test("green requires a Debian functional check; limited proof stays blue",()=>{
   const contract=definition("chat_contract","contract","5m"),e2e=definition("chat_e2e");
   const positive=dashboard([[contract,result(contract.id)],[e2e,result(e2e.id)]]);
   assert.equal(starTone(node,positive,sha,mapping),"ok");
   assert.equal(starTone(node,positive,old,mapping),"unverified");
-  assert.equal(starTone(node,dashboard([[contract,result(contract.id)]]),sha,mapping),"plan");
-  assert.equal(starTone(node,dashboard([[contract,result(contract.id)],[e2e,result(e2e.id,sha,"ci")]]),sha,mapping),"plan");
-  assert.equal(starTone(node,dashboard([[contract,result(contract.id)]]),sha,{A1:["chat_contract"]}),"ok");
+  assert.equal(starTone(node,dashboard([[contract,result(contract.id)]]),sha,mapping),"limited");
+  assert.equal(starTone(node,dashboard([[contract,result(contract.id)],[e2e,result(e2e.id,sha,"ci")]]),sha,mapping),"limited");
+  assert.equal(starTone(node,dashboard([[contract,result(contract.id)]]),sha,{A1:["chat_contract"]}),"limited");
 });
 test("old failures are historical, partial failures are orange; known issues remain orange",()=>{
   const contract=definition("chat_contract","contract","5m"),e2e=definition("chat_e2e");
@@ -75,7 +75,6 @@ test("the roadmap uses active release and shared checks without a second test ru
   const view=read("../src/tree/TreeHome.tsx");
   assert.ok(view.includes('api.healthDashboard()'));
   assert.ok(view.includes('"/api/v1/system/update"'));
-  assert.ok(view.includes('"runtimeCommit" in health'));
   assert.ok(view.includes('health.runtimeCommit.toLowerCase()===activeCommit.toLowerCase()'));
   assert.ok(view.includes("verifiedLiveE2E"));
   assert.ok(!view.includes("api.runTests("));
@@ -118,10 +117,10 @@ test("focused worker nodes update only covered scopes; GPU is not certified by i
  assert.notEqual(starTone({...moon,id:"R1.2.p1.m1"},health,sha,checks),"ok");
 });
 
- test("synthetic, HTTP and contract successes on Debian count; child risk propagates without certifying siblings",()=>{
+ test("synthetic, HTTP and contract successes stay limited; child risk propagates without certifying siblings",()=>{
   for(const kind of ["synthetic","preflight","contract"]){
    const d=definition("limited",kind);
-   assert.equal(starTone(node,dashboard([[d,result(d.id)]]),sha,{A1:[d.id]}),"ok");
+   assert.equal(starTone(node,dashboard([[d,result(d.id)]]),sha,{A1:[d.id]}),"limited");
   }
   const d=definition("real"),h=dashboard([[d,result(d.id)]]);
   const children=[node,{id:"p",parent:"A1",classification:"planet",status:"partial",knownIssues:["Rischio"]}];

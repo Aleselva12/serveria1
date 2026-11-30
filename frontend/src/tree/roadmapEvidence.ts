@@ -4,6 +4,20 @@ import type { Node } from "./model";
 export type CheckState = "pass" | "warn" | "fail" | "unknown" | "stale" | "outdated" | "unattributed" | "planned";
 export type CheckMapping = Readonly<Record<string, readonly string[]>>;
 const fullSha = /^[0-9a-f]{40}$/i;
+export const isDebian = (result?:HealthResult):boolean => /^debian(?:$|[-_:])/i.test(result?.environment || "");
+
+export function evidenceType(kind?:string):string {
+  return ({e2e:"Collaudo end-to-end",synthetic:"Test sintetico",contract:"Controllo di contratto",
+    preflight:"Controllo preliminare",external:"Fonte esterna"} as Record<string,string>)[kind||""]||kind||"Tipo non disponibile";
+}
+
+export function observationType(type?:string):string {
+  if(type==="server_record")return "Riscontro storico sul server";
+  if(type==="data_snapshot")return "Conteggio dei dati";
+  if(type==="code_review")return "Revisione del codice";
+  if(type==="owner_report")return "Riscontro del proprietario";
+  return "Osservazione manuale";
+}
 
 /** Only the host updater's active release is an authoritative installed revision.
  * A result from CI, an older commit, or with no release provenance cannot
@@ -40,7 +54,7 @@ export function verifiedLiveE2E(
 ): boolean {
   return definition?.kind === "e2e" &&
     ["pass", "warn"].includes(checkState(definition, result, activeCommit)) &&
-    /^debian(?:$|[-_:])/i.test(result?.environment || "");
+    isDebian(result);
 }
 
 /** Owner-witnessed manual evidence from the map's versioned notes.
@@ -60,11 +74,7 @@ export function manualEvidence(node: Node): {kind:"ok"|"plan";date:string;text:s
 /** Future scope is absent, not an untested implementation. */
 export const isFuture = (node: Node): boolean => node.status === "planned" || node.status === "idea";
 
-/** Owner scale: green works, yellow works with something to improve, orange
- * problems to check, red does not work, grey not verified (solid) or not yet
- * present (dashed, future). Evidence counts only from the Debian deployment on
- * the active commit; any check kind (e2e, synthetic, contract, preflight) does.
- */
+/** Green requires a functional check on the running release. */
 export function starTone(
   node: Node,
   health: HealthDashboardData | null,
@@ -86,8 +96,7 @@ export function starTone(
   if (!["star", "planet", "moon"].includes(node.classification || "")) return "unknown";
   if (isFuture(node)) return "unknown";
   const evidence = (mapping[node.id] || []).map(id => ({def: health?.catalog.find(c => c.id === id), result: health?.latest[id]}));
-  const live = (e: typeof evidence[number]) => /^debian(?:$|[-_:])/i.test(e.result?.environment || "");
-  const state = (e: typeof evidence[number]) => live(e) ? checkState(e.def, e.result, activeCommit) : "unknown";
+  const state = (e: typeof evidence[number]) => isDebian(e.result) ? checkState(e.def, e.result, activeCommit) : "unknown";
   const failed = evidence.filter(e => state(e) === "fail");
   // A failed real E2E means the function does not work; other failures need checking.
   if (failed.some(e => e.def?.kind === "e2e")) return "problem";
@@ -98,23 +107,23 @@ export function starTone(
   if (manual?.kind === "plan") return "plan";
   const valid = evidence.filter(e => ["pass", "warn"].includes(state(e)));
   if (valid.some(e => state(e) === "warn")) return "plan";
-  if (evidence.length && valid.length === evidence.length) return "ok";
-  // Some checks proven, others missing or expired: it works, the proof is incomplete.
-  if (valid.length) return "plan";
-  if (manual?.kind === "ok") return "ok";
-  // No own proof: the element is proven through its planets/moons, like a container.
+  if(valid.some(e=>verifiedLiveE2E(e.def,e.result,activeCommit)))
+    return valid.length===evidence.length?"ok":"plan";
+  if(valid.length||manual?.kind==="ok"||node.observations?.some(o=>o.type==="server_record"))return "limited";
   return fromChildren(childTones.filter(t => t !== "unknown"));
 }
 /** Proof through children: green only when every present child works. */
 function fromChildren(tones: string[]): string {
   if (tones.length && tones.every(t => t === "ok")) return "ok";
   if (tones.some(t => t === "ok" || t === "plan")) return "plan";
+  if (tones.includes("limited")) return "limited";
   return "unverified";
 }
 
 export const toneLabels: Record<string, string> = {
   ok: "Verde · funziona", problem: "Rosso · non funziona",
-  minor: "Arancione · problemi da controllare", plan: "Giallo · funziona, da migliorare",
+  minor: "Arancione · problemi da controllare", plan: "Giallo · verifica parziale o avviso",
+  limited: "Blu · prova circoscritta",
   unknown: "Grigio tratteggiato · non ancora presente", unverified: "Grigio · non verificato",
 };
 
@@ -125,10 +134,15 @@ export function verificationSummary(node: Node, health: HealthDashboardData | nu
   const container = node.classification === "area" || node.role === "ramo" || ["radici", "tronco", "rami"].includes(node.id);
   const ids = mapping[node.id] || [];
   const latest = (id: string) => health?.latest[id];
-  const state = (id: string) => /^debian(?:$|[-_:])/i.test(latest(id)?.environment || "")
+  const state = (id: string) => isDebian(latest(id))
     ? checkState(health?.catalog.find(c => c.id === id), latest(id), activeCommit) : "unknown";
   const manual = manualEvidence(node);
   if (tone === "unknown") return "Non ancora presente: obiettivo futuro, escluso dalla verifica del genitore.";
+  if (tone === "limited") {
+    if(manual?.kind==="ok")return "Osservazione manuale circoscritta del "+manual.date+": "+manual.text;
+    if(node.observations?.some(o=>o.type==="server_record"))return "Uso osservato sul server. L’ambito è indicato nel riscontro storico.";
+    return "Prove circoscritte disponibili. Collaudo funzionale sulla release attiva da completare.";
+  }
   if (container) return {
     ok: "Funziona: tutti i sottoelementi presenti sono verificati.",
     plan: "Funziona in parte: alcuni sottoelementi sono da migliorare o non ancora verificati.",
@@ -141,9 +155,8 @@ export function verificationSummary(node: Node, health: HealthDashboardData | nu
     if (node.knownIssues?.length) return "Problemi da controllare: criticità documentate su questo elemento.";
     return "Problemi da controllare in un sottoelemento.";
   }
-  if (tone === "ok") return manual?.kind === "ok" && !ids.length
-    ? "Funziona: verifica manuale circoscritta del "+manual.date+": "+manual.text
-    : ids.length ? "Funziona: tutti i controlli collegati superati sulla versione attiva."
+  if (tone === "ok") return ids.length
+    ? "Funziona: collaudo funzionale superato sulla versione attiva."
     : "Funziona: verificato tramite i sottoelementi.";
   if (tone === "plan") {
     const warns = ids.filter(id => state(id) === "warn").map(id => latest(id)!.detail);
@@ -175,23 +188,12 @@ export function developmentIndicator(node:Node):NodeIndicator {
 /** Exact-node evidence only. Legacy map aggregation remains in starTone. */
 export function verificationIndicator(node:Node,health:HealthDashboardData|null,
   activeCommit:string|null,mapping:CheckMapping):NodeIndicator {
-  const evidence=(mapping[node.id]||[]).map(id=>({
-    def:health?.catalog.find(c=>c.id===id),result:health?.latest[id]
-  }));
-  const live=(e:typeof evidence[number])=>/^debian(?:$|[-_:])/i.test(e.result?.environment||"");
-  const failed=(e:typeof evidence[number])=>live(e)&&checkState(e.def,e.result,activeCommit)==="fail";
-  if(evidence.some(failed))return evidence.every(e=>e.def?.kind==="e2e"&&failed(e))
-    ?{label:"Collaudo fallito",color:indicatorColors.red}
-    :{label:"Verifiche con criticità",color:indicatorColors.orange};
-  if(node.knownIssues?.length)return {label:"Criticità documentate",color:indicatorColors.orange};
+  const tone=starTone(node,health,activeCommit,mapping);
   const manual=manualEvidence(node);
-  if(manual?.kind==="plan")return {label:"Rifinitura aperta · osservazione manuale del "+manual.date,color:indicatorColors.yellow};
-  if(manual?.kind==="ok")return {label:"Verifica manuale circoscritta del "+manual.date,color:indicatorColors.green};
-  const valid=evidence.filter(e=>live(e)&&["pass","warn"].includes(checkState(e.def,e.result,activeCommit)));
-  if(evidence.length&&valid.length===evidence.length)
-    return valid.some(e=>checkState(e.def,e.result,activeCommit)==="warn")
-      ?{label:"Funziona · avvisi da risolvere",color:indicatorColors.yellow}
-      :{label:"Controlli superati sulla versione attiva",color:indicatorColors.green};
-  if(valid.length)return {label:"Controlli superati in parte · altri da ripetere",color:indicatorColors.yellow};
-  return {label:evidence.length?"Non verificato · nessun esito reale valido":"Non verificato · nessun controllo associato",color:indicatorColors.gray};
+  if(tone==="ok")return {label:"Collaudo funzionale superato sulla versione attiva",color:indicatorColors.green};
+  if(tone==="problem")return {label:"Collaudo fallito",color:indicatorColors.red};
+  if(tone==="minor")return {label:"Verifiche con criticità",color:indicatorColors.orange};
+  if(tone==="plan")return {label:"Verifica parziale o avviso",color:indicatorColors.yellow};
+  if(tone==="limited")return {label:manual?.kind==="ok"?"Verifica manuale circoscritta del "+manual.date:"Prova circoscritta",color:indicatorColors.blue};
+  return {label:tone==="unknown"?"Obiettivo futuro":mapping[node.id]?.length?"Non verificato · esito attuale assente":"Non verificato · nessun controllo diretto",color:indicatorColors.gray};
 }

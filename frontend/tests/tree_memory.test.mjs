@@ -42,7 +42,7 @@ test('memory planets require attributed evidence and preserve future scope',()=>
  for(const planet of [5,6,7,8,9,10]){
   const node=byId.get(`T7.p${planet}`);
   assert.ok(checks[node.id].length);
-  assert.equal(starTone(node,projectHealth,sha,checks,nodes),'ok',node.id);
+  assert.equal(starTone(node,projectHealth,sha,checks,nodes),'limited',node.id);
  }
  assert.equal(starTone(byId.get('T7.p8.m3'),projectHealth,sha,checks,nodes),'unknown');
  for(const id of ['T7.p5.m2',...futureIds]){
