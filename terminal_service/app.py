@@ -15,11 +15,15 @@ from urllib.parse import urlsplit
 import anyio
 import asyncssh
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse
 
 log = logging.getLogger("cora.terminal")
 MAX_MESSAGE = 16384
 IDLE_SECONDS = 300
 MAX_SECONDS = 1800
+PROBE_SECONDS = 60
+# Fixed, non-sensitive results of the credential-free SSH probe.
+PROBE_RESULTS = ("ok", "not_configured", "unreachable", "host_key_mismatch", "password_not_offered", "unexpected_login")
 
 
 @dataclass(frozen=True)
@@ -76,9 +80,43 @@ def size(value):
     return cols, rows
 
 
+class _ProbeClient(asyncssh.SSHClient):
+    def __init__(self):
+        self.password_offered = False
+
+    def password_auth_requested(self):
+        # Record that the server offers password login, then send no password.
+        self.password_offered = True
+        return None
+
+
+async def ssh_probe(cfg, connect=asyncssh.connect):
+    """SSH handshake without credentials, the same path a browser session takes.
+
+    Proves the server answers, its host key matches known_hosts and it offers
+    password login to this container. It never sends a password or opens a shell.
+    """
+    client = _ProbeClient()
+    try:
+        connection = await asyncio.wait_for(connect(
+            cfg.host, port=cfg.port, username=cfg.username, known_hosts=cfg.known_hosts,
+            client_factory=lambda: client, client_keys=[], agent_path=None, password=None,
+            preferred_auth=["password"], config=None, agent_forwarding=False,
+            x11_forwarding=False, connect_timeout=10, login_timeout=10), 15)
+    except asyncssh.HostKeyNotVerifiable:
+        return "host_key_mismatch"
+    except asyncssh.PermissionDenied:
+        return "ok" if client.password_offered else "password_not_offered"
+    except (OSError, TimeoutError, asyncssh.Error):
+        return "unreachable"
+    connection.close()
+    return "unexpected_login"
+
+
 def create_app(settings=None):
     sockets = set()
     attempts = deque()
+    probe = {"at": 0.0, "result": None, "lock": asyncio.Lock()}
 
     @asynccontextmanager
     async def lifespan(app):
@@ -101,6 +139,23 @@ def create_app(settings=None):
         if not authorized(request.headers, cfg, require_origin=False):
             raise HTTPException(403, "Apri Cora dal tuo indirizzo Tailscale HTTPS.")
         return {"username": cfg.username, "idle_seconds": IDLE_SECONDS, "max_seconds": MAX_SECONDS}
+
+    @app.get("/terminal/health")
+    async def health():
+        # Docker healthcheck and Cora's monitor. Unauthenticated: it returns only a
+        # fixed code, never the user name, host key or any SSH detail.
+        try:
+            cfg = settings or Settings.from_env()
+        except (ValueError, OSError):
+            result = "not_configured"
+        else:
+            async with probe["lock"]:
+                now = time.monotonic()
+                if probe["result"] is None or now - probe["at"] >= PROBE_SECONDS:
+                    probe.update(at=now, result=await ssh_probe(cfg))
+                result = probe["result"]
+        ok = result == "ok"
+        return JSONResponse({"status": "ok" if ok else "fail", "ssh": result}, status_code=200 if ok else 503)
 
     @app.websocket("/terminal/connect")
     async def terminal(ws: WebSocket):

@@ -60,7 +60,7 @@ test('T13 separates a recorded run and inbox entry from pending push verificatio
 });
 test('the atlas calculates the same exact-node coverage and distinguishes the pilot cases',()=>{
  assert.deepEqual(atlasCounts(nodes,checks),{
-   total:605,stars:47,planets:169,moons:374,structural:15,future:158,withoutDirectCheck:109,
+   total:605,stars:47,planets:169,moons:374,structural:15,future:158,withoutDirectCheck:108,
  });
  const byId=new Map(nodes.map(node=>[node.id,node]));
  const counts=byId.get("T7.p2").observations.find(o=>o.type==="data_snapshot");

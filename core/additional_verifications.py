@@ -102,6 +102,42 @@ def service_http(identifier):
     return "pass", "Endpoint HTTP raggiungibile; caricamento, recupero e integrità dei dati non collaudati"
 
 
+TERMINAL_HEALTH_URL = "http://terminal:8022/terminal/health"
+TERMINAL_RESULTS = {
+    "ok": ("pass", "SSH raggiungibile dal terminale, identità del server verificata e accesso con password offerto; login reale non provato"),
+    "not_configured": ("fail", "Terminale avviato ma non configurato: eseguire deploy/terminal_setup.py"),
+    "unreachable": ("fail", "Server SSH non raggiungibile dal terminale"),
+    "host_key_mismatch": ("fail", "Identità SSH del server diversa da quella registrata: controllare known_hosts"),
+    "password_not_offered": ("fail", "SSH non offre l'accesso con password al terminale: controllare sshd_config"),
+    "unexpected_login": ("fail", "SSH ha accettato un accesso senza password"),
+}
+
+
+def terminal_health(urlopen=None):
+    """Personal terminal: the service runs an SSH handshake without credentials."""
+    import socket
+    from urllib.error import HTTPError
+    from urllib.parse import urlsplit
+    from urllib.request import urlopen as default_open
+    url = os.getenv("CORA_TERMINAL_HEALTH_URL", TERMINAL_HEALTH_URL)
+    try:
+        socket.getaddrinfo(urlsplit(url).hostname, None)
+    except OSError:
+        return "unknown", "Terminale personale non installato su questo server"
+    try:
+        with (urlopen or default_open)(url, timeout=20) as response:
+            body = response.read()
+    except HTTPError as error:
+        body = error.read()
+    except Exception:
+        return "fail", "Servizio terminale non raggiungibile"
+    try:
+        code = json.loads(body).get("ssh")
+    except (ValueError, AttributeError):
+        code = None
+    return TERMINAL_RESULTS.get(code, ("fail", "Risposta del terminale non riconosciuta"))
+
+
 OSV_BATCH = "https://api.osv.dev/v1/querybatch"
 OSV_VULN = "https://api.osv.dev/v1/vulns/"
 
@@ -170,6 +206,7 @@ DIRECT = {"gmail_contract": gmail_contract, "gmail_e2e": gmail_sample,
           "files_e2e": files_sample, "preventivi_e2e": quote_sample,
           "immich_e2e": lambda: service_http("immich"),
           "nextcloud_e2e": lambda: service_http("nextcloud"),
+          "terminal_e2e": terminal_health,
           "dependency_audit": dependency_audit}
 
 REGRESSIONS = {

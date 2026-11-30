@@ -11,7 +11,7 @@ import httpx2
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from terminal_service.app import Settings, create_app
+from terminal_service.app import Settings, create_app, ssh_probe
 
 
 class TerminalTests(unittest.TestCase):
@@ -184,6 +184,38 @@ class TerminalTests(unittest.TestCase):
                 self.assertEqual(ws.receive_json()['type'], 'ready')
                 ws.receive_json()
                 with self.assertRaises(WebSocketDisconnect): ws.receive_json()
+
+    def test_health_proves_ssh_path_without_sending_a_password(self):
+        response = self.client.get('/terminal/health')
+        self.assertEqual((response.status_code, response.json()), (200, {'status': 'ok', 'ssh': 'ok'}))
+        self.assertEqual(self.password_attempts, [])
+        self.assertNotIn('ale', response.text)
+        # A second call within a minute reuses the result: no new SSH connection.
+        with patch('terminal_service.app.ssh_probe') as probe:
+            self.assertEqual(self.client.get('/terminal/health').status_code, 200)
+        probe.assert_not_called()
+
+    def test_health_fails_on_changed_host_key(self):
+        other = asyncssh.generate_private_key('ssh-ed25519')
+        self.known.write_text(f'[127.0.0.1]:{self.server.get_port()} ' + other.export_public_key().decode())
+        with TestClient(create_app(self.config)) as client:
+            response = client.get('/terminal/health')
+        self.assertEqual((response.status_code, response.json()['ssh']), (503, 'host_key_mismatch'))
+        self.assertEqual(self.password_attempts, [])
+
+    def test_probe_reports_missing_password_login_and_unreachable_server(self):
+        async def refused(*args, **kwargs):
+            raise asyncssh.PermissionDenied('no password method')
+        async def down(*args, **kwargs):
+            raise ConnectionRefusedError()
+        self.assertEqual(asyncio.run(ssh_probe(self.config, connect=refused)), 'password_not_offered')
+        self.assertEqual(asyncio.run(ssh_probe(self.config, connect=down)), 'unreachable')
+
+    def test_health_without_config_is_not_ok(self):
+        with patch.dict('os.environ', {}, clear=True):
+            with TestClient(create_app()) as client:
+                response = client.get('/terminal/health')
+        self.assertEqual((response.status_code, response.json()['ssh']), (503, 'not_configured'))
 
     def test_no_shell_and_no_credentials_without_config(self):
         with patch.dict('os.environ', {}, clear=True):
