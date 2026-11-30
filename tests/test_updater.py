@@ -220,6 +220,42 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(events,[('backup',row['id']),('restore',original['id'],old,self.base_commit)])
         self.assertEqual(self.engine.load(row['id'])['status'],'completed')
 
+    def fake_job(self, index, *, status='completed', backup=True, **extra):
+        from uuid import uuid4
+        row={'id':str(uuid4()),'kind':'apply','status':status,'phase':status,'created_at':f'2026-11-{index+1:02d}T10:00:00+00:00',**extra}
+        folder=self.engine.jobs/row['id'];folder.mkdir()
+        if backup:(folder/'backup').mkdir();(folder/'backup'/'database.dump').write_bytes(b'dump')
+        atomic(folder/'job.json',row);return row
+
+    def test_prune_keeps_newest_release_backups_and_active_rollback_point(self):
+        jobs=[self.fake_job(i,backup_valid=True) for i in range(8)]
+        running=self.fake_job(20,status='running')
+        release=self.fake_job(21,backup=False,kind='prepare',commit='active',applied_job=jobs[0]['id'])
+        atomic(self.engine.root/'current.json',{'commit':'active'})
+        removed=self.engine.prune_release_backups(keep=5)
+        self.assertEqual(sorted(removed),sorted([jobs[1]['id'],jobs[2]['id']]))
+        for row in jobs[1:3]:
+            saved=self.engine.load(row['id'])
+            self.assertFalse((self.engine.path(row['id'])/'backup').exists())
+            self.assertFalse(saved['backup_valid']);self.assertIn('backup_pruned_at',saved)
+        for row in [jobs[0],*jobs[3:],running]:
+            self.assertTrue((self.engine.path(row['id'])/'backup'/'database.dump').exists())
+        self.assertNotIn('backup_pruned_at',self.engine.load(release['id']))
+
+    def test_successful_apply_prunes_and_cleanup_failure_keeps_release(self):
+        ready=self.ready();public=self.engine.submit('apply',commit=ready['commit'],release_id=ready['id']);row=self.engine.load(public['id'])
+        def backup(r):r['backup_valid']=True;self.engine.phase(r,'backup_complete')
+        with patch.object(self.engine,'handoff',return_value=False),patch.object(self.engine,'images',return_value={'api':'old','web':'old'}),\
+             patch.object(self.engine,'backup',side_effect=backup),patch.object(self.engine,'migration_trial'),\
+             patch.object(self.engine,'compose',return_value=''),patch.object(self.engine,'restore') as restore,\
+             patch.object(self.engine,'prune_release_backups',side_effect=OSError('disk busy')) as prune:
+            self.engine.execute(row)
+        saved=self.engine.load(row['id'])
+        prune.assert_called_once();restore.assert_not_called()
+        self.assertEqual(saved['status'],'completed')
+        self.assertIn('Pulizia backup pre-rilascio',saved['cleanup_error'])
+        self.assertEqual(self.engine.current()['commit'],ready['commit'])
+
     def test_private_service_requires_token_and_returns_no_secrets(self):
         server=ThreadingHTTPServer(('127.0.0.1',0),handler(self.engine,'private-token'))
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()

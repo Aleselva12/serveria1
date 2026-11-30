@@ -25,6 +25,9 @@ BUILD_TARGETS = {'web': 'web', 'terminal': 'terminal'}
 DB_IMPORT = ("try:\n from core.infra.database import db_connection\n"
              "except ModuleNotFoundError:\n from core.database import db_connection\n")
 MAX_FILE, MAX_TOTAL = 1_000_000, 40_000_000
+# Pre-release backups (DB dump + state) kept on disk. The rollback point of the
+# active release is kept as well, even when it is older.
+RELEASE_BACKUP_KEEP = 5
 
 
 def now(): return datetime.now(UTC).isoformat()
@@ -132,7 +135,7 @@ class Engine:
             row['updated_at'] = now()
         atomic(self.path(row['id'])/'job.json', row)
     def public(self, row):
-        keys = ('id','workspace_id','kind','status','phase','commit','base_commit','created_at','updated_at','error','error_stage','error_detail','cleanup_error','checks','rollback','backup_valid','previous_commit','branch','compare_url','updater_handoff','release_id','error_analysis')
+        keys = ('id','workspace_id','kind','status','phase','commit','base_commit','created_at','updated_at','error','error_stage','error_detail','cleanup_error','checks','rollback','backup_valid','backup_pruned_at','previous_commit','branch','compare_url','updater_handoff','release_id','error_analysis')
         return {key: row[key] for key in keys if key in row}
     def list_jobs(self):
         return sorted([self.public(json.loads(p.read_text())) for p in self.jobs.glob('*/job.json')], key=lambda r:r['created_at'], reverse=True)[:100]
@@ -634,6 +637,7 @@ class Engine:
         atomic(self.root/'current.json',{'commit':row['commit'],'images':release['images'],'updated_at':row['installed_at']})
         release['applied_job']=row['id']; release['status']='applied'; self.save(release)
         row['status']='completed'; self.phase(row,'completed')
+        self.prune_after(row)
 
     def rollback(self, row):
         release=self.load(row['release_id']); original=self.load(release['applied_job'])
@@ -643,6 +647,39 @@ class Engine:
         self.restore(row,original['id'],original['previous_images'],original['previous_commit'])
         release['status']='rolled_back';self.save(release)
         row['status']='completed'; self.phase(row,'completed')
+        self.prune_after(row)
+
+    def prune_release_backups(self, keep=RELEASE_BACKUP_KEEP):
+        """Delete pre-release backups beyond the newest `keep`; job history stays.
+
+        Never touches a job that is queued, running or awaiting recovery, nor the
+        backup a rollback of the active release would restore.
+        """
+        if keep<1: raise ValueError('Servono almeno un backup pre-rilascio.')
+        rows=[]
+        for path in self.jobs.glob('*/job.json'):
+            try: rows.append((path.parent,json.loads(path.read_text())))
+            except (OSError,ValueError): continue
+        current=self.current().get('commit')
+        # Same rule as submit(): only the active release can be rolled back.
+        protected={r['applied_job'] for _,r in rows if r.get('kind')=='prepare' and r.get('applied_job') and r.get('commit')==current}
+        backups=sorted(((f,r) for f,r in rows if (f/'backup').is_dir() and not (f/'backup').is_symlink()
+                        and r.get('status') not in BUSY|{'recovery_required'}),
+                       key=lambda item:item[1].get('created_at',''),reverse=True)
+        removed=[]
+        for folder,row in backups[keep:]:
+            if row.get('id') in protected: continue
+            shutil.rmtree(folder/'backup')
+            row['backup_valid']=False; row['backup_pruned_at']=now()
+            atomic(folder/'job.json',row); removed.append(row.get('id'))
+        return removed
+
+    def prune_after(self, row):
+        # A completed release must never be undone because the cleanup failed.
+        try: self.prune_release_backups()
+        except Exception as error:
+            row['cleanup_error']='Pulizia backup pre-rilascio non completata: '+safe_diagnostic(str(error))[:200]
+            self.save(row)
 
     def cleanup_trial(self, row):
         self.cmd(['docker','info','--format={{.ID}}'],timeout=30)
