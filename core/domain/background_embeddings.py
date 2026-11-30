@@ -9,6 +9,30 @@ from core.domain.embeddings import EMBEDDING_MODEL, embed_batch
 from core.infra.database import db_connection
 from core.runtime import runtime
 
+# A failed embedding (Ollama busy, stopped or slow) is retried later instead of
+# being marked as done: before, one transient error excluded a row for good.
+MAX_EMBEDDING_ATTEMPTS = 5
+# Wait after the 1st, 2nd, 3rd and 4th failure; the 5th failure stops retrying.
+RETRY_SECONDS = (60, 600, 3600, 6 * 3600)
+_PENDING = f"""embedding IS NULL
+    AND COALESCE((metadata->>'embedding_attempts')::int, 0) < {MAX_EMBEDDING_ATTEMPTS}
+    AND COALESCE((metadata->>'embedding_retry_at')::timestamptz, '-infinity'::timestamptz) <= NOW()"""
+_CLEAR_RETRY = "metadata=COALESCE(metadata,'{}'::jsonb)-'embedding_attempts'-'embedding_retry_at'"
+
+
+def _retry_delay(previous_attempts):
+    return RETRY_SECONDS[min(int(previous_attempts or 0), len(RETRY_SECONDS) - 1)]
+
+
+def _record_failure(conn, table, row, guard=""):
+    conn.execute(f"""UPDATE {table} SET embedding_model=NULL,embedding_dimensions=NULL,
+        metadata=COALESCE(metadata,'{{}}'::jsonb) || jsonb_build_object(
+            'embedding_attempts', COALESCE((metadata->>'embedding_attempts')::int, 0) + 1,
+            'embedding_retry_at', NOW() + %s * INTERVAL '1 second')
+        WHERE id=%s AND embedding IS NULL{guard}""",
+        (_retry_delay(row.get("attempts")), row["id"], *([row["version"]] if guard else [])))
+
+
 _stop = threading.Event()
 _worker = None
 _worker_lock = threading.Lock()
@@ -32,28 +56,35 @@ def index_pending_once():
             return True
         if not EMBEDDING_MODEL: return False
         with db_connection() as conn:
-            memories = conn.execute("""SELECT id,content,version FROM memories
-                WHERE embedding IS NULL AND embedding_model IS NULL
+            memories = conn.execute(f"""SELECT id,content,version,metadata->>'embedding_attempts' AS attempts
+                FROM memories WHERE {_PENDING}
                 AND (expires_at IS NULL OR expires_at>NOW()) ORDER BY updated_at LIMIT 2""").fetchall()
         if memories:
             vectors = embed_batch([row['content'] for row in memories])
             if _stop.is_set(): return False
             with db_connection() as conn:
                 for row, vector in zip(memories, vectors, strict=False):
-                    conn.execute("""UPDATE memories SET embedding=%s,embedding_model=%s,embedding_dimensions=%s
+                    if not vector:
+                        _record_failure(conn, "memories", row, guard=" AND version=%s")
+                        continue
+                    conn.execute(f"""UPDATE memories SET embedding=%s,embedding_model=%s,embedding_dimensions=%s,{_CLEAR_RETRY}
                         WHERE id=%s AND version=%s AND embedding IS NULL""",
-                        (Vector(vector) if vector else None,EMBEDDING_MODEL,len(vector) if vector else None,row['id'],row['version']))
+                        (Vector(vector),EMBEDDING_MODEL,len(vector),row['id'],row['version']))
             return True
         with db_connection() as conn:
-            rows = conn.execute("SELECT id,content FROM messages WHERE embedding IS NULL AND embedding_model IS NULL ORDER BY created_at LIMIT %s", (max(1,min(8,int(os.getenv("CORA_EMBEDDING_BATCH_SIZE", "2")))),)).fetchall()
+            rows = conn.execute(f"""SELECT id,content,metadata->>'embedding_attempts' AS attempts FROM messages
+                WHERE {_PENDING} ORDER BY created_at LIMIT %s""", (max(1,min(8,int(os.getenv("CORA_EMBEDDING_BATCH_SIZE", "2")))),)).fetchall()
         if not rows: return False
         started = time.perf_counter()
         vectors = embed_batch([row["content"] for row in rows])
         if _stop.is_set(): return False
         with db_connection() as conn:
             for row, vector in zip(rows, vectors, strict=False):
-                conn.execute("UPDATE messages SET embedding=%s,embedding_model=%s,embedding_dimensions=%s WHERE id=%s AND embedding IS NULL",
-                    (Vector(vector) if vector else None, EMBEDDING_MODEL, len(vector) if vector else None, row["id"]))
+                if not vector:
+                    _record_failure(conn, "messages", row)
+                    continue
+                conn.execute(f"UPDATE messages SET embedding=%s,embedding_model=%s,embedding_dimensions=%s,{_CLEAR_RETRY} WHERE id=%s AND embedding IS NULL",
+                    (Vector(vector), EMBEDDING_MODEL, len(vector), row["id"]))
         from core.infra.logging import log_event
         log_event("message_indexing", component="embedding_worker", duration_ms=round((time.perf_counter()-started)*1000,2), status="ok" if all(vectors) else "error", data={"message_count":len(rows)})
         return True
