@@ -1,5 +1,5 @@
 name: Verify backend and frontend
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -52,7 +52,7 @@ jobs:
       - name: pip-audit (Python lock files)
         run: |
           status=0
-          for lock in requirements-deploy.lock requirements-dev.lock terminal_service/requirements.lock; do
+          for lock in requirements-deploy.lock requirements-deploy-audio.lock requirements-build.lock requirements-dev.lock terminal_service/requirements.lock; do
             echo "::group::$lock"
             pip-audit --disable-pip --require-hashes -r "$lock" || status=1
             echo "::endgroup::"
