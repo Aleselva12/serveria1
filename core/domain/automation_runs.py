@@ -79,27 +79,47 @@ def get_run(run_id, root=None):
         return json.loads(_path(run_id, root).read_text(encoding="utf-8"))
 
 
-def _all(root=None):
-    root = root or run_root()
-    if not root.is_dir():
-        return []
-    rows = []
-    for path in root.glob("*.json"):
-        try:
-            rows.append(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            continue
-    return sorted(rows, key=lambda row: row["created_at"], reverse=True)
+SUMMARY_KEYS = ("id", "draft_id", "draft_version", "title", "mode", "status",
+                "created_at", "started_at", "finished_at", "error", "origin")
+# path -> ((mtime_ns, size), summary). The runner, the scheduler and the UI look at
+# every run several times a minute: only files changed since the last look are
+# parsed again (a year of daily runs took ~56 ms per full read on the server).
+_INDEX: dict[str, tuple[tuple[int, int], dict]] = {}
 
 
 def summary(run):
-    return {key: run.get(key) for key in ("id", "draft_id", "draft_version", "title", "mode", "status",
-                                          "created_at", "started_at", "finished_at", "error", "origin")}
+    return {key: run.get(key) for key in SUMMARY_KEYS}
+
+
+def _summaries(root=None):
+    """Summaries of every run, newest first. Read the full record with get_run()."""
+    root = root or run_root()
+    if not root.is_dir():
+        return []
+    rows, seen = [], set()
+    for path in root.glob("*.json"):
+        key = str(path)
+        seen.add(key)
+        try:
+            info = path.stat()
+            stamp = (info.st_mtime_ns, info.st_size)
+            cached = _INDEX.get(key)
+            if cached is None or cached[0] != stamp:
+                cached = (stamp, summary(json.loads(path.read_text(encoding="utf-8"))))
+                _INDEX[key] = cached
+        except (OSError, ValueError):
+            _INDEX.pop(key, None)
+            continue
+        rows.append(cached[1])
+    prefix = str(root) + os.sep
+    for key in [k for k in _INDEX if k.startswith(prefix) and k not in seen]:
+        del _INDEX[key]
+    return sorted(rows, key=lambda row: row["created_at"], reverse=True)
 
 
 def list_runs(draft_id, root=None, limit=50):
     with _LOCK:
-        return [summary(run) for run in _all(root) if run["draft_id"] == draft_id][:limit]
+        return [dict(run) for run in _summaries(root) if run["draft_id"] == draft_id][:limit]
 
 
 def bindings_from_inventory(entries):
@@ -241,8 +261,9 @@ def process(run, root=None, execute=_execute, decide=approval_decision):
 
 
 def _next_queued(root=None):
-    queued = [run for run in _all(root) if run["status"] == "queued"]
-    return min(queued, key=lambda run: run["created_at"]) if queued else None
+    with _LOCK:
+        queued = [run for run in _summaries(root) if run["status"] == "queued"]
+    return dict(min(queued, key=lambda run: run["created_at"])) if queued else None
 
 
 def _loop():
@@ -255,7 +276,9 @@ def _loop():
                 continue
             if time.monotonic() - last_poll >= POLL_SECONDS:
                 last_poll = time.monotonic()
-                for waiting in [r for r in _all() if r["status"] == "waiting_approval"]:
+                with _LOCK:
+                    waiting_runs = [dict(r) for r in _summaries() if r["status"] == "waiting_approval"]
+                for waiting in waiting_runs:
                     try:
                         process(waiting)
                     except Exception as error:
@@ -273,9 +296,10 @@ def _loop():
 
 def recover_interrupted(root=None):
     with _LOCK:
-        for run in _all(root):
-            if run["status"] != "running":
+        for row in _summaries(root):
+            if row["status"] != "running":
                 continue
+            run = get_run(row["id"], root)
             for state in run["nodes"].values():
                 if state["status"] == "running" or (state["status"] == "pending" and state.get("started_at")):
                     state.update(status="failed", error="interrotto dal riavvio: controlla in Attività l’esito prima di ripetere.")
