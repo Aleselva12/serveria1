@@ -22,6 +22,13 @@ _STOP = threading.Event()
 _THREAD: threading.Thread | None = None
 _INTERVAL = 300  # shortest period, kept for the dashboard payload
 _TICK = 60  # how often the scheduler looks for due checks
+# The periodic monitor adds ~3,000 rows a day. Older results are deleted, except
+# each check's latest result and latest pass/fail: release-scoped and manual
+# checks may legitimately be older than the window and must not turn "never run".
+HEALTH_RETENTION_DAYS = 7
+_PRUNE_SECONDS = 6 * 3600
+_PRUNE_BATCH = 5000
+_last_prune: float | None = None
 _LAST: dict | None = None
 
 CHECKS = {key: item["title"] for key,item in CATALOG.items() if item["automated"]}
@@ -224,6 +231,43 @@ def _local_cycle(*, persist=False):
     return result
 
 
+def prune_health_results(conn, days=HEALTH_RETENTION_DAYS, batch=_PRUNE_BATCH) -> int:
+    """Delete results older than `days` in bounded batches; return how many went."""
+    total = 0
+    while True:
+        deleted = conn.execute("""DELETE FROM project_health_results WHERE id IN (
+            SELECT id FROM project_health_results
+            WHERE observed_at < NOW() - make_interval(days => %s)
+              AND id NOT IN (SELECT DISTINCT ON (check_id) id FROM project_health_results
+                             ORDER BY check_id, observed_at DESC, id DESC)
+              AND id NOT IN (SELECT DISTINCT ON (check_id) id FROM project_health_results
+                             WHERE status IN ('pass','fail') OR detail LIKE 'Uso reale:%%'
+                             ORDER BY check_id, observed_at DESC, id DESC)
+            LIMIT %s)""", (days, batch)).rowcount
+        total += deleted
+        if deleted < batch:
+            return total
+
+
+def _maybe_prune(db):
+    global _last_prune
+    import time
+    now = time.monotonic()
+    if _last_prune is not None and now - _last_prune < _PRUNE_SECONDS:
+        return
+    _last_prune = now
+    try:
+        removed = prune_health_results(db)
+    except Exception as error:
+        from core.infra.logging import report_swallowed_error
+        report_swallowed_error("health_results_prune", error, component="health_monitor")
+        return
+    if removed:
+        from core.infra.logging import log_event
+        log_event("health_results_pruned", component="health_monitor", status="ok",
+                  data={"deleted": removed, "retention_days": HEALTH_RETENTION_DAYS})
+
+
 def _scheduled_cycle():
     """PostgreSQL session advisory lock avoids duplicate checks across API workers."""
     from core.infra.database import DATABASE_URL
@@ -235,6 +279,7 @@ def _scheduled_cycle():
             if not db.execute("SELECT pg_try_advisory_lock(709241009)").fetchone()[0]:
                 return None
             try:
+                _maybe_prune(db)
                 # The advisory lock serializes live calls. Reading each check's
                 # last periodic result under that lock also prevents API workers
                 # with staggered startup times from executing duplicate cycles.
