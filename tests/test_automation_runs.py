@@ -233,6 +233,34 @@ class RunStoreTests(unittest.TestCase):
         self.assertIn("non ritirata", cancelled["nodes"]["send"]["note"])
         self.assertEqual(runs.get_run(run["id"], self.root)["status"], "cancelled")
 
+    def test_run_index_sees_every_change_and_parses_only_changed_files(self):
+        first = self.create()
+        second = self.create()
+        self.assertEqual({r["id"] for r in runs.list_runs(self.saved["id"], self.root)}, {first["id"], second["id"]})
+        with patch.object(runs.json, "loads", wraps=runs.json.loads) as parsed:
+            runs.list_runs(self.saved["id"], self.root)
+        self.assertEqual(parsed.call_count, 0)  # nothing changed: no file parsed again
+        runs.cancel_run(first["id"], self.root)
+        with patch.object(runs.json, "loads", wraps=runs.json.loads) as parsed:
+            listed = {r["id"]: r["status"] for r in runs.list_runs(self.saved["id"], self.root)}
+        self.assertEqual(parsed.call_count, 1)
+        self.assertEqual(listed[first["id"]], "cancelled")
+        self.assertEqual(runs._next_queued(self.root)["id"], second["id"])
+        runs._path(second["id"], self.root).unlink()
+        self.assertEqual([r["id"] for r in runs.list_runs(self.saved["id"], self.root)], [first["id"]])
+        self.assertIsNone(runs._next_queued(self.root))
+
+    def test_recovery_reads_full_records_of_running_runs(self):
+        run = self.create()
+        stored = runs.get_run(run["id"], self.root)
+        stored["status"] = "running"
+        next(iter(stored["nodes"].values()))["status"] = "running"
+        runs._write(stored, self.root)
+        runs.recover_interrupted(self.root)
+        recovered = runs.get_run(run["id"], self.root)
+        self.assertEqual(recovered["status"], "interrupted")
+        self.assertEqual(next(iter(recovered["nodes"].values()))["status"], "failed")
+
     def test_running_cancel_stops_before_next_node(self):
         run = self.create()
 

@@ -74,3 +74,56 @@ test('a recorded failure can be opened and turned into a draft with its original
     await act(async () => view.unmount());
   }
 });
+
+async function mountLibrary(overrides) {
+  Object.assign(globalThis.libraryApi, overrides);
+  const { default: MemoryLibrary } = await import(
+    'data:text/javascript;base64,' + Buffer.from(`import React from "${reactUrl}";\n` + compiled).toString('base64')
+  );
+  let view;
+  await act(async () => { view = create(React.createElement(MemoryLibrary)); });
+  return view;
+}
+
+test('opens on the scope that holds cards instead of an empty global view', async () => {
+  const asked = [];
+  const view = await mountLibrary({
+    memoryLibraryScopes: async () => ['serveria/serveria2'],
+    memoryEvidenceRuns: async () => [],
+    memoryLibrary: async scope => { asked.push(scope); return [{ id: 'c1', slug: 'c1', title: 'Scheda vera', state: 'approved', description: 'd' }]; },
+  });
+  assert.deepEqual(asked, ['serveria/serveria2']);
+  assert.ok(text(view.root).includes('Scheda vera'));
+  await act(async () => view.unmount());
+});
+
+test('a failed read is not shown as an empty library, and a broken run registry still loads cards', async () => {
+  let view = await mountLibrary({
+    memoryLibraryScopes: async () => ['global'],
+    memoryEvidenceRuns: async () => [],
+    memoryLibrary: async () => { throw new Error('db down'); },
+  });
+  assert.ok(text(view.root).includes('Schede non lette'));
+  assert.ok(!text(view.root).includes('Nessuna scheda'));
+  await act(async () => view.unmount());
+  view = await mountLibrary({
+    memoryLibraryScopes: async () => ['global'],
+    memoryEvidenceRuns: async () => { throw new Error('runs down'); },
+    memoryLibrary: async () => [{ id: 'c2', slug: 'c2', title: 'Scheda letta', state: 'approved', description: 'd' }],
+  });
+  assert.ok(text(view.root).includes('Scheda letta'));
+  assert.ok(text(view.root).includes('registro delle esecuzioni'));
+  await act(async () => view.unmount());
+});
+
+test('an empty scope says which scope and offers the others', async () => {
+  const view = await mountLibrary({
+    memoryLibraryScopes: async () => ['a/b', 'c/d'],
+    memoryEvidenceRuns: async () => [],
+    memoryLibrary: async () => [],
+  });
+  const all = text(view.root);
+  assert.ok(all.includes("Nessuna scheda nell'ambito «a/b»"));
+  assert.ok(view.root.findAllByType('button').some(node => text(node) === 'c/d'));
+  await act(async () => view.unmount());
+});
