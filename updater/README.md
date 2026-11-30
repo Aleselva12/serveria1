@@ -167,7 +167,7 @@ anche la configurazione host congelata prima dei rilasci successivi.
 
 ## Backup dati cifrati opzionali
 
-`updater/data_backups.py` implementa un percorso distinto dai backup pre-rilascio: configurazione host `data_backups`, abilitazione esplicita, destinazione, destinatario age e retention. L’intervallo predefinito è 86400 secondi, minimo 3600; il ciclo attende che non ci siano job di rilascio/recupero in corso. Richiede age sull’host. Non abilitarlo soltanto aggiungendo una variabile nel frontend.
+`updater/data_backups.py` implementa un percorso distinto dai backup pre-rilascio: configurazione host `data_backups`, abilitazione esplicita, destinazione, destinatario age e retention. L’intervallo predefinito è 86400 secondi, minimo 3600; il ciclo attende che non ci siano job di rilascio/recupero in corso. Con `hour` (0–23, Europe/Rome) il backup parte una volta per notte nella finestra di 3 ore che inizia a quell'ora; se il server è rimasto spento per tutta la finestra, recupera appena l'ultimo tentativo ha 36 ore. Anche il primo backup dopo l'attivazione parte subito. Richiede age sull’host. Non abilitarlo soltanto aggiungendo una variabile nel frontend.
 
 Il backup arresta API/web e include dump, state e file privati configurati, configura manifest/checksum e produce `data.tar.age` più indicatore di completamento. La retention viene applicata dopo successo e riavvio sano e non elimina i backup di release/rollback. I file temporanei decifrati e i backup pre-rilascio restano dati privati: cifrare un archivio non rende pubblicabili gli altri.
 

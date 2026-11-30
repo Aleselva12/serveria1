@@ -120,3 +120,33 @@ class BackupTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class NightlyScheduleTests(unittest.TestCase):
+    def at(self, text):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        return datetime.fromisoformat(text).replace(tzinfo=ZoneInfo('Europe/Rome')).timestamp()
+
+    def test_without_hour_the_interval_alone_decides(self):
+        now = self.at('2026-12-01T15:00')
+        self.assertTrue(backup.due({}, now - 86400, now))
+        self.assertFalse(backup.due({}, now - 3600, now))
+
+    def test_runs_once_in_the_night_window(self):
+        settings = {'hour': 2}
+        yesterday = self.at('2026-11-30T02:05')
+        self.assertFalse(backup.due(settings, yesterday, self.at('2026-12-01T01:59')))
+        self.assertTrue(backup.due(settings, yesterday, self.at('2026-12-01T02:00')))
+        self.assertFalse(backup.due(settings, self.at('2026-12-01T02:01'), self.at('2026-12-01T03:30')))
+        # Outside the window during the day: wait for the next night.
+        self.assertFalse(backup.due(settings, yesterday, self.at('2026-12-01T14:00')))
+
+    def test_catches_up_after_a_missed_night_and_on_the_first_run(self):
+        settings = {'hour': 2}
+        self.assertTrue(backup.due(settings, self.at('2026-11-29T02:05'), self.at('2026-12-01T14:00')))
+        self.assertTrue(backup.due(settings, 0, self.at('2026-12-01T14:00')))
+
+    def test_invalid_hour_is_rejected(self):
+        with self.assertRaises(ValueError):
+            backup.due({'hour': 24}, 0, self.at('2026-12-01T14:00'))
