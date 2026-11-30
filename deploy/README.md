@@ -208,25 +208,23 @@ e operazioni incerte senza rieseguire effetti. Non copiare a caldo il volume DB.
 Le dipendenze Python sono fissate con hash in `requirements-deploy.lock` e il
 frontend usa `npm ci` con `package-lock.json`. Le immagini di base hanno tag
 di versione e possono ricevere patch: non è una garanzia di immagini identiche
-bit per bit; salvare ID/digest e immagini per rollback offline. Per aggiornare
-il lock in modo esplicito e rieseguire la CI:
+bit per bit; salvare ID/digest e immagini per rollback offline.
+
+Tutti i lock Python con hash si rigenerano insieme con `deploy/refresh_locks.sh`
+(richiede `uv`): `requirements-deploy.lock` (immagine API), `requirements-deploy-audio.lock`
+(target audio, vincolato al lock di deploy), `requirements-build.lock` (pip dell'immagine),
+`terminal_service/requirements.lock` e `requirements-dev.lock` per la CI, che parte dalle
+versioni del lock di deploy così i test girano sulle stesse versioni della produzione.
 
 ```sh
-uv pip compile requirements-core.txt --python-version 3.12 \
-  --python-platform x86_64-unknown-linux-gnu --generate-hashes \
-  --no-annotate --no-header -o requirements-deploy.lock
+deploy/refresh_locks.sh                            # stesse versioni, dopo aver cambiato un input
+deploy/refresh_locks.sh --upgrade-package filelock # solo una correzione
+deploy/refresh_locks.sh --upgrade                  # tutto alla versione compatibile più recente
 ```
 
-La CI installa invece `requirements-dev.lock`, compilato da `requirements-test.txt`
-(cioè `requirements-core.txt` più le sole dipendenze di test) per Linux e Windows,
-partendo dalle versioni del lock di deploy, così i test girano sulle stesse versioni
-della produzione:
-
-```sh
-cp requirements-deploy.lock requirements-dev.lock
-uv pip compile requirements-test.txt --universal --python-version 3.12 \
-  --generate-hashes --no-annotate --no-header -o requirements-dev.lock
-```
+Dependabot aggiorna i file di input ma non questi lock: il workflow settimanale
+`Refresh Python locks` esegue `--upgrade` e apre una PR. `tests/test_requirement_locks.py`
+fallisce se una versione fissata in un input non è quella del lock.
 
 Rigenerare sempre entrambi i lock insieme: `tests/test_requirement_locks.py` fallisce
 se un pacchetto manca, avanza o ha versioni diverse fra i due.

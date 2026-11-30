@@ -140,11 +140,12 @@ def dependency_audit(packages=None, client=None):
                 ids = [vuln["id"] for vuln in item.get("vulns") or []]
                 if ids:
                     hits[f"{name} {version}"] = ids
-        # Per package: the worst severity among its first advisories decides.
+        # Per package: the worst severity among all its advisories decides. The
+        # 13th filelock advisory was the high one: a cut-off hides real failures.
         levels = {}
         for package, ids in hits.items():
             levels[package] = "low"
-            for vuln_id in ids[:10]:
+            for vuln_id in ids:
                 detail = client.get(OSV_VULN + vuln_id)
                 detail.raise_for_status()
                 level = _severity(detail.json())

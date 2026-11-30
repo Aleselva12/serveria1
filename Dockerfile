@@ -4,6 +4,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade \
         libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 \
     && rm -rf /var/lib/apt/lists/*
+# Same idea for pip: the base image can ship a version with known advisories.
+COPY requirements-build.lock /tmp/requirements-build.lock
+RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements-build.lock && rm /tmp/requirements-build.lock
 
 FROM python-runtime AS api
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

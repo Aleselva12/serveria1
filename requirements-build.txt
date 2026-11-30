@@ -1,0 +1,2 @@
+# Packaging tools of the image itself: the base Python image can ship an older pip.
+pip

@@ -40,6 +40,12 @@ class DependencyAuditTests(unittest.TestCase):
         self.assertIn("certifi 2026.7.22", detail)
         self.assertNotIn("httpx", detail)
 
+    def test_high_advisory_after_many_low_ones_still_fails(self):
+        advisories = [(f"GHSA-low-{i:02d}", "LOW") for i in range(12)] + [("GHSA-high", "HIGH")]
+        state, detail = checks.dependency_audit(self.PACKAGES, FakeOSV({"httpx": advisories}))
+        self.assertEqual(state, "fail")
+        self.assertIn("httpx 0.28.1", detail)
+
     def test_unknown_severity_is_not_safe_and_offline_is_not_a_pass(self):
         self.assertEqual(checks.dependency_audit(self.PACKAGES, FakeOSV({"httpx": [("PYSEC-x", None)]}))[0], "warn")
         self.assertEqual(checks.dependency_audit(self.PACKAGES, FakeOSV({}, fail=True))[0], "unknown")
