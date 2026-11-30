@@ -53,6 +53,59 @@ class RuntimePostgresTests(unittest.TestCase):
         with db_connection() as c: c.execute("UPDATE app_sessions SET expires_at=NOW()-INTERVAL '1 second'")
         self.assertEqual(self.client.get('/memory').status_code,401)
 
+    def test_conversation_reopens_after_database_reconnect(self):
+        from core.domain.chat_store import delete_conversation, save_message
+        from core.infra.database import close_pool
+
+        conversation_id = str(uuid4())
+        self.addCleanup(close_pool)
+        self.addCleanup(delete_conversation, conversation_id)
+        path = f'/conversations/{conversation_id}'
+        created = self.client.post('/conversations', json={'id': conversation_id})
+        self.assertEqual(created.status_code, 200)
+        saved = save_message(conversation_id=conversation_id, role='user',
+                             content='Conversazione di collaudo', refresh_transcript_now=False)
+        archived = self.client.patch(path, json={'archived': True})
+        self.assertEqual(archived.status_code, 200)
+        close_pool()
+
+        visible = self.client.get('/conversations').json()
+        self.assertNotIn(conversation_id, {item['id'] for item in visible})
+        all_conversations = self.client.get('/conversations', params={'include_archived': True}).json()
+        reopened = next(item for item in all_conversations if item['id'] == conversation_id)
+        self.assertTrue(reopened['archived'])
+        self.assertEqual(reopened['title'], 'Conversazione di collaudo')
+        messages = self.client.get(f'{path}/messages').json()
+        self.assertEqual([(item['id'], item['content']) for item in messages],
+                         [(str(saved['id']), 'Conversazione di collaudo')])
+
+    def test_only_active_session_can_delete_the_selected_conversation(self):
+        from core.domain.chat_store import delete_conversation, save_message
+        from core.infra.database import close_pool
+
+        target, preserved = str(uuid4()), str(uuid4())
+        self.addCleanup(close_pool)
+        for conversation_id in (target, preserved):
+            self.addCleanup(delete_conversation, conversation_id)
+            save_message(conversation_id=conversation_id, role='user', content=conversation_id,
+                         refresh_transcript_now=False)
+
+        path = f'/conversations/{target}'
+        cookie = self.client.cookies.get('cora_session')
+        self.assertTrue(cookie)
+        self.assertEqual(self.client.post('/auth/logout?all_sessions=true').status_code, 200)
+        self.assertEqual(self.client.delete(path, headers={'Cookie': f'cora_session={cookie}'}).status_code, 401)
+
+        login = self.client.post('/auth/login', json={'username': 'Ale', 'password': 'a-long-local-password'})
+        self.assertEqual(login.status_code, 200)
+        self.assertEqual(len(self.client.get(f'{path}/messages').json()), 1)
+        removed = self.client.delete(path)
+        self.assertEqual(removed.status_code, 200)
+        self.assertEqual(removed.json(), {'deleted': True})
+        self.assertEqual(self.client.delete(path).status_code, 404)
+        self.assertEqual(self.client.get(f'{path}/messages').json(), [])
+        self.assertEqual(self.client.get(f'/conversations/{preserved}/messages').json()[0]['content'], preserved)
+
     def test_approval_applies_exact_action_once_and_rechecks_policy(self):
         effects=[]
         @agent_tool('supervisor', actions=('remember_memory',), effect="write", retry="never")

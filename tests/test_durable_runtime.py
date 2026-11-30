@@ -47,7 +47,10 @@ class DurablePostgresTests(unittest.TestCase):
         self.policy.start()
     def tearDown(self):
         self.runtime.shutdown();self.policy.stop()
-        for key in set(executables)-self.keys: executables.pop(key)
+        # Application capabilities may be imported lazily during a test.
+        for key in set(executables) - self.keys:
+            if executables[key]['fn'].__module__ == __name__:
+                executables.pop(key)
 
     def test_canonical_result_survives_worker_eviction_and_terminal_rows_are_immutable(self):
         result={'response':'saved result','thread_id':'durable'}
@@ -140,6 +143,36 @@ class DurablePostgresTests(unittest.TestCase):
         self.assertEqual(retried.status,'ok');self.assertEqual(effects,['one','one'])
         self.assertEqual(get_operation(first.operation_id)['status'],'uncertain')
         self.assertEqual(get_operation(first.operation_id)['reviewed_by'],'Ale')
+
+    def test_repeatable_read_is_recorded_separately_from_failed_attempt(self):
+        from core.infra.component_bus import component_bus
+
+        attempts = []
+
+        @agent_tool('supervisor', actions=('calculate',), effect='read', retry='safe')
+        def repeatable_read(value: int) -> int:
+            """Return the same calculation after a transient local failure."""
+            attempts.append(value)
+            if len(attempts) == 1:
+                raise RuntimeError('transient fixture failure')
+            return value * 2
+
+        key = 'supervisor.repeatable_read'
+        payload = {'value': 21}
+        failure = component_bus.dispatch_capability(key, payload)
+        self.assertEqual((failure.status, failure.decision), ('failed', 'retry_safe'))
+        self.assertEqual(attempts, [21])
+        failed_operation = get_operation(failure.metadata['operation_id'])
+        self.assertEqual((failed_operation['status'], failed_operation['retry']), ('failed', 'safe'))
+
+        repeated = component_bus.dispatch_capability(key, payload)
+        self.assertEqual((repeated.status, repeated.decision, repeated.metadata['native']), ('completed', 'complete', 42))
+        self.assertEqual(attempts, [21, 21])
+        successful_operation = get_operation(repeated.metadata['operation_id'])
+        self.assertNotEqual(successful_operation['id'], failed_operation['id'])
+        self.assertEqual(successful_operation['intent_digest'], failed_operation['intent_digest'])
+        self.assertEqual(successful_operation['status'], 'succeeded')
+        self.assertEqual(get_operation(failure.metadata['operation_id'])['status'], 'failed')
 
     def test_journal_outage_before_effect_prevents_execution(self):
         effects=[]
