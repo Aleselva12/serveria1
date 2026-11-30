@@ -111,7 +111,7 @@ Dopo un arresto improvviso il servizio recupera un'applicazione già richiesta i
 python3 -m updater.recover --root /srv/cora-updater --job UUID_DEL_JOB
 ```
 
-Il lock impedisce di recuperare mentre il servizio è ancora attivo. Riavviare poi il servizio. Non modificare a mano job/manifest per aggirare una verifica. Conservare spazio per backup, estrazione e immagini; non viene fatta pulizia automatica di Git, job o backup.
+Il lock impedisce di recuperare mentre il servizio è ancora attivo. Riavviare poi il servizio. Non modificare a mano job/manifest per aggirare una verifica. Conservare spazio per backup, estrazione e immagini. Dopo ogni rilascio o ripristino completato l'updater tiene i 5 backup pre-rilascio più recenti (`RELEASE_BACKUP_KEEP`) più quello che servirebbe per ripristinare il rilascio attivo, ed elimina gli altri. La cronologia dei job resta (`backup_valid: false`, `backup_pruned_at`). Git e immagini non vengono puliti automaticamente.
 
 ## Identità della release in esecuzione
 
