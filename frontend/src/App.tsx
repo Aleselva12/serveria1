@@ -35,7 +35,6 @@ import {
   Save,
   Server,
 } from "lucide-react";
-import Audio from "./components/Audio";
 import ChatToolPicker from "./components/ChatToolPicker";
 import ConversationSidebar from "./components/ConversationSidebar";
 import { uploadAttachment, attachLibraryFile, type Attachment } from "./services/mediaApi";
@@ -48,19 +47,7 @@ import {
 import NotificationsPage, { HomeNotifications, useInbox, type NotificationsTab } from "./components/Notifications";
 import { useDecisions } from "./components/Decisions";
 import PushSettings from "./components/PushSettings";
-import SystemUpdate from "./components/SystemUpdate";
-import SystemHealth from "./components/SystemHealth";
-import ManagedApplications from "./components/ManagedApplications";
 import { SYSTEM_TABS, systemTabFor, type SystemTab } from "./components/systemTabs";
-import MobilePhotos from "./components/MobilePhotos";
-import Programmer from "./components/Programmer";
-import Mail from "./components/Mail";
-import Calendar from "./components/Calendar";
-import FileManager from "./components/FileManager";
-import Architecture from "./components/Architecture";
-import Machines from "./components/Machines";
-import ArchitectureRuntime from "./components/ArchitectureRuntime";
-import MemoryManagement from "./components/MemoryManagement";
 import ModelSettings from "./components/ModelSettings";
 import RuntimeSettingsOverview from "./components/RuntimeSettingsOverview";
 import AgentPermissions from "./components/AgentPermissions";
@@ -72,6 +59,21 @@ import { useConversations } from "./services/useConversations";
 
 import {lazy, Suspense} from "react";
 const TreeHome=lazy(()=>import("./tree/TreeHome"));
+// Pages load when opened: the first screen (Home, Chat) no longer downloads the
+// terminal, editors, file manager and calendar it does not show.
+const SystemUpdate=lazy(()=>import("./components/SystemUpdate"));
+const SystemHealth=lazy(()=>import("./components/SystemHealth"));
+const ManagedApplications=lazy(()=>import("./components/ManagedApplications"));
+const MobilePhotos=lazy(()=>import("./components/MobilePhotos"));
+const Programmer=lazy(()=>import("./components/Programmer"));
+const Mail=lazy(()=>import("./components/Mail"));
+const Calendar=lazy(()=>import("./components/Calendar"));
+const FileManager=lazy(()=>import("./components/FileManager"));
+const Architecture=lazy(()=>import("./components/Architecture"));
+const Machines=lazy(()=>import("./components/Machines"));
+const ArchitectureRuntime=lazy(()=>import("./components/ArchitectureRuntime"));
+const MemoryManagement=lazy(()=>import("./components/MemoryManagement"));
+const Audio=lazy(()=>import("./components/Audio"));
 // React Flow and its fonts load only when the page is opened.
 const Automations=lazy(()=>import("./components/automations/Automations"));
 
@@ -530,6 +532,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
               </button>
             </div>
           )}
+          <Suspense fallback={<p className="muted page-loading" role="status">Apertura pagina…</p>}>
           {page === "home" && (
             <Home
               health={backend.health}
@@ -947,6 +950,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
               </div>
             </section>
           )}
+          </Suspense>
         </main>
       </div>
       <nav className="mobile-nav" aria-label="Navigazione mobile">
