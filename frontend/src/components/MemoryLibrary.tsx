@@ -48,6 +48,8 @@ export default function MemoryLibrary() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // "Nessuna scheda" only after a successful read: a failed read is not an empty library.
+  const [cardsState, setCardsState] = useState<"loading" | "ready" | "error">("loading");
 
   async function perform(action: () => Promise<void>) {
     setBusy(true);
@@ -65,20 +67,35 @@ export default function MemoryLibrary() {
   }
 
   async function loadCards(selectedScope: string, text: string, after = "") {
-    const found = await api.memoryLibrary(selectedScope, text, after);
+    if (!after) setCardsState("loading");
+    let found: MemoryCardSummary[];
+    try {
+      found = await api.memoryLibrary(selectedScope, text, after);
+    } catch (err) {
+      if (!after) setCardsState("error");
+      throw err;
+    }
     setCards(previous => after ? [...previous, ...found] : found);
     setMoreCards(found.length === 50);
     setSearch({ scope: selectedScope, query: text });
+    setCardsState("ready");
   }
 
   useEffect(() => {
     void perform(async () => {
-      const [knownScopes, recent] = await Promise.all([
+      // Scopes, run registry and cards load independently: one failure hides nothing else.
+      const [knownScopes, recent] = await Promise.allSettled([
         api.memoryLibraryScopes(), api.memoryEvidenceRuns(),
       ]);
-      setScopes(knownScopes);
-      setRuns(recent);
-      await loadCards("global", "");
+      const found = knownScopes.status === "fulfilled" ? knownScopes.value : [];
+      setScopes(found);
+      if (recent.status === "fulfilled") setRuns(recent.value);
+      // A scope also shows "global": open on the first scope that holds cards.
+      const initial = found.find(value => value !== "global") ?? "global";
+      setScope(initial);
+      await loadCards(initial, "");
+      const failed = [knownScopes.status === "rejected" && "ambiti", recent.status === "rejected" && "registro delle esecuzioni"].filter(Boolean);
+      if (failed.length) throw new Error("Non letti: " + failed.join(" e ") + ". Le schede sono state caricate.");
     });
   }, []);
 
@@ -203,7 +220,15 @@ export default function MemoryLibrary() {
             <button onClick={() => void perform(() => openCard(item.id))}>{item.title}</button>
             {" · "}{states[item.state]} · {item.description}
           </li>
-        ))}</ul> : <p>Nessuna scheda trovata.</p>}
+        ))}</ul> : cardsState === "loading" ? <p>Caricamento schede…</p>
+          : cardsState === "error" ? <p role="alert">Schede non lette. Riprova con «Cerca schede».</p>
+          : <p>Nessuna scheda nell'ambito «{search.scope}»{search.query ? " per «" + search.query + "»" : ""}.
+            {scopes.some(value => value !== search.scope) && <> Altri ambiti: {scopes.filter(value => value !== search.scope).map(value =>
+              <button key={value} type="button" className="text-button" onClick={() => void perform(async () => {
+                setScope(value);
+                setQuery("");
+                await loadCards(value, "");
+              })}>{value}</button>)}</>}</p>}
         {moreCards && <button onClick={() => void perform(() =>
           loadCards(search.scope, search.query, cards.at(-1)?.slug))}>Altre schede</button>}
 

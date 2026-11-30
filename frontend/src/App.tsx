@@ -804,7 +804,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
               {settingsTab === "generale" && <>
                 <div className="settings-status-strip">
                   <div><span>Backend</span><strong>{statusLabel}</strong></div>
-                  <div><span>Runtime</span><strong>{backend.health?.runtime_mode === "server" ? "Server" : "Dev / isolato"}</strong></div>
+                  <div><span>Runtime</span><strong>{!backend.health ? "Non disponibile" : backend.health.runtime_mode === "server" ? "Server" : "Dev / isolato"}</strong></div>
                   <div><span>Modello centrale</span><strong>{backend.health?.model || "Non disponibile"}</strong></div>
                   <div><span>Macchina</span><strong>{backend.health?.model_machine || "Non verificata"}</strong></div>
                 </div>
@@ -821,8 +821,8 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
                     <span className={"pill "+(backend.health?"success":"")}>{statusLabel}</span>
                   </div>
                   <div className="settings-row">
-                    <div><strong>Modalità runtime</strong><p>{backend.health?.runtime_mode === "server" ? "Istanza server ufficiale" : "PC di prova con risorse server isolate"}</p></div>
-                    <span className={"pill "+(backend.health?.runtime_mode==="server"?"success":"pending")}>{backend.health?.runtime_mode==="server"?"SERVER":"DEV"}</span>
+                    <div><strong>Modalità runtime</strong><p>{!backend.health ? "Backend non raggiungibile: modalità non nota" : backend.health.runtime_mode === "server" ? "Istanza server ufficiale" : "PC di prova con risorse server isolate"}</p></div>
+                    <span className={"pill "+(backend.health?.runtime_mode==="server"?"success":"pending")}>{!backend.health ? "NON NOTA" : backend.health.runtime_mode==="server"?"SERVER":"DEV"}</span>
                   </div>
                 </section>
                 <section className="section-card settings-panel settings-wide">
@@ -888,7 +888,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
                   <button className="solid-button" disabled={!backend.health||contextSaving} onClick={()=>void savePermanentContext()}><Save size={15}/>{contextSaving?"Salvataggio…":"Salva"}</button>
                 </div>
                 <div className="settings-mini-stats">
-                  <div><span>Memorie persistenti</span><strong>{backend.health?.memory?.total??0}</strong></div>
+                  <div><span>Memorie persistenti</span><strong>{typeof backend.health?.memory?.total === "number" ? backend.health.memory.total : "Non disponibile"}</strong></div>
                   <div><span>Motore</span><strong>{backend.health?.memory?.available===false?"Non disponibile":"PostgreSQL + pgvector"}</strong></div>
                 </div>
                 <button className="settings-open-link" onClick={()=>navigate("memory-management")}><span><strong>Gestione Memoria</strong><small>Organizzazione, consultazione e manutenzione</small></span><ArrowRight size={17}/></button>
