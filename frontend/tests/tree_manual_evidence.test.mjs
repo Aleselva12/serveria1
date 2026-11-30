@@ -24,7 +24,7 @@ test("every 8-Nov owner observation has a date, exact known node and an explicit
   assert.equal(record?.kind,"ok",id);
   assert.equal(record?.date,"2026-11-08",id);
   assert.ok(record.text.length>35,id);
-  assert.equal(starTone(byId.get(id),null,null,{},nodes),id==="T1.p1.m1"?"minor":"ok",id);
+  assert.equal(starTone(byId.get(id),null,null,{},nodes),id==="T1.p1.m1"?"minor":"limited",id);
  }
  for(const id of yellowIds){
   const record=manualEvidence(byId.get(id));
@@ -66,8 +66,8 @@ test("untested is neutral gray, not red; manual success has a clear limited labe
  const css=read("../src/tree/tree.css");
  assert.match(source,/unverified: "Grigio · non verificato"/);
  assert.match(css,/\.tone-unverified,.rm2-point.tone-unverified\{--rm2-tone:var\(--rm2-unknown\)\}/);
- assert.match(ui,/Verde · verificato manualmente/);
- assert.match(ui,/Non sostituisce i test del catalogo/);
+ assert.match(ui,/observationType\(o.type\)/);
+ assert.match(ui,/Release non attribuita/);
  assert.match(verificationSummary(byId.get("T8.p3.m1"),null,null,{},nodes),/manuale circoscritta/);
  assert.equal(manualEvidence(byId.get("T1.p1.m1")).kind,"ok","Historical success stays recorded");
  assert.match(verificationSummary(byId.get("T1.p1.m1"),null,null,{},nodes),/Problemi da controllare/,"Open latency issue must remain visible despite historical success");

@@ -29,6 +29,12 @@ export const codeLinks:Record<string,SourceLink[]>={
        local("tools.py","Tool disponibili al supervisor")],
  "T3":[local("core/system_coordinator.py","Stato coordinatore")],
  "T4":[local("core/runtime.py","Runtime"),local("core/infra/run_states.py","State Machine canonica")],
+ "T4.p3":[local("core/infra/operation_journal.py","Registro degli effetti"),
+          local("tests/test_durable_runtime.py","Test PostgreSQL degli effetti")],
+ "T4.p3.m1":[local("core/error_decisions.py","Decisioni sui tentativi ripetibili"),
+             local("tests/test_durable_runtime.py","Test PostgreSQL del retry di lettura")],
+ "T4.p3.m2":[local("core/infra/run_lifecycle.py","Recupero delle esecuzioni interrotte"),
+             local("tests/test_durable_runtime.py","Test PostgreSQL degli esiti incerti")],
  "T5":[local("core/infra/event_bus.py","Event Bus"),local("core/infra/component_bus.py","Component Bus"),
        local("core/protocol.py","TaskEnvelope e ComponentResult")],
  "T6":[local("core/context_pages.py","Selezione del contesto per la richiesta"),
@@ -49,8 +55,11 @@ export const codeLinks:Record<string,SourceLink[]>={
        local("frontend/src/components/Architecture.tsx","Configurazione agenti"),
        local("frontend/src/components/Machines.tsx","Modelli dei worker")],
  "T9":[local("core/domain/plans.py","Piani strutturati e persistenza; non prova uno scheduler operativo")],
- "T13":[local("core/domain/automation_drafts.py","Persistenza e validazione bozze; nessuna esecuzione o scheduling"),
-        local("frontend/src/components/AutomationEditor.tsx","Editor grafico delle bozze")],
+ "T13":[local("core/domain/automation_drafts.py","Persistenza e validazione delle bozze"),
+        local("frontend/src/components/automations/Automations.tsx","Editor, storico e pianificazione")],
+ "T13.p2":[local("core/domain/automation_runs.py","Esecuzioni, coda e storico"),
+           local("core/domain/automation_reminders.py","Inbox e tentativi push")],
+ "T13.p3":[local("core/domain/automation_schedule.py","Slot, avvio e finestra di recupero")],
  "T10":[local("core/error_decisions.py","Decisioni standard sugli errori"),
         local("core/infra/observability.py","Archivio diagnostico"),
         local("frontend/src/components/RuntimePanel.tsx","Attività e percorso causale"),
@@ -63,6 +72,12 @@ export const codeLinks:Record<string,SourceLink[]>={
  "A1":[local("frontend/src/App.tsx","Chat e navigazione"),
        local("frontend/src/services/runtimeApi.ts","Richieste chat")],
  "A2":[local("frontend/src/App.tsx","Sessioni chat")],
+ "A2.p2.m1":[local("frontend/src/components/ConversationSidebar.tsx","Ricerca nella lista delle chat"),
+              local("tests/test_runtime_postgres.py","Test PostgreSQL di persistenza e rilettura")],
+ "A2.p3":[local("core/domain/chat_store.py","Persistenza delle conversazioni"),
+          local("tests/test_runtime_postgres.py","Test PostgreSQL di riconnessione e rilettura")],
+ "A2.p3.m2":[local("core/api/conversations_api.py","Endpoint di rimozione"),
+             local("tests/test_runtime_postgres.py","Test PostgreSQL di sessione e rimozione")],
  "B1":[local("frontend/src/components/FileManager.tsx","Gestione file")],
  "B2":[local("core/domain/library_monitor.py","Libreria IA"),local("frontend/src/components/FileManager.tsx","Consultazione file")],
  "B3":[local("frontend/src/components/FileManager.tsx","Interfaccia documentale")],
@@ -89,6 +104,7 @@ const pages:Record<string,{hash:string;label:string}>={
  T8:{hash:"#architecture",label:"Apri Architettura"},
  T10:{hash:"#system/attivita",label:"Apri Sistema › Attività tecnica"},
  T11:{hash:"#home",label:"Apri monitoraggio Home"},
+ T13:{hash:"#automations",label:"Apri Automazioni"},
  A1:{hash:"#chat",label:"Apri Chat"},
  B1:{hash:"#files",label:"Apri File"},
  B2:{hash:"#files",label:"Apri File"},
@@ -99,7 +115,7 @@ const pages:Record<string,{hash:string;label:string}>={
  G1:{hash:"#code",label:"Apri Programma"},
 };
 export const pageLinks=pages;
-export function sourceUrl(link:SourceLink){
- const repo=link.repo||"Aleselva12/serveria1",ref=link.ref||"main";
+export function sourceUrl(link:SourceLink,installedCommit?:string|null){
+ const repo=link.repo||"Aleselva12/serveria1",ref=link.ref||(!link.repo&&installedCommit)||"main";
  return "https://github.com/"+repo+"/blob/"+ref+"/"+link.path.split("/").map(encodeURIComponent).join("/");
 }

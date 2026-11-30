@@ -308,7 +308,7 @@
       "category": "M4",
       "label": "Eseguire e pianificare le automazioni grafiche",
       "state": "LAVORO 3 · Pianificazione attiva, collaudo in corso",
-      "detail": "L’esecuzione manuale e la pianificazione per giorno e ora sono attive nella nuova pagina Automazioni. La Sveglia di prova è abilitata sotto Le mie automazioni. Restano il collaudo sul server dell’avvio pianificato con consegna del promemoria, l’avvio da eventi e il ritiro delle conferme pendenti in caso di annullamento."
+      "detail": "L’esecuzione manuale e la pianificazione per giorno e ora sono attive. Il 30/11/2026 sul Debian sono stati riscontrati un avvio pianificato riuscito e la relativa voce inbox. Resta da verificare la ricezione del push. Sono aperti l’avvio da eventi e il ritiro delle conferme pendenti in caso di annullamento."
     },
     {
       "id": "CONTEXT-REGISTRY",
@@ -529,12 +529,12 @@
       "id": "W2",
       "order": 3,
       "title": "Automazioni pianificate",
-      "status": "IN COLLAUDO · Avvio programmato",
+      "status": "IN COLLAUDO · Consegna del promemoria",
       "category": "M4",
-      "description": "L’esecuzione manuale e la pianificazione per giorno e ora sono attive nella nuova pagina Automazioni. La Sveglia di prova è abilitata sotto Le mie automazioni. Restano il collaudo sul server dell’avvio pianificato con consegna del promemoria, l’avvio da eventi e il ritiro delle conferme pendenti in caso di annullamento.",
+      "description": "L’esecuzione manuale e la pianificazione per giorno e ora sono attive. Il 30/11/2026 sul Debian sono stati riscontrati un avvio pianificato riuscito e la relativa voce inbox. Resta da verificare la ricezione del push. Sono aperti l’avvio da eventi e il ritiro delle conferme pendenti in caso di annullamento.",
       "notes": [
         "Esecuzione manuale collaudata sul server il 16/11/2026.",
-        "La prova giornaliera parte alle 00:00 e programma il promemoria delle 07:30."
+        "Il 30/11/2026 è stata osservata l’esecuzione di uno slot pianificato e la relativa voce nell’inbox. Esito push indeterminato."
       ]
     }
   ]

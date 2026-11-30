@@ -19,6 +19,9 @@ from core.runtime import Runtime
 class RuntimePostgresTests(unittest.TestCase):
     def setUp(self):
         import api
+        shadow_prediction = patch('core.shadow_router.predict', return_value=('direct', 1.0, 'shadow-test'))
+        shadow_prediction.start()
+        self.addCleanup(shadow_prediction.stop)
         self.runtime = Runtime()
         self.patch = patch.object(api,'runtime',self.runtime);self.patch.start()
         # This client deliberately bypasses the application lifespan.
@@ -52,6 +55,59 @@ class RuntimePostgresTests(unittest.TestCase):
     def test_expired_session_cannot_read_memory(self):
         with db_connection() as c: c.execute("UPDATE app_sessions SET expires_at=NOW()-INTERVAL '1 second'")
         self.assertEqual(self.client.get('/memory').status_code,401)
+
+    def test_conversation_reopens_after_database_reconnect(self):
+        from core.domain.chat_store import delete_conversation, save_message
+        from core.infra.database import close_pool
+
+        conversation_id = str(uuid4())
+        self.addCleanup(close_pool)
+        self.addCleanup(delete_conversation, conversation_id)
+        path = f'/conversations/{conversation_id}'
+        created = self.client.post('/conversations', json={'id': conversation_id})
+        self.assertEqual(created.status_code, 200)
+        saved = save_message(conversation_id=conversation_id, role='user',
+                             content='Conversazione di collaudo', refresh_transcript_now=False)
+        archived = self.client.patch(path, json={'archived': True})
+        self.assertEqual(archived.status_code, 200)
+        close_pool()
+
+        visible = self.client.get('/conversations').json()
+        self.assertNotIn(conversation_id, {item['id'] for item in visible})
+        all_conversations = self.client.get('/conversations', params={'include_archived': True}).json()
+        reopened = next(item for item in all_conversations if item['id'] == conversation_id)
+        self.assertTrue(reopened['archived'])
+        self.assertEqual(reopened['title'], 'Conversazione di collaudo')
+        messages = self.client.get(f'{path}/messages').json()
+        self.assertEqual([(item['id'], item['content']) for item in messages],
+                         [(str(saved['id']), 'Conversazione di collaudo')])
+
+    def test_only_active_session_can_delete_the_selected_conversation(self):
+        from core.domain.chat_store import delete_conversation, save_message
+        from core.infra.database import close_pool
+
+        target, preserved = str(uuid4()), str(uuid4())
+        self.addCleanup(close_pool)
+        for conversation_id in (target, preserved):
+            self.addCleanup(delete_conversation, conversation_id)
+            save_message(conversation_id=conversation_id, role='user', content=conversation_id,
+                         refresh_transcript_now=False)
+
+        path = f'/conversations/{target}'
+        cookie = self.client.cookies.get('cora_session')
+        self.assertTrue(cookie)
+        self.assertEqual(self.client.post('/auth/logout?all_sessions=true').status_code, 200)
+        self.assertEqual(self.client.delete(path, headers={'Cookie': f'cora_session={cookie}'}).status_code, 401)
+
+        login = self.client.post('/auth/login', json={'username': 'Ale', 'password': 'a-long-local-password'})
+        self.assertEqual(login.status_code, 200)
+        self.assertEqual(len(self.client.get(f'{path}/messages').json()), 1)
+        removed = self.client.delete(path)
+        self.assertEqual(removed.status_code, 200)
+        self.assertEqual(removed.json(), {'deleted': True})
+        self.assertEqual(self.client.delete(path).status_code, 404)
+        self.assertEqual(self.client.get(f'{path}/messages').json(), [])
+        self.assertEqual(self.client.get(f'/conversations/{preserved}/messages').json()[0]['content'], preserved)
 
     def test_approval_applies_exact_action_once_and_rechecks_policy(self):
         effects=[]
@@ -153,9 +209,13 @@ class RuntimePostgresTests(unittest.TestCase):
         self.assertIn('event: resync',streamed.text);self.assertIn('event: result',streamed.text)
         rows=self.client.get('/conversations/'+cid+'/messages').json()
         self.assertEqual([r['content'] for r in rows],['hello','Ciao'])
+        self.postprocess.shutdown()
         with db_connection() as c:
             rows=c.execute('SELECT embedding,embedding_model FROM messages WHERE conversation_id=%s',(cid,)).fetchall()
+            shadow = c.execute('SELECT shadow_route, shadow_model FROM shadow_router_examples WHERE run_id=%s',
+                               (run.id,)).fetchone()
         self.assertTrue(all(r['embedding'] is None and r['embedding_model'] is None for r in rows))
+        self.assertEqual(shadow, {'shadow_route': 'direct', 'shadow_model': 'shadow-test'})
 
     def test_summary_cache_covers_old_history_and_is_not_semantic_memory(self):
         from langchain_core.messages import AIMessage

@@ -1291,7 +1291,7 @@
       "id": "R5.2",
       "title": "R5.2 · Aggiornamenti e rilasci",
       "priority": "unknown",
-      "note": "Updater Cora presente; aggiornamenti Immich Nextcloud lavoro W2",
+      "note": "Updater Cora installato. Il registro separa i rilasci osservati, le regressioni isolate e le prove di ripristino.",
       "status": "partial",
       "classification": "star",
       "code": "R5.2",
@@ -1300,7 +1300,7 @@
       "timeline": {
         "past": [],
         "present": {
-          "statement": "Updater Cora presente; aggiornamenti Immich Nextcloud lavoro W2",
+          "statement": "Updater Cora installato e rilascio osservato. Ripristino su copia da verificare.",
           "source": "architecture-v2",
           "runtimeVerified": false
         },
@@ -1312,6 +1312,13 @@
         "BACKUP-UPDATE"
       ],
       "observations": [
+        {
+          "type": "server_record",
+          "observedAt": "2026-11-29",
+          "environment": "Debian di produzione",
+          "commit": "cee534c64cfb0e0866f0bca1c1d0e203d9e23828",
+          "text": "Installazione registrata dall’updater e SHA riconfermato dal marker dell’API. Il collaudo di rollback resta distinto da questo rilascio riuscito."
+        },
         {
           "text": "Aggiornamenti di Cora riferiti funzionanti; aggiornamenti app esterne non inclusi.",
           "type": "owner_report",
@@ -2399,9 +2406,16 @@
       "priority": "unknown",
       "classification": "planet",
       "status": "present",
-      "note": "Fatti, preferenze, persone, progetti e decisioni con ricerca e revisioni; manca la biblioteca navigabile.",
+      "note": "Memoria persistente con ricerca e revisioni. Le schede della Biblioteca appartengono a un archivio separato.",
       "parent": "T7",
       "observations": [
+        {
+          "type": "data_snapshot",
+          "observedAt": "2026-11-30",
+          "environment": "PostgreSQL di produzione",
+          "commit": "cee534c64cfb0e0866f0bca1c1d0e203d9e23828",
+          "text": "Zero memorie persistenti in produzione. Le schede presenti nella Biblioteca sono conservate in un altro archivio. Il conteggio è riferito alla data del rilievo."
+        },
         {
           "type": "code_review",
           "observedAt": "2026-11-19",
@@ -3265,7 +3279,7 @@
     {
       "id": "T13",
       "title": "T13 · Motore comune automazioni",
-      "note": "Editor, validazione ed esecuzione manuale con prova a vuoto e conferme; pianificazione da realizzare",
+      "note": "Editor, validazione, prova a vuoto, esecuzione manuale e pianificazione per giorno e ora sono disponibili. Avvio pianificato e inbox osservati sul server. L’esito push del singolo promemoria resta da verificare.",
       "priority": "unknown",
       "parent": "tronco",
       "earlierNote": "Proposta V2 parziale. Responsabilità, evidenze e collegamenti da confermare.",
@@ -3275,15 +3289,22 @@
       "sourceType": "architecture-v2",
       "timeline": {
         "past": [
-          "Esecuzione manuale collaudata sul server il 16 novembre 2026"
+          "Esecuzione manuale collaudata sul server il 16 novembre 2026",
+          {
+            "at": "2026-11-30",
+            "environment": "Debian di produzione",
+            "commit": "cee534c64cfb0e0866f0bca1c1d0e203d9e23828",
+            "text": "Avvio pianificato, esecuzione riuscita e voce nell’inbox osservati. Esito push indeterminato."
+          }
         ],
         "present": {
-          "statement": "Editor, validazione ed esecuzione manuale con prova a vuoto e conferme; pianificazione da realizzare",
+          "statement": "Esecuzione manuale e pianificazione attive. Riscontro storico su avvio e inbox. Conferma push aperta.",
           "source": "architecture-v2",
           "runtimeVerified": false
         },
         "future": [
-          "Pianificazione e avvio da eventi delle automazioni"
+          "Rendere visibile l’esito push del singolo promemoria e confermare la ricezione su un dispositivo di prova",
+          "Definire l’avvio da eventi e il recupero degli slot persi dopo un’interruzione"
         ]
       },
       "roadmapRefs": [
@@ -3323,7 +3344,15 @@
       "priority": "unknown",
       "classification": "planet",
       "status": "partial",
-      "note": "",
+      "note": "Esegue flussi manuali e pianificati, con prova a vuoto, permessi, conferme e storico. Il nodo Promemoria salva una voce nell’inbox.",
+      "observations": [
+        {
+          "type": "server_record",
+          "observedAt": "2026-11-30",
+          "commit": "cee534c64cfb0e0866f0bca1c1d0e203d9e23828",
+          "text": "Esecuzione riuscita e voce inbox associata al run. Il campo pushed_at registra la presa in carico. L’esito push del singolo promemoria resta indeterminato."
+        }
+      ],
       "parent": "T13"
     },
     {
@@ -3350,7 +3379,15 @@
       "priority": "unknown",
       "classification": "planet",
       "status": "partial",
-      "note": "",
+      "note": "Lo scheduler avvia i flussi in base a giorno e ora. Le condizioni sono passaggi del flusso. L’avvio da eventi rimane un obiettivo.",
+      "observations": [
+        {
+          "type": "server_record",
+          "observedAt": "2026-11-30",
+          "commit": "cee534c64cfb0e0866f0bca1c1d0e203d9e23828",
+          "text": "Per lo slot osservato, avvio pianificato e conclusione riuscita risultano nel registro delle esecuzioni."
+        }
+      ],
       "parent": "T13"
     },
     {

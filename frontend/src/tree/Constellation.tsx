@@ -1,7 +1,7 @@
 import type {IndicatorPair} from "./NodeIndicators";
 import {useEffect,useRef,useState,type PointerEvent,type WheelEvent} from "react";
 import {toneLabels} from "./roadmapEvidence";
-import type {Node} from "./model";
+import type {Node, atlasCounts} from "./model";
 import planSource from "./cora-plan.snapshot.json";
 
 export type TreePoint={node:Node;x:number;y:number;kind:"area"|"branch"|"star"|"planet"|"moon"};
@@ -67,6 +67,7 @@ export function focusLayout(nodes:Node[],id:string){
 type Props={
  nodes:Node[];selected:string;focusId?:string|null;onFocusChange?:(id:string|null)=>void;
  onSelect:(id:string)=>void;priority:(n:Node)=>string;visible:(n:Node)=>boolean;
+ counts:ReturnType<typeof atlasCounts>;
  indicators?:(n:Node)=>IndicatorPair;
  related?:{from:string;to:string}[];
 };
@@ -77,7 +78,7 @@ function pointAt(e:{clientX:number;clientY:number;currentTarget:SVGSVGElement}){
  return {x:CX,y:CY};
 }
 const titleOf=(n:Node)=>n.title.replace(/^[A-Z][\d.]* · /,"");
-export default function Constellation({nodes,selected,focusId=null,onFocusChange,onSelect,priority,indicators,visible,related=[]}:Props){
+export default function Constellation({nodes,selected,focusId=null,onFocusChange,onSelect,priority,indicators,visible,counts,related=[]}:Props){
  const [zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0});
  const [overviewMode,setOverviewMode]=useState<"summary"|"map">("summary");
  const [expandedGroup,setExpandedGroup]=useState<string|null>(null);
@@ -85,9 +86,17 @@ export default function Constellation({nodes,selected,focusId=null,onFocusChange
  const drag=useRef<{x:number;y:number;px:number;py:number}|null>(null);
  const pinch=useRef<{distance:number;zoom:number}|null>(null);
  useEffect(()=>{setPan({x:0,y:0});setZoom(1);drag.current=null;pinch.current=null;pointers.current.clear();},[focusId]);
- const {points,edges}=focusId?focusLayout(nodes,focusId):layout(nodes);
- const glance=planSource.v3.atAGlanceReview.regionGroups;
+ const graph=focusId?focusLayout(nodes,focusId):layout(nodes);
+ const visibleParents=new Set(graph.points.filter(p=>p.kind==="star"&&visible(p.node)).map(p=>p.node.parent));
+ const points=graph.points.filter(p=>p.kind==="area"||p.kind==="branch"?visibleParents.has(p.node.id):visible(p.node));
+ const edges=graph.edges;
  const nodeIndex=new Map(nodes.map(n=>[n.id,n]));
+ const glance=planSource.v3.atAGlanceReview.regionGroups.map(region=>({...region,
+  groups:region.groups.map(group=>({...group,starIds:group.starIds.filter(id=>{
+   const node=nodeIndex.get(id);
+   return node?.classification==="star"&&visible(node);
+  })})).filter(group=>group.starIds.length),
+ })).filter(region=>region.groups.length);
  const childCount=(id:string)=>nodes.filter(n=>n.parent===id).length;
  const issuesIn=(id:string)=>{const descendants=new Set([id]);let changed=true;while(changed){changed=false;for(const n of nodes)if(n.parent&&descendants.has(n.parent)&&!descendants.has(n.id)){descendants.add(n.id);changed=true;}}return nodes.filter(n=>descendants.has(n.id)).reduce((sum,n)=>sum+(n.knownIssues?.length||0),0);};
  const plannedCount=(ids:string[])=>ids.filter(id=>["planned","idea"].includes(nodeIndex.get(id)?.status||"")).length;
@@ -144,11 +153,10 @@ export default function Constellation({nodes,selected,focusId=null,onFocusChange
   const active=selected===p.node.id,objective=p.node.status==="planned"||p.node.status==="idea";
   const tone=priority(p.node),label=labels(p.node,p.kind);
   const radius=p.kind==="star"?(focusId?20:10):p.kind==="planet"?12:p.kind==="moon"?6:15;
-  const highlight=visible(p.node);
   const pair=indicators?.(p.node);
   const indicatorText=pair?" · Sviluppo: "+pair.development.label+" · Collaudi: "+pair.verification.label:"";
   return <g key={p.node.id} data-node={p.node.id}
-   className={`rm2-point tone-${tone} ${objective?"is-objective":""} ${active?"is-active":""} ${!highlight?"is-muted":""} ${p.kind==="moon"?"is-moon":""}`}
+   className={`rm2-point tone-${tone} ${objective?"is-objective":""} ${active?"is-active":""} ${p.kind==="moon"?"is-moon":""}`}
    role="button" tabIndex={0} aria-pressed={active} aria-label={p.node.title+" · "+toneLabels[tone]+indicatorText}
    onClick={()=>onSelect(p.node.id)}
    onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(p.node.id);}}}>
@@ -182,7 +190,8 @@ export default function Constellation({nodes,selected,focusId=null,onFocusChange
    </div>
   </div>
   {!focusId&&overviewMode==="summary"?<div className="rm3-summary" aria-label="Panoramica sintetica delle responsabilità Cora">
-   <div className="rm3-summary-intro"><strong>Una mappa, tre livelli</strong><span>{nodes.filter(n=>n.classification==="star").length} stelle · {nodes.filter(n=>n.classification==="planet").length} pianeti · {nodes.filter(n=>n.classification==="moon").length} lune · {nodes.filter(n=>n.status==="planned"||n.status==="idea").length} nodi futuri</span><small>Seleziona una stella per esplorare pianeti e lune. Il colore di progetto non certifica il collaudo.</small></div>
+   <div className="rm3-summary-intro"><span>{counts.stars} stelle · {counts.planets} pianeti · {counts.moons} lune · {counts.future} nodi futuri</span></div>
+   {!counts.stars&&<p role="status">Nessuna stella corrisponde ai filtri.</p>}
    <div className="rm3-regions">{glance.map(region=><section key={region.region} className={"rm3-region rm3-"+region.region}>
     <header><span className="rm3-region-label">{region.label}</span><span>{region.groups.reduce((n,g)=>n+g.starIds.length,0)} stelle</span></header>
     {region.groups.map(group=>{const key=region.region+":"+group.label;const expanded=expandedGroup===key;const issueCount=group.starIds.reduce((n,id)=>n+issuesIn(id),0);return <div key={key} className="rm3-family">
@@ -190,7 +199,7 @@ export default function Constellation({nodes,selected,focusId=null,onFocusChange
      {expanded&&<div className="rm3-stars">{group.starIds.map(id=>{const n=nodeIndex.get(id);if(!n)return null;const future=n.status==="planned"||n.status==="idea";const pair=indicators?.(n);return <button key={id} type="button" className={"rm3-star "+(future?"rm3-future ":"")+(selected===id?"rm3-current":"")} onClick={()=>{onSelect(id);onFocusChange?.(id);}}><span className="rm3-star-mark" aria-hidden="true">{future?"◇":"✦"}</span><span className="rm3-star-name"><b>{n.title.replace(/^[A-Z][\\d.]* · /,"")}</b><small>{id} · {childCount(id)} pianeti{issuesIn(id)?` · ${issuesIn(id)} attenzioni`:""}</small></span>{pair&&<span className="rm3-star-indicators" title={`Sviluppo: ${pair.development.label}; Collaudi: ${pair.verification.label}`}><i style={{background:pair.development.color}}/><i style={{background:pair.verification.color}}/></span>}</button>;})}</div>}
     </div>;})}
    </section>)}</div>
-   <div className="rm3-summary-legend"><span>◇ Futuro pianificato</span><span>✦ Presente o parziale</span><span>● ● Sviluppo / collaudi</span><span>Attenzioni = punti aperti, non guasti certificati</span></div>
+   <div className="rm3-summary-legend"><span>◇ Obiettivo futuro</span><span>✦ Presente o parziale</span><span>● ● Sviluppo / collaudi</span></div>
   </div>:<svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group"
    aria-label={focusId?"Vista isolata della stella e dei suoi pianeti e lune":"Albero Cora con stelle obiettivo evidenziate"}
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel}
@@ -217,6 +226,6 @@ export default function Constellation({nodes,selected,focusId=null,onFocusChange
     {points.map(draw)}
    </g>
   </svg>}
-  {(focusId||overviewMode==="map")&&<div className="rm2-space-foot"><span>{zoom.toFixed(1)}× · trascina / rotella / due dita</span><span>{focusId?`${points.length-1} pianeti e lune · nessun'altra stella`:`${points.length} punti · apri una stella`}</span></div>}
+  {(focusId||overviewMode==="map")&&<div className="rm2-space-foot"><span>{zoom.toFixed(1)}× · trascina / rotella / due dita</span><span>{focusId?`${points.length-1} pianeti e lune nella stella`:`${counts.stars} stelle · ${counts.planets} pianeti · ${counts.moons} lune`}</span></div>}
  </section>;
 }

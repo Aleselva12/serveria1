@@ -58,10 +58,16 @@
 .rm2-star-index button span{flex:1;min-width:0}
 .rm2-star-index button b{font-family:ui-monospace,monospace;font-size:10px;color:var(--v2-text)}
 .rm2-star-index p{font-size:11px;color:var(--rm2-muted);padding:5px 9px}
+.rm2-coverage{padding:10px 0;color:var(--rm2-muted)}
+.rm2-coverage summary{cursor:pointer;color:var(--rm2-ink)}
+.rm2-coverage ul{max-height:300px;overflow:auto;list-style:none;padding:0}
+.rm2-coverage button,.rm2-moonlist button{border:0;background:transparent;text-align:left;padding:4px 0}
+.rm2-moonlist button .rm2-dot{margin-right:6px}
 .rm2-dot{display:inline-block;width:9px;height:9px;flex:0 0 auto;border-radius:50%;background:var(--rm2-tone,#91a7b4);box-shadow:0 0 8px var(--rm2-tone,#91a7b4)}
 .tone-unknown{--rm2-tone:var(--rm2-unknown)}
 .tone-ok{--rm2-tone:var(--rm2-good)}
 .tone-plan{--rm2-tone:var(--rm2-plan)}
+.tone-limited{--rm2-tone:var(--v2-link)}
 .tone-minor{--rm2-tone:var(--rm2-minor)}
 .tone-problem{--rm2-tone:var(--rm2-bad)}
 .rm2-center{min-width:0}
@@ -149,6 +155,8 @@
 .rm2-check small,.rm2-test-note{font-size:10px;color:var(--v2-muted);overflow-wrap:anywhere;margin:3px 0;line-height:1.5}
 .rm2-check-state{font-size:9px;color:var(--v2-text);white-space:nowrap;border-radius:4px;background:var(--v2-panel);padding:2px 5px}
 .rm2-check-state.pass{color:var(--v2-status-success)}.rm2-check-state.fail{color:var(--v2-status-error)}.rm2-check-state.stale{color:var(--v2-status-warning)}
+.rm2-check-state.limited{color:var(--v2-link)}
+.rm2-check-state.limited-fail{color:var(--rm2-minor)}
 .rm2-relation{width:100%;display:grid;gap:3px;text-align:left;border:1px solid var(--v2-border);background:var(--v2-panel);border-radius:7px;padding:9px;margin:6px 0}
 .rm2-relation:hover{background:var(--v2-raised)}
 .rm2-relation span{font-size:9px;letter-spacing:.04em;color:var(--v2-muted)}
@@ -199,6 +207,7 @@
 .rm2-point.tone-unknown{--rm2-tone:var(--rm2-unknown)}
 .rm2-point.tone-ok{--rm2-tone:var(--rm2-good)}
 .rm2-point.tone-plan{--rm2-tone:var(--rm2-plan)}
+.rm2-point.tone-limited{--rm2-tone:var(--v2-link)}
 .rm2-point.tone-minor{--rm2-tone:var(--rm2-minor)}
 .rm2-point.tone-problem{--rm2-tone:var(--rm2-bad)}
 .rm2-point .rm2-core{fill:var(--rm2-tone);stroke:var(--rm2-tone);stroke-width:3}

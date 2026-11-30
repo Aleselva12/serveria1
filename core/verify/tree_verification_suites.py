@@ -283,7 +283,7 @@ SUITES['release_update_regression'] = {
     "title": 'Aggiornamenti: updater, rilascio e bridge',
     "component": 'cora',
     "tests": ('tests.test_update_once', 'tests.test_updater_self_update.DatabaseProbeTests', 'tests.test_updater_self_update.HelperShapeTests', 'tests.test_updater_self_update.StatusEndpointTests', 'tests.test_deployment', 'tests.test_home_updater_bridge', 'tests.test_terminal_updater', 'tests.test_worker_updater_env', 'tests.test_calendar_service_account_updater', 'tests.test_desktop_auth_update', 'tests.test_project_files', 'tests.test_requirement_locks',),
-    "nodes": ['R5.2.p1', 'R5.2.p2'],
+    "nodes": ['R5.2', 'R5.2.p1', 'R5.2.p2'],
     "scope": 'Updater, rilascio, bridge e lock delle dipendenze su fixture; installazione reale sul Debian esclusa.',
 }
 SUITES['host_ops_regression'] = {
@@ -412,3 +412,304 @@ SUITES['verification_runner_regression'] = {
     "nodes": ['T11.p2', 'T11.p4'],
     "scope": 'Runner dei collaudi e coerenza suite/nodi su fixture; esiti reali esclusi.',
 }
+
+# Reviewed coverage additions for nodes whose behavior was already exercised.
+SUITES['diagnostic_trace_regression']["nodes"].extend(['R2.1.p1.m2'])
+SUITES['models_config_regression']["nodes"].extend(['R3.2'])
+SUITES['library_monitor_regression']["nodes"].extend(['B2.p1.m2'])
+SUITES['library_search_regression']["nodes"].extend(['B2.p2.m2'])
+SUITES['capability_permissions_regression']["nodes"].extend(['R6.2', 'R6.2.p3.m1'])
+SUITES['runtime_state_regression']["nodes"].extend(['A1.p3.m2'])
+SUITES['agent_bindings_regression']["nodes"].extend(['T12.p2.m1'])
+SUITES['release_update_regression']["nodes"].extend(['R5.2.p2.m1'])
+
+# Isolated suites for the Atlas coverage review. Production prerequisites stay in the scope notes.
+SUITES.update({
+    "atlas_host_telemetry_regression": {
+        "title": 'Atlas · Telemetria host e punti di montaggio',
+        "component": "cora",
+        "tests": (
+            'tests.test_monitoring.MonitoringTests.test_cpu_network_deltas_and_reset_counters',
+            'tests.test_monitoring.MonitoringTests.test_live_endpoints_without_ollama_or_graph',
+            'tests.test_monitoring.MonitoringTests.test_failed_mount_does_not_break_other_disks',
+            'tests.test_node_verification.VerificationTests.test_targeted_host_e2e_uses_authenticated_updater_snapshot',
+            'tests.test_server_files.ServerFilesTests.test_roots_report_missing_disk_without_creating_it',
+            'tests.test_server_files.ServerFilesTests.test_listing_filter_pagination_and_directories',
+        ),
+        "nodes": ['R1.1.p1.m1', 'R1.1.p2', 'R1.1.p2.m1', 'R2.2', 'R2.2.p1', 'R2.2.p1.m1', 'R2.2.p2.m1'],
+        "scope": (
+            'Identità Debian simulata, telemetria CPU/RAM e disponibilità di directory campione. Capacità '
+            'hardware, persistenza del mount NAS e integrità del disco escluse.'
+        ),
+    },
+    "atlas_deployment_contract_regression": {
+        "title": 'Atlas · Contratto di deploy e profili applicativi',
+        "component": "cora",
+        "tests": (
+            'tests.test_deployment.HostDeploymentTests.test_init_creates_private_unique_credentials_and_never_overwrites',
+            'tests.test_updater.UpdaterTests.test_setup_keeps_all_compose_overrides_in_order',
+            'tests.test_updater.UpdaterTests.test_build_uses_exact_git_commit_and_isolated_test_runner',
+            'tests.test_requirement_locks.RequirementLockTests',
+            'tests.test_audit_easy_fixes.AuditEasyFixesTests.test_runtime_routes_have_no_duplicate_http_method_path_pairs',
+        ),
+        "nodes": ['R4.2', 'R4.2.p1', 'R4.2.p1.m1', 'R4.2.p1.m2', 'R4.2.p2.m1', 'R4.2.p2.m2'],
+        "scope": (
+            'Composizione override, generazione configurazione, immagini richieste, route FastAPI e '
+            'lock su fixture. Installazione e immagini produttive escluse.'
+        ),
+    },
+    "atlas_frontend_artifacts_regression": {
+        "title": 'Atlas · Contratti degli artefatti frontend e PWA',
+        "component": "cora",
+        "tests": (
+            'tests.test_atlas_coverage_contracts.FrontendContractTests',
+        ),
+        "nodes": ['R4.2.p3', 'R4.2.p3.m1', 'T12.p3'],
+        "scope": (
+            'Script di build, dipendenze React/Vite e manifest versionato. Browser, installazione su '
+            'telefono, service worker e compatibilità CPU esclusi.'
+        ),
+    },
+    "atlas_backup_contract_regression": {
+        "title": 'Atlas · Dump, file e prove di ripristino',
+        "component": "backups",
+        "tests": (
+            'tests.test_deployment.HostDeploymentTests.test_corrupt_or_incomplete_backup_is_rejected_before_restore_stops_services',
+            'tests.test_deployment.HostDeploymentTests.test_backup_failure_keeps_application_stopped_and_has_no_valid_manifest',
+            'tests.test_deployment.HostDeploymentTests.test_backup_preserves_override_order_through_restart',
+            'tests.test_updater.UpdaterTests.test_migration_copy_waits_for_final_tcp_server_before_restoring',
+            'tests.test_updater.UpdaterTests.test_manual_rollback_preserves_new_data_backup_before_restoring_old',
+            'tests.test_updater.UpdaterTests.test_failed_activation_recovers_previous_images_and_data',
+        ),
+        "nodes": ['R5.1.p1.m1', 'R5.1.p1.m2', 'R5.1.p2', 'R5.1.p2.m1', 'R5.1.p2.m2'],
+        "scope": (
+            'Controlli sui file di backup campione, dump simulato, verifica integrità, sequenza di '
+            'ripristino e avvio della copia DB su fixture. Ripristino dati reali escluso.'
+        ),
+    },
+    "atlas_managed_app_regression": {
+        "title": 'Atlas · Bridge app, backup e salute Nextcloud',
+        "component": "nextcloud",
+        "tests": (
+            'tests.test_managed_apps.ManagedAppsTests',
+            'tests.test_nextcloud_aio.NextcloudTests.test_backup_then_update_then_persisted_success',
+            'tests.test_nextcloud_aio.NextcloudTests.test_zero_exit_without_new_backup_never_updates',
+            'tests.test_nextcloud_aio.NextcloudTests.test_missing_health_never_completes',
+        ),
+        "nodes": ['R5.2.p3.m2', 'nextcloud.p4.m1', 'nextcloud.p4.m2', 'magazzino.p3', 'magazzino.p3.m1'],
+        "scope": (
+            'Regole del bridge con app simulate, prova di backup nuovo e salute finale Nextcloud con '
+            'risposta fittizia. Container, aggiornamento Immich e ripristino reali esclusi.'
+        ),
+    },
+    "atlas_service_status_regression": {
+        "title": 'Atlas · Risposte e stato dei servizi',
+        "component": "cora",
+        "tests": (
+            'tests.test_atlas_coverage_contracts.ServiceStatusContractTests',
+            'tests.test_service_http_check.ServiceHttpTests',
+            'tests.test_host_diagnostics.HostDiagnosticsTests.test_systemd_probe_is_fixed_allowlist_and_read_only',
+            'tests.test_monitoring.MonitoringTests.test_owner_immich_link_is_available_without_claiming_service_health',
+        ),
+        "nodes": ['T3.p2.m2', 'magazzino.p3.m2'],
+        "scope": (
+            'Stati HTTP, indirizzo configurato e sondaggio su servizio campione. Nessun uso interno '
+            'delle app, uptime o accesso da altri dispositivi.'
+        ),
+    },
+    "atlas_runtime_admission_regression": {
+        "title": 'Atlas · Ammissione dei run e stato durevole',
+        "component": "cora",
+        "tests": (
+            'tests.test_durable_runtime.DurabilityUnitTests',
+            'tests.test_atlas_coverage_contracts.ChatRouteTests.test_saved_result_can_be_read_as_sse_without_a_live_worker',
+        ),
+        "nodes": ['R2.1.p1.m1', 'T4.p1', 'T4.p1.m1', 'T4.p1.m2'],
+        "scope": (
+            'Identità del run, rifiuto se la persistenza fallisce e lettura SSE del risultato '
+            'simulato dopo assenza del worker. PostgreSQL e ripresa effettiva esclusi.'
+        ),
+    },
+    "atlas_chat_route_regression": {
+        "title": 'Atlas · Richiesta, risposta, errori e tracce della chat',
+        "component": "cora",
+        "tests": (
+            'tests.test_atlas_coverage_contracts.ChatRouteTests',
+            'tests.test_component_boundaries.CatalogTests.test_chat_to_specialist_graph_exchange_with_mocked_agent',
+            'tests.test_architecture_runtime.RuntimeTests.test_nested_callbacks_are_correlated_and_persisted',
+            'tests.test_chat_transcripts.TranscriptTests.test_render_labels_roles_and_adds_agent_and_model',
+        ),
+        "nodes": ['T1.p1.m1', 'T10.p1.m1', 'T10.p1.m2', 'T12.p4', 'T12.p4.m1', 'A1.p1.m1', 'A1.p1.m2', 'A1.p1.m3', 'A1.p3', 'A1.p3.m1'],
+        "scope": (
+            'Accodamento e risposta campione, SSE finale, errore applicativo, delega e correlazione '
+            'locale delle tracce con modello simulato. Inferenza reale e UI browser escluse.'
+        ),
+    },
+    "atlas_chat_input_regression": {
+        "title": 'Atlas · Allegati e strumenti della chat',
+        "component": "cora",
+        "tests": (
+            'tests.test_chat_attachments.AttachmentTests',
+            'tests.test_chat_tools.ChatToolTests.test_request_selection_distinguishes_auto_none_and_explicit_empty',
+            'tests.test_chat_tools.ChatToolTests.test_manual_selection_is_bound_to_model_without_calling_tools_or_approval',
+        ),
+        "nodes": ['A1.p2.m1'],
+        "scope": (
+            'Risoluzione allegati campione e selezione degli strumenti con modello simulato. Upload e '
+            'inferenza in produzione esclusi.'
+        ),
+    },
+    "atlas_conversation_routes_regression": {
+        "title": 'Atlas · Elenco, riapertura e trascritti delle conversazioni',
+        "component": "cora",
+        "tests": (
+            'tests.test_atlas_coverage_contracts.ConversationRouteTests',
+            'tests.test_chat_transcripts.TranscriptTests',
+        ),
+        "nodes": ['A2', 'A2.p1.m1', 'A2.p1.m2', 'A2.p2.m2'],
+        "scope": (
+            'Elenco filtrato e rilettura di una sessione dal datastore simulato. Trascritto Markdown '
+            'su file temporaneo. Ricerca e persistenza delle chat reali escluse.'
+        ),
+    },
+    "atlas_plan_contract_regression": {
+        "title": 'Atlas · Piano strutturato e salvataggio',
+        "component": "cora",
+        "tests": (
+            'tests.test_structure_plans.StructureWorkspaceTests.test_plan_normalizes_tasks_and_forces_the_orchestrator_owner',
+            'tests.test_structure_plans.StructureWorkspaceTests.test_invalid_plans_are_rejected_before_anything_is_written',
+            'tests.test_structure_plans.StructureWorkspaceTests.test_saved_records_round_trip_and_list_newest_first',
+        ),
+        "nodes": ['T9', 'T9.p1', 'T9.p1.m1'],
+        "scope": (
+            'Normalizzazione e salvataggio di piani con più task in directory temporanea. Code, '
+            'esecuzione autonoma e failover esclusi.'
+        ),
+    },
+    "atlas_automation_execution_regression": {
+        "title": 'Atlas · Esecuzione, condizioni e slot delle automazioni',
+        "component": "cora",
+        "tests": (
+            'tests.test_automation_runs.EngineTests.test_live_run_passes_data_and_follows_yes_branch',
+            'tests.test_automation_runs.EngineTests.test_no_branch_skips_the_other_side',
+            'tests.test_automation_runs.EngineTests.test_dry_run_never_calls_write_tools',
+            'tests.test_automation_runs.EngineTests.test_approval_pauses_and_resumes_or_rejects',
+            'tests.test_automation_runs.RunStoreTests.test_cancel_queued_and_waiting_runs',
+            'tests.test_automation_runs.RunStoreTests.test_running_cancel_stops_before_next_node',
+            'tests.test_automation_schedule.ScheduleRules.test_slot_window_days_and_catch_up_limit',
+            'tests.test_automation_schedule.SchedulerTicks.test_due_draft_is_queued_once_per_slot_with_its_start_values',
+            'tests.test_automation_reminders.AutomationReminderTests',
+        ),
+        "nodes": ['T13', 'T13.p2', 'T13.p2.m2', 'T13.p3', 'T13.p3.m1', 'T13.p3.m2'],
+        "scope": (
+            'Esecuzione locale su fixture, condizioni interne, conferme simulate, slot elaborato una '
+            'volta e richiesta di scrittura del promemoria. Trigger esterni, inbox produttiva e push '
+            'esclusi.'
+        ),
+    },
+    "atlas_calendar_dates_regression": {
+        "title": 'Atlas · Date e pubblicazione Calendar su fixture',
+        "component": "calendar",
+        "tests": (
+            'tests.test_calendar.CalendarValidationTests.test_all_day_uses_italian_midnight_and_exclusive_end',
+            'tests.test_google_calendar.GoogleCalendarProviderTests.test_google_body_keeps_rome_timezone_and_reminder',
+            'tests.test_google_calendar.GoogleCalendarProviderTests.test_publish_local_events_is_idempotent',
+        ),
+        "nodes": ['C1a.m2', 'C1.p6.m2'],
+        "scope": (
+            'Orari e promemoria in fuso Europe/Rome e pubblicazione idempotente verso servizio '
+            'simulato. Interpretazione IA, log persistenti e accesso Google reale esclusi.'
+        ),
+    },
+    "atlas_mail_digest_regression": {
+        "title": 'Atlas · Piano giornaliero e copertura del digest',
+        "component": "gmail",
+        "tests": (
+            'tests.test_mail.MailTests.test_summary_batches_cover_all_rows',
+            'tests.test_mail.MailTests.test_yesterday_digest_resumes_completed_batches',
+            'tests.test_mail.MailTests.test_summary_partial_and_no_action_tools',
+        ),
+        "nodes": ['C2.p2', 'C2.p2.m1'],
+        "scope": (
+            'Riassunto giornaliero su messaggi campione, copertura e ripresa dei lotti. Account '
+            'Gmail, qualità del testo, bozze e invii esclusi.'
+        ),
+    },
+    "atlas_audio_diarization_regression": {
+        "title": 'Atlas · Contratti di trascrizione e attribuzione speaker',
+        "component": "audio",
+        "tests": (
+            'tests.test_audio_deployment.AudioDeploymentTests',
+            'tests.test_atlas_coverage_contracts.DiarizationContractTests',
+        ),
+        "nodes": ['R3.1.p2', 'R3.1.p2.m2', 'C3.p2', 'C3.p2.m2'],
+        "scope": (
+            'Configurazione e trascrizione simulata; associazione di segmenti a speaker su intervalli '
+            'campione. Modelli reali e qualità audio esclusi.'
+        ),
+    },
+    "atlas_worker_fallback_regression": {
+        "title": 'Atlas · Risposta del worker e assenza di fallback implicito',
+        "component": "worker",
+        "tests": (
+            'tests.test_agent_models.AssignmentTests.test_remote_off_profile_mismatch_and_old_bridge_never_fall_back',
+            'tests.test_agent_models.AssignmentTests.test_saved_desktop_binding_survives_worker_upgrade_and_routes_new_chat',
+            'tests.test_verification_usage.UsageEvidenceTests.test_wrong_worker_model_never_returns_a_reply_or_calls_local_ollama',
+            'tests.test_error_decisions.ErrorDecisionTests.test_standard_decisions',
+        ),
+        "nodes": ['worker.p4.m2', 'T10.p2.m2'],
+        "scope": (
+            'Decisione sui timeout, worker offline/incompatibile e corrispondenza del modello '
+            'con trasporto simulato. Recupero su macchine reali escluso.'
+        ),
+    },
+    "atlas_programmer_release_regression": {
+        "title": 'Atlas · Workspace Git, commit e ripristino su fixture',
+        "component": "cora",
+        "tests": (
+            'tests.test_updater.UpdaterTests.test_git_workspace_is_full_and_commit_forces_ignored_sources_without_secrets',
+            'tests.test_updater.UpdaterTests.test_manual_rollback_preserves_new_data_backup_before_restoring_old',
+            'tests.test_programmer_agent.ProgrammerTests.test_agent_loop_writes_workspace_through_governed_tool',
+        ),
+        "nodes": ['G1', 'G1.p2.m2'],
+        "scope": (
+            'Agente con modello simulato, Git in repository temporaneo e sequenza simulata di rollback '
+            'simulata. Nessun push remoto, deploy o ripristino produttivo.'
+        ),
+    },
+    "atlas_memory_validity_regression": {
+        "title": 'Atlas · Validità e relazioni di schede memoria',
+        "component": "cora",
+        "tests": (
+            'tests.test_memory_library.MemoryLibraryContractTests.test_approved_claim_needs_evidence_and_valid_dates',
+        ),
+        "nodes": ['T7.p8.m2'],
+        "scope": (
+            'Contratti di validità temporale e fonti obbligatorie su schede campione. Riconciliazione '
+            'automatica delle contraddizioni esclusa.'
+        ),
+    },
+    "atlas_embedding_contract_regression": {
+        "title": "Atlas · Salvataggio vettori e metadati",
+        "component": "cora",
+        "tests": ('tests.test_atlas_coverage_contracts.EmbeddingContractTests',),
+        "nodes": ['R3.1.p3', 'R3.1.p3.m1'],
+        "scope": (
+            "Indicizzazione di un messaggio, modello, dimensioni e rilascio dello slot su fixture. "
+            "Provider, retry dei vettori assenti e pertinenza del retrieval esclusi."
+        ),
+    },
+    "atlas_roadmap_catalog_regression": {
+        "title": "Atlas · Sorgenti e proiezioni della Roadmap",
+        "component": "cora",
+        "tests": (
+            'tests.test_atlas_coverage_contracts.FrontendContractTests.test_home_work_order_and_goal_groups_use_the_versioned_source',
+            'tests.test_atlas_coverage_contracts.FrontendContractTests.test_home_and_atlas_projection_share_the_versioned_catalog',
+        ),
+        "nodes": ['T12.p1.m1', 'T12.p1.m2', 'D5.p2', 'D5.p2.m1', 'D5.p4', 'D5.p4.m1', 'D5.p4.m2'],
+        "scope": (
+            "Sequenza e categorie Home, link e proiezione V3 della snapshot versionata in Cora. "
+            "Browser e programma CodeAtlas indipendente esclusi."
+        ),
+    },
+})

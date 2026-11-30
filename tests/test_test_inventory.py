@@ -28,7 +28,8 @@ class TestInventoryTests(unittest.TestCase):
 
     def test_new_live_e2e_scope_is_limited_to_owner_selected_nodes(self):
         assert_live_e2e_scope(CATALOG)
-        self.assertIn("memory_e2e", PREEXISTING_LIVE_E2E_CHECKS)
+        self.assertNotIn("memory_e2e", PREEXISTING_LIVE_E2E_CHECKS)
+        self.assertEqual(CATALOG["memory_e2e"]["kind"], "synthetic")
         self.assertTrue(TARGETED_NEW_E2E)
         for nodes in TARGETED_NEW_E2E.values():
             self.assertTrue(set(nodes) <= TARGETED_E2E_NODES)

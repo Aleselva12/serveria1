@@ -18,7 +18,7 @@ test('focused SVG gives each star, planet and moon two accessible scoped indicat
  const nodes=[{id:'s',title:'Stella',classification:'star',status:'present'},{id:'p',parent:'s',title:'Pianeta',classification:'planet',status:'partial'},{id:'m',parent:'p',title:'Luna',classification:'moon',status:'planned'}];
  let r;
  try{
-  await act(async()=>{r=create(React.createElement(Constellation,{nodes,selected:'s',focusId:'s',onSelect:()=>{},priority:()=> 'unverified',visible:()=>true,indicators:n=>({development:developmentIndicator(n),verification:verificationIndicator(n,null,null,{})})}));});
+  await act(async()=>{r=create(React.createElement(Constellation,{nodes,selected:'s',focusId:'s',onSelect:()=>{},priority:()=> 'unverified',visible:()=>true,counts:{stars:1,planets:1,moons:1,future:1},indicators:n=>({development:developmentIndicator(n),verification:verificationIndicator(n,null,null,{})})}));});
   const points=r.root.findAll(n=>Boolean(n.props['data-node']));
   assert.equal(points.length,3);
   for(const point of points){
@@ -27,5 +27,21 @@ test('focused SVG gives each star, planet and moon two accessible scoped indicat
   }
   assert.match(points.find(p=>p.props['data-node']==='p').props['aria-label'],/Sviluppo parziale/);
   assert.match(points.find(p=>p.props['data-node']==='m').props['aria-label'],/Non implementato/);
+ }finally{if(r)await act(async()=>r.unmount());}
+});
+test('summary and graph expose exactly the same filtered stars',async()=>{
+ let r;
+ const visible=node=>node.id==="T7";
+ try{
+  await act(async()=>{r=create(React.createElement(Constellation,{nodes:plan.nodes,selected:'T7',onSelect:()=>{},priority:()=> 'unverified',visible,counts:{stars:1,planets:13,moons:40,future:0}}));});
+  const families=r.root.findAllByProps({className:"rm3-family-toggle"});
+  assert.equal(families.length,1);
+  await act(async()=>families[0].props.onClick());
+  const summarized=r.root.findAll(n=>n.type==="button"&&n.props.className?.startsWith("rm3-star "));
+  assert.equal(summarized.length,1);
+  const albero=r.root.findAllByType("button").find(b=>b.children.includes("Albero"));
+  await act(async()=>albero.props.onClick());
+  const graphicStars=r.root.findAll(n=>n.type==="g"&&plan.nodes.find(p=>p.id===n.props["data-node"])?.classification==="star");
+  assert.deepEqual(graphicStars.map(star=>star.props["data-node"]),["T7"]);
  }finally{if(r)await act(async()=>r.unmount());}
 });

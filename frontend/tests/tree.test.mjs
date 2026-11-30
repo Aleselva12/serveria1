@@ -8,7 +8,7 @@ const snapshot=JSON.parse(readFileSync(new URL('../src/tree/cora-plan.snapshot.j
 const projectStatus=JSON.parse(readFileSync(new URL('../src/project-status.generated.json',import.meta.url),'utf8'));
 const {nodes,relations}=snapshot;
 const mod=code=>'data:text/javascript;base64,'+Buffer.from(ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64');
-const {severity,checks}=await import(mod(model));
+const {severity,checks,atlasCounts}=await import(mod(model));
 const first=source.indexOf('export type TreePoint');
 const last=source.indexOf('type Props=');
 assert.ok(first>=0&&last>first);
@@ -41,6 +41,35 @@ test('V2 notes preserve actual issues, future ideas and provenance without inven
    assert.ok(n.knownIssues===undefined||Array.isArray(n.knownIssues));
  }
 });
+test('T13 separates a recorded run and inbox entry from pending push verification',()=>{
+ const nodesById=new Map(nodes.map(node=>[node.id,node]));
+ const executor=nodesById.get('T13.p2');
+ const trigger=nodesById.get('T13.p3');
+ const automation=nodesById.get('T13');
+ assert.equal(automation.status,'partial');
+ assert.equal(automation.timeline.present.runtimeVerified,false);
+ assert.ok(automation.timeline.future.some(goal=>goal.includes('push')));
+ for(const node of [executor,trigger]){
+   assert.equal(node.observations[0].type,'server_record');
+   assert.match(node.observations[0].observedAt,/^\d{4}-\d{2}-\d{2}$/);
+   assert.match(node.observations[0].commit,/^[a-f0-9]{40}$/);
+ }
+ assert.match(executor.observations[0].text,/inbox.+push.+indeterminato/);
+ assert.match(trigger.observations[0].text,/avvio pianificato e conclusione riuscita/);
+ assert.equal(automation.timeline.past.at(-1).environment,'Debian di produzione');
+});
+test('the atlas calculates the same exact-node coverage and distinguishes the pilot cases',()=>{
+ assert.deepEqual(atlasCounts(nodes,checks),{
+   total:605,stars:47,planets:169,moons:374,structural:15,future:158,withoutDirectCheck:109,
+ });
+ const byId=new Map(nodes.map(node=>[node.id,node]));
+ const counts=byId.get("T7.p2").observations.find(o=>o.type==="data_snapshot");
+ const use=byId.get("T13.p2").observations.find(o=>o.type==="server_record");
+ assert.match(counts.text,/Zero memorie persistenti/);
+ assert.equal(counts.commit,use.commit);
+ assert.ok(checks["R5.2"].includes("release_update_regression"));
+ assert.equal(byId.get("T13.p4").status,"planned");
+});
 test('old severity helper does not propagate problems across unrelated branches',()=>{
  const a={id:'A',priority:'ok'},b={id:'B',priority:'unknown'},p={id:'p',parent:'A'},m={id:'m',parent:'p',priority:'minor'},all=[a,b,p,m];
  assert.equal(severity(a,all,new Set()),'minor');
@@ -66,7 +95,7 @@ test('constellation keeps free trunk stars rather than connecting them in a fake
 });
 test('frontend V2 inspector shows structured work, live project status and evidence without duplicate test runners',()=>{
  const ui=readFileSync(new URL('../src/tree/TreeHome.tsx',import.meta.url),'utf8');
- for(const q of ['Copia schema','Presente','Problemi','Futuro','Storia','PIANETI','TEST COLLEGATI','RELAZIONI','SEQUENZA OPERATIVA · AUTO','api.healthDashboard()','homeRoadmap.nextWork','Stato progetto'])
+ for(const q of ['Copia schema','Presente','Problemi','Futuro','Storia','PIANETI','CONTROLLI DIRETTI','RELAZIONI','SEQUENZA OPERATIVA','api.healthDashboard()','homeRoadmap.nextWork','Stato progetto'])
    assert.ok(ui.includes(q),'Missing panel section '+q);
  assert.ok(!ui.includes('api.runTests('),'Roadmap must not trigger duplicated test execution');
  assert.ok(!ui.includes('source.nextWork'),'Current work sequence must come from project-status, not the qwe snapshot');

@@ -165,7 +165,7 @@ def inventory(routes=(), root: Path = ROOT):
         path = getattr(route, "path", "")
         if path in {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc", "/tools/inventory", "/tools/definition"}:
             continue
-        group = ("Automazioni" if path.startswith("/tools/drafts") else
+        group = ("Automazioni" if path.startswith(("/tools/drafts", "/tools/runs", "/tools/schedules")) else
                  "Permessi e approvazioni" if path.startswith("/api/v1/permissions") or path.startswith("/api/v1/approvals") else
                  "Runtime" if path.startswith("/api/v1/runtime") else
                  "File server" if "/server/files" in path else "Libreria IA" if "/library/files" in path else
@@ -186,7 +186,7 @@ def inventory(routes=(), root: Path = ROOT):
         ("calendar_create_event", "Calendario", "Proposta di creazione di un evento."),
         ("calendar_update_event", "Calendario", "Proposta di modifica di un evento."),
         ("calendar_delete_event", "Calendario", "Proposta di eliminazione di un evento."),
-        ("Esecuzione e pubblicazione delle automazioni", "Automazioni", "Editor grafico e salvataggio bozze disponibili; esecutore, pianificazione e assegnazione agli agenti ancora da implementare."),
+        ("Avvio da eventi e pubblicazione agli agenti", "Automazioni", "Le bozze si eseguono a mano o per giorno e ora. L’avvio da eventi e l’assegnazione dei flussi agli agenti sono da progettare."),
 
         ("Allegati della chat", "Documenti", "Controllo UI predisposto; caricamento e associazione ai messaggi da implementare."),
         ("Microfono live opzionale", "Audio", "Funzione rinviata e non implementata. Le registrazioni salvate si caricano già dalla pagina Audio."),
@@ -200,4 +200,4 @@ def inventory(routes=(), root: Path = ROOT):
             entries.append(dict(id=f"planned:{name}", name=name, description=description,
                 group=group, kind="planned", status="planned", agents=[], source="Predisposizione / lavoro in corso",
                 parameters=[], detail="Non utilizzabile nella versione di codice osservata. Non è una funzione operativa."))
-    return {"entries": entries, "errors": errors, "scope": "Tool agenti, integrazioni mancanti e API dirette dell’interfaccia sono distinti. Le automazioni grafiche restano bozze non eseguibili. Nessuna operazione eseguita dall’inventario."}
+    return {"entries": entries, "errors": errors, "scope": "Tool agenti, integrazioni mancanti e API dirette dell’interfaccia sono distinti. Le automazioni grafiche hanno API di esecuzione e di pianificazione. L’inventario mostra i punti d’ingresso e il lavoro previsto."}

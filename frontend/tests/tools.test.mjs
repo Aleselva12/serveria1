@@ -86,7 +86,8 @@ test('direct interface APIs are separate and integration gaps remain actionable'
  assert.equal(sections[1].findAllByType('strong').filter(n=>n.children.includes('GET /auth/session')).length,1);
  assert.equal(sections[0].findAllByType('strong').filter(n=>n.children.includes('GET /auth/session')).length,0);
  assert.equal(sections[0].findAllByType('strong').filter(n=>n.children.includes('GET /api/v1/server/files/children')).length,1);
- assert.ok(JSON.stringify(r.toJSON()).includes('eseguibili solo a mano'));
+ assert.ok(JSON.stringify(r.toJSON()).includes('si eseguono a mano o a un orario impostato'));
+ assert.equal(r.root.findAllByProps({href:'#automations'}).length,1);
  await unmount(r);response=previous;
 });
 

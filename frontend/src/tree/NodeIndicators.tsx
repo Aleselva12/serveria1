@@ -8,9 +8,8 @@ export default function NodeIndicators({development,verification}:IndicatorPair)
 }
 export function IndicatorLegend(){
  return <details className="rm2-indicator-legend"><summary>Legenda · Sviluppo e collaudi</summary>
-  <p>I due punti accanto a ogni stella, pianeta e luna indicano, da sinistra, sviluppo (S) e collaudi (C). Descrivono solo quel nodo: non ereditano gli esiti dei figli. Il colore centrale mantiene la logica storica della mappa.</p>
-  <p><b>Sviluppo:</b> grigio = non implementato o da valutare; blu = parziale; verde = implementato secondo il progetto, senza certificare il funzionamento.</p>
-  <p><b>Collaudi:</b> grigio = nessun esito reale valido; giallo = verifica parziale o rifinitura; arancione = criticità; rosso = collaudo fallito; verde = collaudo reale superato oppure osservazione manuale circoscritta e datata.</p>
-  <p>Test assenti, scaduti, di altre versioni o eseguiti solo in CI non sono fallimenti sul server. Un controllo simulato non basta per il verde.</p>
+  <p><b>Sviluppo (S)</b> descrive lo stato dichiarato del nodo. Grigio indica futuro o da valutare. Blu indica parziale. Verde indica implementato.</p>
+  <p><b>Collaudi (C)</b> riguarda le prove dirette. Il colore centrale riassume anche i sottoelementi. Verde indica un collaudo funzionale sulla release attiva. Blu indica una prova circoscritta, come un test sintetico, un controllo preliminare o un riscontro storico.</p>
+  <p>Giallo indica verifica parziale o avviso. Arancione indica criticità. Rosso indica un collaudo funzionale fallito sul Debian attivo. Grigio indica verifica mancante e il tratteggio distingue gli obiettivi futuri.</p>
  </details>;
 }

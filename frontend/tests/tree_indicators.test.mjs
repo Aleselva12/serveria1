@@ -25,14 +25,15 @@ test('missing, old, expired, future, unassigned and CI evidence is not a failed 
 });
 test('real failure, partial proof and Debian success are distinct',()=>{
  assert.equal(verify(node,health({...result,status:'fail'}),sha,mapping).color,c.red);
- assert.equal(verify(node,health(result,{...def,kind:'synthetic'}),sha,mapping).color,c.green);
+ assert.equal(verify(node,health(result,{...def,kind:'synthetic'}),sha,mapping).color,c.blue);
  assert.equal(verify(node,health({...result,status:'fail'},{...def,kind:'synthetic'}),sha,mapping).color,c.orange);
  assert.equal(verify(node,health(),sha,mapping).color,c.green);
  assert.equal(verify(node,health(),sha,{n:['test','missing']}).color,c.yellow);
 });
-test('manual green is scoped, dated and overridden by a current failure',()=>{
+test('manual evidence stays blue and is overridden by a current failure',()=>{
  const n={...node,observations:[{type:'manual_pass',observedAt:'2026-11-08',text:'Percorso provato'}]};
  assert.match(verify(n,null,null,{}).label,/manuale circoscritta del 2026-11-08/);
+ assert.equal(verify(n,null,null,{}).color,c.blue);
  assert.equal(verify(n,health({...result,status:'fail'}),sha,mapping).color,c.red);
  assert.equal(verify({...n,observations:[{...n.observations[0],type:'manual_followup'}]},null,null,{}).color,c.yellow);
 });
