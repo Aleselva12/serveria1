@@ -34,3 +34,16 @@ test('history shows the stored version without rewriting the memory',async()=>{
  assert.ok(view.root.findAllByType('button').some(b=>text(b)==='Chiudi storico'));
  await act(async()=>view.unmount());
 });
+test('one archive failing never hides the others or reads as empty',async()=>{
+ const original={...globalThis.__memoryApi};
+ Object.assign(globalThis.__memoryApi,{episodes:async()=>[{id:'e1',title:'Episodio salvato',summary:'Riassunto',episode_type:'chat',created_at:'2026-11-29T10:00:00Z'}],workingMemory:async()=>{throw new Error('working down');}});
+ let view;await act(async()=>{view=create(React.createElement(Memory,{onBack(){}}));});
+ const all=text(view.root);
+ assert.ok(all.includes('Episodio salvato'));
+ assert.ok(all.includes('Previous'));
+ assert.ok(all.includes('Memoria di lavoro non letta: working down'));
+ assert.ok(all.includes('Non letta'));
+ assert.ok(!view.root.findAllByProps({className:'working-agent-status'}).some(node=>text(node)==='Vuota'));
+ await act(async()=>view.unmount());
+ Object.assign(globalThis.__memoryApi,original);
+});

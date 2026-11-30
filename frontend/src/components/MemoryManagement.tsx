@@ -24,6 +24,13 @@ type Props = {
   onBack: () => void;
 };
 
+// Each archive loads on its own: a failure in one never hides the others, and
+// "not read" is never shown as an empty archive.
+type Archive = "semantic" | "recent" | "working";
+type Loaded = { state: "loading" | "ready" | "error"; message?: string };
+const loadingAll: Record<Archive, Loaded> = { semantic: { state: "loading" }, recent: { state: "loading" }, working: { state: "loading" } };
+const reason = (err: unknown, fallback: string) => err instanceof Error ? err.message : fallback;
+
 export default function MemoryManagement({ registry, onBack }: Props) {
   const [semanticMemories, setSemanticMemories] = useState<PersistentMemory[]>([]);
   const [recentMemories, setRecentMemories] = useState<MemoryEpisode[]>([]);
@@ -38,7 +45,8 @@ export default function MemoryManagement({ registry, onBack }: Props) {
   const [history, setHistory] = useState<{id:string; rows:{version:number; snapshot:PersistentMemory; editor:string; created_at:string}[]} | null>(null);
   const [search, setSearch] = useState("");
   const [includeExpired,setIncludeExpired] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [archives, setArchives] = useState<Record<Archive, Loaded>>(loadingAll);
+  const loading = Object.values(archives).some((item) => item.state === "loading");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -67,22 +75,23 @@ export default function MemoryManagement({ registry, onBack }: Props) {
   }, [registry]);
 
   async function refreshAll(query = search) {
-    setLoading(true);
+    setArchives(loadingAll);
     setError("");
-    try {
-      const [memories, episodes, working] = await Promise.all([
-        api.memories(query, "", 100,includeExpired),
-        api.episodes(50),
-        api.workingMemory(),
-      ]);
-      setSemanticMemories(memories);
-      setRecentMemories(episodes);
-      setWorkingMemory(working);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Memoria non raggiungibile.");
-    } finally {
-      setLoading(false);
-    }
+    const [memories, episodes, working] = await Promise.allSettled([
+      api.memories(query, "", 100,includeExpired),
+      api.episodes(50),
+      api.workingMemory(),
+    ]);
+    if (memories.status === "fulfilled") setSemanticMemories(memories.value);
+    if (episodes.status === "fulfilled") setRecentMemories(episodes.value);
+    if (working.status === "fulfilled") setWorkingMemory(working.value);
+    const state = (result: PromiseSettledResult<unknown>, fallback: string): Loaded =>
+      result.status === "fulfilled" ? { state: "ready" } : { state: "error", message: reason(result.reason, fallback) };
+    setArchives({
+      semantic: state(memories, "Memoria semantica non raggiungibile."),
+      recent: state(episodes, "Episodi non raggiungibili."),
+      working: state(working, "Memoria di lavoro non raggiungibile."),
+    });
   }
 
   useEffect(() => {
@@ -93,11 +102,12 @@ export default function MemoryManagement({ registry, onBack }: Props) {
     const timer = window.setTimeout(() => {
       void api
         .memories(search, "", 100,includeExpired)
-        .then(setSemanticMemories)
+        .then((found) => {
+          setSemanticMemories(found);
+          setArchives((current) => ({ ...current, semantic: { state: "ready" } }));
+        })
         .catch((err) =>
-          setError(
-            err instanceof Error ? err.message : "Ricerca memoria non riuscita.",
-          ),
+          setArchives((current) => ({ ...current, semantic: { state: "error", message: reason(err, "Ricerca memoria non riuscita.") } })),
         );
     }, 300);
     return () => window.clearTimeout(timer);
@@ -160,6 +170,7 @@ export default function MemoryManagement({ registry, onBack }: Props) {
     try {
       await api.clearWorkingMemory(agentId, threadId);
       setWorkingMemory(await api.workingMemory());
+      setArchives((current) => ({ ...current, working: { state: "ready" } }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Pulizia memoria non riuscita.");
     }
@@ -202,14 +213,17 @@ export default function MemoryManagement({ registry, onBack }: Props) {
 
       <nav className="memory-orbits" aria-label="Esplora i registri della memoria">
         <div className="memory-orbit-core" aria-hidden="true"><Brain size={27} /><strong>CORA</strong></div>
-        {[
+        {([
           ["semantic", "Semantica", semanticMemories.length, "voci caricate"],
           ["recent", "Episodica", recentMemories.length, "episodi caricati"],
           ["working", "Di lavoro", workingMemory.length, "stati caricati"],
           ["library", "Libreria", null, "Schede e fonti"],
-        ].map(([key, label, count, unit]) => <button type="button" key={key}
+        ] as const).map(([key, label, count, unit]) => <button type="button" key={key}
           onClick={() => document.getElementById("memory-" + key)?.focus()}>
-          <strong>{label}</strong><small>{count === null ? unit : loading || error ? "Dati in attesa" : count + " " + unit}</small>
+          <strong>{label}</strong><small>{key === "library" ? unit
+            : archives[key].state === "loading" ? "Caricamento…"
+            : archives[key].state === "error" ? "Non letta"
+            : count + " " + unit}</small>
         </button>)}
       </nav>
       <div id="memory-library" tabIndex={-1}><MemoryLibrary /></div>
@@ -292,7 +306,9 @@ export default function MemoryManagement({ registry, onBack }: Props) {
           </div>
 
           <div className="memory-list">
-            {loading && semanticMemories.length === 0 ? (
+            {archives.semantic.state === "error" ? (
+              <p className="connection-error" role="alert">Memorie non lette: {archives.semantic.message}</p>
+            ) : archives.semantic.state === "loading" && semanticMemories.length === 0 ? (
               <p className="muted">Caricamento memorie…</p>
             ) : semanticMemories.length === 0 ? (
               <p className="muted">Nessuna memoria trovata.</p>
@@ -346,7 +362,11 @@ export default function MemoryManagement({ registry, onBack }: Props) {
           </div>
 
           <div className="episodic-timeline">
-            {recentMemories.length === 0 ? (
+            {archives.recent.state === "error" ? (
+              <p className="connection-error" role="alert">Episodi non letti: {archives.recent.message}</p>
+            ) : archives.recent.state === "loading" && recentMemories.length === 0 ? (
+              <p className="muted">Caricamento episodi…</p>
+            ) : recentMemories.length === 0 ? (
               <p className="muted">Nessun episodio registrato.</p>
             ) : (
               recentMemories.map((memory) => (
@@ -392,6 +412,9 @@ export default function MemoryManagement({ registry, onBack }: Props) {
           <span className="memory-scope">Per agente</span>
         </div>
 
+        {archives.working.state === "error" && (
+          <p className="connection-error" role="alert">Memoria di lavoro non letta: {archives.working.message}</p>
+        )}
         <div className="working-agent-grid">
           {agents.map((agent) => {
             const states = workingMemory.filter(
@@ -404,7 +427,8 @@ export default function MemoryManagement({ registry, onBack }: Props) {
                   <span className="agent-memory-dot" />
                   <strong>{agent.name}</strong>
                   <span className="working-agent-status">
-                    {latest ? "Memoria attiva" : "Vuota"}
+                    {latest ? "Memoria attiva" : archives.working.state === "ready" ? "Vuota"
+                      : archives.working.state === "loading" ? "Caricamento…" : "Non letta"}
                   </span>
                 </div>
                 <div className="working-memory-placeholder">
