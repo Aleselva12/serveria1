@@ -119,6 +119,10 @@ class MonitoringTests(unittest.TestCase):
                 "CORA_SERVICE_N8N_URL": "",
             },
         ), patch.object(m, "urlopen", side_effect=OSError()), patch.object(
+            # Ollama has its own proxy-free transport: without this patch the test
+            # reached the real local Ollama and saw "ready" where it is running.
+            m, "ollama_urlopen", side_effect=OSError()
+        ), patch.object(
             m.shutil, "which", return_value="/usr/bin/docker"
         ), patch.object(
             m.subprocess, "run", return_value=NS(stdout=output)
@@ -152,6 +156,8 @@ class MonitoringTests(unittest.TestCase):
 
     def test_docker_permissions_not_reported_as_healthy(self):
         with patch.object(m, "urlopen", side_effect=OSError()), patch.object(
+            m, "ollama_urlopen", side_effect=OSError()
+        ), patch.object(
             m.shutil, "which", return_value="/usr/bin/docker"
         ), patch.object(m.subprocess, "run", side_effect=PermissionError()):
             data = m.service_status()
