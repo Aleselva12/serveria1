@@ -21,11 +21,10 @@ class ConsultationTests(unittest.TestCase):
             consultations.record('tool','test','ok',run=run)
         conn.assert_not_called()
 
-    def test_roadmap_render_is_current_and_decisions_remain_explicit(self):
+    def test_home_project_status_copy_is_current(self):
         import json
 
-        from deploy.render_roadmap import ROOT, render
-        rows=json.loads((ROOT/'docs/roadmap.json').read_text(encoding='utf-8'))
+        from deploy.render_roadmap import ROOT
         current=json.loads((ROOT/'docs/project-status.json').read_text(encoding='utf-8'))
         self.assertEqual((ROOT/'frontend/src/project-status.generated.json').read_text(encoding='utf-8'),
                          (ROOT/'docs/project-status.json').read_text(encoding='utf-8'))
@@ -33,12 +32,6 @@ class ConsultationTests(unittest.TestCase):
         self.assertEqual(len(current['goals']),len({g['id'] for g in current['goals']}))
         self.assertTrue(all(g['category'] in {'M1','M2','M3','M4'} for g in current['goals']))
         self.assertFalse(any(g['id'] in {'DB-01','SEMANTIC-MONITOR'} for g in current['goals']))
-        self.assertEqual(len(rows),17)
-        self.assertEqual(rows[12]['state'],'Escluso')
-        self.assertIn('causa utente',rows[5]['state'])
-        self.assertEqual((ROOT/'17 passi.txt').read_text(encoding='utf-8'),render())
-        self.assertEqual((ROOT/'frontend/src/roadmap.generated.json').read_text(encoding='utf-8'),
-                         (ROOT/'docs/roadmap.json').read_text(encoding='utf-8'))
 
 
 @unittest.skipUnless(os.getenv('CORA_RUNTIME_TEST_DATABASE_URL'),'Requires disposable PostgreSQL')

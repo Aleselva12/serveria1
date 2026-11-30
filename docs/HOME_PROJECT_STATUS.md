@@ -11,7 +11,7 @@ La Home desktop e mobile usano lo stesso componente `ProjectRoadmap` e gli stess
 
 La fonte attuale è `docs/project-status.json`. Dopo una modifica eseguire `python deploy/render_roadmap.py`: aggiorna `frontend/src/project-status.generated.json`, incluso anche nelle build Docker del solo frontend. I test controllano che sorgente e copia siano identici, che i gruppi siano validi e che gli obiettivi non siano duplicati.
 
-`docs/roadmap.json`, `17 passi.txt` e la loro copia frontend conservano le 17 decisioni storiche del 18 ottobre: non vengono più mostrati come elenco corrente. La chiusura dell’episodio PostgreSQL e l’esclusione del monitor semantico restano conservate nello storico. Programmatore e nuove capacità di sincronizzazione/gestione file mantengono il rinvio hardware. Non si dichiara completata un’attività sulla sola presenza di codice o pulsanti.
+Le 17 decisioni storiche del 18 ottobre (`docs/roadmap.json`, `17 passi.txt`) sono state rimosse il 30 novembre 2026: non le leggeva nessuna parte di Cora e restano nella cronologia Git. La chiusura dell’episodio PostgreSQL e l’esclusione del monitor semantico restano conservate nello storico. Programmatore e nuove capacità di sincronizzazione/gestione file mantengono il rinvio hardware. Non si dichiara completata un’attività sulla sola presenza di codice o pulsanti.
 
 
 ## Estensione M1/M2 — roadmap con controlli periodici (branch di sviluppo)

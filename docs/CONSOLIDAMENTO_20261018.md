@@ -1,9 +1,9 @@
 # Consolidamento del 18 ottobre 2026
 
-Fonte canonica: [roadmap.json](roadmap.json), importata dalla Home. Rigenerare
-`17 passi.txt` con `python deploy/render_roadmap.py` dopo ogni modifica.
-Lo stesso comando genera la copia `frontend/src/roadmap.generated.json` necessaria
-alle build isolate Docker: i test ne verificano l’uguaglianza con la fonte.
+Documento storico. I 17 passi (`docs/roadmap.json`, `17 passi.txt` e la copia
+`frontend/src/roadmap.generated.json`) sono stati rimossi il 30 novembre 2026: nessuna
+parte di Cora li leggeva e la Home usa `docs/project-status.json`. Restano nella
+cronologia Git.
 Il documento allegato nella chat è stato consultato come fotografia storica;
 il file aggiornato in repository è una nuova versione operativa, senza modificare
 le fonti sincronizzate del progetto.
