@@ -5,6 +5,8 @@ RUN apt-get update \
         libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 \
     && rm -rf /var/lib/apt/lists/*
 # Same idea for pip: the base image can ship a version with known advisories.
+# pip only installs the locked dependencies at build time; no Cora process uses
+# it, so every final image uninstalls it (with the setuptools parts it vendors).
 COPY requirements-build.lock /tmp/requirements-build.lock
 RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements-build.lock && rm /tmp/requirements-build.lock
 
@@ -12,7 +14,8 @@ FROM python-runtime AS api
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements-deploy.lock ./
-RUN pip install --no-cache-dir --require-hashes -r requirements-deploy.lock
+RUN pip install --no-cache-dir --require-hashes -r requirements-deploy.lock \
+    && pip uninstall --yes pip
 COPY . .
 ARG CORA_GIT_COMMIT=
 RUN printf '%s' "$CORA_GIT_COMMIT" > /app/.cora-revision
@@ -28,7 +31,12 @@ FROM api AS api-audio-cpu
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 COPY requirements-deploy-audio.lock ./
-RUN pip install --no-cache-dir --require-hashes -r requirements-deploy-audio.lock
+# The api stage removed pip: bring it back from the offline bundled wheel, move it
+# to the locked version, install the audio dependencies and remove it again.
+RUN python -m ensurepip --default-pip \
+    && python -m pip install --no-cache-dir --require-hashes -r /app/requirements-build.lock \
+    && python -m pip install --no-cache-dir --require-hashes -r requirements-deploy-audio.lock \
+    && python -m pip uninstall --yes pip
 USER cora
 
 # Optional personal terminal: no application data, Docker socket, or host shell.
@@ -36,7 +44,8 @@ FROM python-runtime AS terminal
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY terminal_service/requirements.lock ./requirements.lock
-RUN pip install --no-cache-dir --require-hashes -r requirements.lock && useradd --uid 10001 --create-home terminal
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock && pip uninstall --yes pip \
+    && useradd --uid 10001 --create-home terminal
 COPY terminal_service/ ./terminal_service/
 RUN chmod -R a+rX /app
 USER terminal
