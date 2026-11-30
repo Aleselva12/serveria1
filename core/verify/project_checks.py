@@ -107,8 +107,14 @@ _PROBES = {
     "worker_contract": project_contracts.worker_contract,
     "immich_e2e": lambda: _service_http("immich"),
     "nextcloud_e2e": lambda: _service_http("nextcloud"),
+    "terminal_e2e": lambda: _terminal(),
 }
 assert set(_PROBES) == set(CHECKS), "Automatic catalog and probe implementations differ"
+
+
+def _terminal():
+    from core.additional_verifications import terminal_health
+    return terminal_health()
 
 
 def _service_http(identifier):

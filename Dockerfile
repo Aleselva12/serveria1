@@ -40,6 +40,9 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.lock && useradd 
 COPY terminal_service/ ./terminal_service/
 RUN chmod -R a+rX /app
 USER terminal
+# Credential-free SSH handshake (host key + password offered), cached 60 s by the service.
+HEALTHCHECK --interval=5m --timeout=20s --start-period=60s --start-interval=10s --retries=2 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8022/terminal/health', timeout=18)"]
 CMD ["python", "-m", "uvicorn", "terminal_service.app:app", "--host", "0.0.0.0", "--port", "8022", "--workers", "1", "--no-proxy-headers", "--no-access-log", "--ws-max-size", "16384", "--ws-max-queue", "8"]
 
 FROM node:26-bookworm-slim AS frontend
