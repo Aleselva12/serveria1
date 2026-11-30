@@ -173,7 +173,20 @@ def create_run(draft_id, version, mode, run_input, bindings, root=None, draft_ro
     return record
 
 
-def cancel_run(run_id, root=None):
+def withdraw_approval(approval_id):
+    """Reject a cancelled run's pending confirmation, exactly like the owner's "Rifiuta".
+
+    Nothing is executed. A request already approved, rejected or expired raises and stays as it is.
+    """
+    if approval_id.startswith("calendar:"):
+        from core.domain.calendar import resolve_proposal
+        resolve_proposal(approval_id[9:], False)
+    else:
+        from core.governance import resolve
+        resolve(approval_id, False, "automazione annullata")
+
+
+def cancel_run(run_id, root=None, withdraw=withdraw_approval):
     with _LOCK:
         run = get_run(run_id, root)
         if run["status"] not in ACTIVE:
@@ -184,7 +197,15 @@ def cancel_run(run_id, root=None):
         run.update(status="cancelled", finished_at=engine.now(), error="Esecuzione annullata dall’utente.")
         for state in run["nodes"].values():
             if state["status"] == "waiting_approval":
-                state.update(status="cancelled", note="La richiesta in Attività resta da gestire: annullare l’esecuzione non la ritira.")
+                # Before: the request stayed in Attività and could still be approved there.
+                try:
+                    if not state.get("approval_id"):
+                        raise LookupError("missing approval id")
+                    withdraw(state["approval_id"])
+                    note = "Richiesta in Attività ritirata con l’annullamento."
+                except Exception:
+                    note = "Richiesta in Attività non ritirata (già gestita, scaduta o non raggiungibile): controllala in Attività."
+                state.update(status="cancelled", note=note)
         _write(run, root)
         return run
 
