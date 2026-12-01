@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "R1.1",
+      "title": "Continuità Debian",
+      "method": "host",
+      "environment": "Host Debian attivo, inventario dei servizi e cronologia operativa",
+      "criterion": "Inventario dei servizi Debian e serie di esiti datati; prova del percorso Cora per un intervallo concordato e durante l’assenza del worker esterno. Allegare release, host e intervallo.",
+      "nodes": [
+        "R1.1",
+        "R1.1.p1",
+        "R1.1.p1.m2",
+        "R1.1.p1.m3",
+        "R1.1.p3",
+        "R1.1.p3.m1"
+      ]
+    },
+    {
+      "id": "R1.1.p3.m2",
+      "title": "Accesso e rete privata",
+      "method": "host",
+      "environment": "Due dispositivi di prova e un’identità senza accesso",
+      "criterion": "Collaudo di collegamento con due dispositivi di prova: identità effettiva, policy attesa, raggiungibilità consentita e accesso rifiutato per l’identità di test priva di permesso.",
+      "nodes": [
+        "R1.1.p3.m2",
+        "R1.3.p2.m2",
+        "R6.1",
+        "R6.1.p1.m2"
+      ]
+    },
+    {
+      "id": "R1.2.p1",
+      "title": "Capacità delle GPU",
+      "method": "host",
+      "environment": "Macchina con la GPU indicata nel nodo, modello fissato e contatori VRAM",
+      "criterion": "Eseguire inferenza su ciascuna GPU pertinente con modello e profilo fissati; registrare configurazione, memoria di picco, esito e durata con input campione ripetibile.",
+      "nodes": [
+        "R1.2.p1",
+        "R1.2.p1.m1",
+        "R1.2.p1.m2",
+        "R1.2.p3",
+        "R1.2.p3.m2",
+        "R1.3.p1",
+        "R1.3.p1.m1",
+        "R3.2.p1.m2",
+        "worker.p3.m1"
+      ]
+    },
+    {
+      "id": "R2.1.p2",
+      "title": "Anagrafiche applicative",
+      "method": "integration",
+      "environment": "Copia sacrificabile del database clienti o articoli",
+      "criterion": "Usare una copia di collaudo dello schema clienti; verificare creazione, riconciliazione di due anagrafiche campione e vincoli contro duplicati.",
+      "nodes": [
+        "R2.1.p2",
+        "R2.1.p2.m1",
+        "R2.1.p2.m2"
+      ]
+    },
+    {
+      "id": "R2.1.p3",
+      "title": "Inventario e integrità del dato",
+      "method": "integration",
+      "environment": "Database di collaudo, inventario dei servizi e copia locale di un file di prova",
+      "criterion": "Verificare collocazione e persistenza per servizio su copia di collaudo; confrontare schema, inventario e checksum dopo rilettura o ripristino di un campione.",
+      "nodes": [
+        "R2.1.p3",
+        "R2.1.p3.m2",
+        "R2.2.p2"
+      ]
+    },
+    {
+      "id": "R3.1.p1.m2",
+      "title": "Inferenza sul modello assegnato",
+      "method": "host",
+      "environment": "Modello effettivo e worker di prova",
+      "criterion": "Inviare un prompt campione al modello effettivamente assegnato e raccogliere modello, worker, risultato e latenza dalla traccia della stessa release.",
+      "nodes": [
+        "R3.1.p1.m2"
+      ]
+    },
+    {
+      "id": "R3.1.p3.m2",
+      "title": "Ricerca semantica",
+      "method": "integration",
+      "environment": "Corpus etichettato e PostgreSQL con pgvector",
+      "criterion": "Indicizzare un corpus etichettato nel database di collaudo e misurare se query note recuperano i documenti pertinenti, con e senza filtro d’ambito.",
+      "nodes": [
+        "R3.1.p3.m2"
+      ]
+    },
+    {
+      "id": "R3.2.p2",
+      "title": "Qualità e confronto di release",
+      "method": "release",
+      "environment": "Due build, modello fissato, corpus e soglie concordate",
+      "criterion": "Preparare richieste versionate, risultato atteso e soglie concordate; ripeterle con configurazione invariata e confrontare qualità, errori e latenza tra due release.",
+      "nodes": [
+        "R3.2.p2",
+        "R3.2.p2.m1",
+        "R3.2.p2.m2",
+        "T10.p3",
+        "T10.p3.m2"
+      ]
+    },
+    {
+      "id": "R4.2.p3.m2",
+      "title": "Compatibilità build",
+      "method": "release",
+      "environment": "Artefatti CI della stessa revisione per i target dichiarati",
+      "criterion": "Collegare i riscontri CI già censiti alla matrice dei target supportati. Run Sandy Bridge 46285832622 e CI backend/frontend 46285832548 su cee534c, riportati nell’audit. La build locale verifica un solo target.",
+      "nodes": [
+        "R4.2.p3.m2"
+      ]
+    },
+    {
+      "id": "R5.2.p2.m2",
+      "title": "Collaudo Debian",
+      "method": "release",
+      "environment": "Registro Salute del server per il commit installato",
+      "criterion": "Collegare il collaudo Debian del 29/11/2026 alle 18:01 su cee534c, riportato nell’audit: 97 controlli, 88 pass, 2 avvisi, 4 sconosciuti, 2 saltati, 1 fallito. Ripetere sulla release della patch.",
+      "nodes": [
+        "R5.2.p2.m2"
+      ]
+    },
+    {
+      "id": "R5.2.p3.m1",
+      "title": "Aggiornamento delle app gestite",
+      "method": "integration",
+      "environment": "Istanze sacrificabili di Immich e Nextcloud con copie di prova",
+      "criterion": "Usare istanze di collaudo Immich e Nextcloud in base al nodo; registrare versione iniziale, backup valido, approvazione, versione finale e test funzionale dopo l’aggiornamento.",
+      "nodes": [
+        "R5.2.p3.m1",
+        "immich.p3",
+        "immich.p3.m1",
+        "immich.p3.m2"
+      ]
+    },
+    {
+      "id": "R6.2.p2.m2",
+      "title": "Revoca e audit",
+      "method": "integration",
+      "environment": "Due sessioni e risorse di collaudo, con log a disposizione",
+      "criterion": "Configurare un utente di collaudo con permesso su file, database o dispositivo; documentare il primo accesso, la revoca, il nuovo rifiuto e le rispettive tracce d’audit.",
+      "nodes": [
+        "R6.2.p2.m2",
+        "R6.2.p3",
+        "R6.2.p3.m2"
+      ]
+    },
+    {
+      "id": "T1.p2.m2",
+      "title": "Deleghe ed escalation",
+      "method": "integration",
+      "environment": "Delegato di collaudo configurato per generare un errore",
+      "criterion": "Forzare il fallimento di una delega in staging; verificare esito visibile e tracciabilità fino all’escalation, con causa, responsabile e identificativo del run.",
+      "nodes": [
+        "T1.p2.m2",
+        "T2.p3.m2"
+      ]
+    },
+    {
+      "id": "T4.p3",
+      "title": "Tentativi ed esiti incerti",
+      "method": "integration",
+      "environment": "PostgreSQL temporaneo e un effetto fittizio con contatore",
+      "criterion": "Su PostgreSQL temporaneo con effetto esterno fittizio, spostare il processo nei punti di interruzione e contare gli effetti dopo il retry; lo stato incerto deve rimanere in attesa di riconciliazione.",
+      "nodes": [
+        "T4.p3",
+        "T4.p3.m1",
+        "T4.p3.m2"
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "Interfaccia Cora e memoria",
+      "method": "browser",
+      "environment": "Browser desktop e mobile con una memoria di collaudo",
+      "criterion": "Aprire la stessa release da browser con profilo di prova; completare navigazione e gestione Memoria con un record campione, poi ripetere su schermo mobile.",
+      "nodes": [
+        "T12",
+        "T12.p2.m2"
+      ]
+    },
+    {
+      "id": "T12.p3.m1",
+      "title": "Consegna notifiche",
+      "method": "browser",
+      "environment": "Telefono con installazione PWA, consenso e accesso al registro del singolo evento",
+      "criterion": "Installare la PWA su un telefono di collaudo, consentire le notifiche e registrare evento, orario previsto e orario effettivo con app in primo piano e in background.",
+      "nodes": [
+        "T12.p3.m1",
+        "C1c.m1",
+        "C1c.m2"
+      ]
+    },
+    {
+      "id": "T12.p3.m2",
+      "title": "Avanzamento aggiornamento",
+      "method": "browser",
+      "environment": "Browser e updater di collaudo",
+      "criterion": "Usare la pagina Aggiorna Cora contro updater di collaudo; controllare conferma, transizioni, avanzamento ed esito visibili anche dopo il ricaricamento.",
+      "nodes": [
+        "T12.p3.m2"
+      ]
+    },
+    {
+      "id": "T13.p1.m1",
+      "title": "Editor di automazioni",
+      "method": "browser",
+      "environment": "Browser e flusso di prova mantenuto disabilitato",
+      "criterion": "Nell’editor browser salvare un’automazione disabilitata di collaudo, riaprirla, modificare i campi e verificare validazioni e stato persistito.",
+      "nodes": [
+        "T13.p1.m1"
+      ]
+    },
+    {
+      "id": "A2.p2.m1",
+      "title": "Riapertura e rimozione chat",
+      "method": "integration",
+      "environment": "Due sessioni di collaudo e PostgreSQL temporaneo",
+      "criterion": "Su PostgreSQL temporaneo, salvare una conversazione, cercarla da un nuovo processo, poi provare rimozione autorizzata, rifiuto per un secondo utente e rilettura finale.",
+      "nodes": [
+        "A2.p2.m1",
+        "A2.p3",
+        "A2.p3.m2"
+      ]
+    },
+    {
+      "id": "C1a.m1",
+      "title": "Da frase a proposta calendario",
+      "method": "integration",
+      "environment": "Modello e calendario di collaudo, fuso e orari di riferimento",
+      "criterion": "Con modello di collaudo e frasi ripetibili confrontare data, ora, fuso e testo della proposta; verificare che una proposta non confermata resti priva di effetti.",
+      "nodes": [
+        "C1a.m1"
+      ]
+    },
+    {
+      "id": "C3.p1.m1",
+      "title": "Audio da desktop e telefono",
+      "method": "browser",
+      "environment": "File audio sintetico e browser desktop e mobile",
+      "criterion": "Registrare o caricare un breve audio di prova su browser desktop e telefono; confrontare file acquisito e trascritto e verificare la gestione del permesso microfono negato.",
+      "nodes": [
+        "C3.p1.m1"
+      ]
+    },
+    {
+      "id": "C3.p1.m2",
+      "title": "Dall’audio alla proposta",
+      "method": "integration",
+      "environment": "Audio di prova con metadati noti e scheda cliente fittizia",
+      "criterion": "Usare un audio autorizzato di prova con data e parlanti noti, poi riscontrare metadati, riepilogo strutturato, cliente fittizio e azioni mantenute in proposta.",
+      "nodes": [
+        "C3.p1.m2",
+        "C3.p3",
+        "C3.p3.m1",
+        "C3.p3.m2"
+      ]
+    },
+    {
+      "id": "immich.p1",
+      "title": "Archivio originali Immich",
+      "method": "integration",
+      "environment": "Istanza Immich di prova, utente dedicato e foto con hash noto",
+      "criterion": "Importare una foto campione in Immich di collaudo e rileggere l’originale via interfaccia prevista; confrontare checksum e conteggio degli originali.",
+      "nodes": [
+        "immich.p1",
+        "immich.p1.m1"
+      ]
+    },
+    {
+      "id": "immich.p1.m2",
+      "title": "Caricamento mobile Immich",
+      "method": "browser",
+      "environment": "Telefono e istanza Immich di collaudo",
+      "criterion": "Da un telefono di prova caricare e recuperare una foto campione nell’istanza Immich di collaudo, registrando versione, account e integrità del file.",
+      "nodes": [
+        "immich.p1.m2"
+      ]
+    },
+    {
+      "id": "nextcloud.p1",
+      "title": "File e condivisione Nextcloud",
+      "method": "browser",
+      "environment": "Due utenti di collaudo, file sacrificabile, endpoint mobile e desktop",
+      "criterion": "Con due account di collaudo e un file campione, provare lettura e condivisione da telefono e desktop e verificare scadenza o revoca secondo policy.",
+      "nodes": [
+        "nextcloud.p1",
+        "nextcloud.p1.m1",
+        "nextcloud.p1.m2"
+      ]
+    },
+    {
+      "id": "nextcloud.p2",
+      "title": "Sincronizzazione e conflitti Nextcloud",
+      "method": "integration",
+      "environment": "Due client di collaudo, file con versione nota e pagina File di Cora",
+      "criterion": "Sincronizzare un file di prova su due client, causare una modifica concorrente, controllare conflitto e convergenza; aprire lo stesso file dalla pagina File di Cora.",
+      "nodes": [
+        "nextcloud.p2",
+        "nextcloud.p2.m1",
+        "nextcloud.p2.m2"
+      ]
+    },
+    {
+      "id": "magazzino.p1",
+      "title": "Movimenti e import Magazzino",
+      "method": "integration",
+      "environment": "Istanza di prova e un foglio Excel con esiti attesi",
+      "criterion": "Nell’istanza Magazzino di collaudo importare un Excel campione contenente articoli, movimenti, duplicati e campi mancanti; confrontare disponibilità e scarti con i valori attesi.",
+      "nodes": [
+        "magazzino.p1",
+        "magazzino.p1.m1",
+        "magazzino.p1.m2",
+        "magazzino.p2",
+        "magazzino.p2.m1",
+        "magazzino.p2.m2"
+      ]
+    },
+    {
+      "id": "D4.p1.m1",
+      "title": "Prezzi del preventivo",
+      "method": "integration",
+      "environment": "Listino e revisione campione con totali calcolati a mano",
+      "criterion": "Generare un preventivo con listino e revisione campione; verificare provenienza dei prezzi, totale e determinismo dopo la rilettura del catalogo.",
+      "nodes": [
+        "D4.p1.m1",
+        "D4.p1.m2"
+      ]
+    },
+    {
+      "id": "D5",
+      "title": "Navigazione Atlante",
+      "method": "browser",
+      "environment": "Browser desktop e mobile sulla stessa build",
+      "criterion": "Dalla Home, su PC e telefono, aprire la pianta della stessa release, seguire stella e nodo fino alla prova e verificare la navigazione inversa.",
+      "nodes": [
+        "D5"
+      ]
+    },
+    {
+      "id": "D5.p3",
+      "title": "Storia e provenienza Atlante",
+      "method": "release",
+      "environment": "Due revisioni e prove con almeno due provenienze attribuibili",
+      "criterion": "Provare su due revisioni la storia del nodo, i problemi con proprietario e le prove con provenienze diverse. Verificare che UI ed export conservino date e commit di ciascuna fonte.",
+      "nodes": [
+        "D5.p3",
+        "D5.p3.m1",
+        "D5.p3.m2"
+      ]
+    }
+  ]
+}
