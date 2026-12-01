@@ -2,7 +2,7 @@ FROM python:3.12-slim-bookworm AS python-runtime
 # Apply Debian fixes even when the upstream Python image has not been rebuilt yet.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade \
-        libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 \
+        libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 # Same idea for pip: the base image can ship a version with known advisories.
 # pip only installs the locked dependencies at build time; no Cora process uses
