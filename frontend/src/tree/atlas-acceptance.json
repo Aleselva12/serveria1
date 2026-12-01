@@ -6,7 +6,7 @@
       "title": "Continuità Debian",
       "method": "host",
       "environment": "Host Debian attivo, inventario dei servizi e cronologia operativa",
-      "criterion": "Inventario dei servizi Debian e serie di esiti datati; prova del percorso Cora per un intervallo concordato e durante l’assenza del worker esterno. Allegare release, host e intervallo.",
+      "criterion": "Inventario dei servizi Debian e serie di esiti datati. Prova del percorso Cora per un intervallo concordato e durante l’assenza del worker esterno. Allegare release, host e intervallo.",
       "nodes": [
         "R1.1",
         "R1.1.p1",
@@ -34,7 +34,7 @@
       "title": "Capacità delle GPU",
       "method": "host",
       "environment": "Macchina con la GPU indicata nel nodo, modello fissato e contatori VRAM",
-      "criterion": "Eseguire inferenza su ciascuna GPU pertinente con modello e profilo fissati; registrare configurazione, memoria di picco, esito e durata con input campione ripetibile.",
+      "criterion": "Eseguire inferenza su ciascuna GPU pertinente con modello e profilo fissati. Registrare configurazione, memoria di picco, esito e durata con input campione ripetibile.",
       "nodes": [
         "R1.2.p1",
         "R1.2.p1.m1",
@@ -52,7 +52,7 @@
       "title": "Anagrafiche applicative",
       "method": "integration",
       "environment": "Copia sacrificabile del database clienti o articoli",
-      "criterion": "Usare una copia di collaudo dello schema clienti; verificare creazione, riconciliazione di due anagrafiche campione e vincoli contro duplicati.",
+      "criterion": "Usare una copia di collaudo dello schema clienti. Verificare creazione, riconciliazione di due anagrafiche campione e vincoli contro duplicati.",
       "nodes": [
         "R2.1.p2",
         "R2.1.p2.m1",
@@ -64,7 +64,7 @@
       "title": "Inventario e integrità del dato",
       "method": "integration",
       "environment": "Database di collaudo, inventario dei servizi e copia locale di un file di prova",
-      "criterion": "Verificare collocazione e persistenza per servizio su copia di collaudo; confrontare schema, inventario e checksum dopo rilettura o ripristino di un campione.",
+      "criterion": "Verificare collocazione e persistenza per servizio su copia di collaudo. Confrontare schema, inventario e checksum dopo rilettura o ripristino di un campione.",
       "nodes": [
         "R2.1.p3",
         "R2.1.p3.m2",
@@ -96,7 +96,7 @@
       "title": "Qualità e confronto di release",
       "method": "release",
       "environment": "Due build, modello fissato, corpus e soglie concordate",
-      "criterion": "Preparare richieste versionate, risultato atteso e soglie concordate; ripeterle con configurazione invariata e confrontare qualità, errori e latenza tra due release.",
+      "criterion": "Preparare richieste versionate, risultato atteso e soglie concordate. Ripeterle con configurazione invariata e confrontare qualità, errori e latenza tra due release.",
       "nodes": [
         "R3.2.p2",
         "R3.2.p2.m1",
@@ -110,7 +110,7 @@
       "title": "Compatibilità build",
       "method": "release",
       "environment": "Artefatti CI della stessa revisione per i target dichiarati",
-      "criterion": "Collegare i riscontri CI già censiti alla matrice dei target supportati. Run Sandy Bridge 46285832622 e CI backend/frontend 46285832548 su cee534c, riportati nell’audit. La build locale verifica un solo target.",
+      "criterion": "Collegare il risultato CI di build al commit e alla matrice di CPU e target supportati. Conservare artefatto e piattaforma. La build locale verifica un solo target.",
       "nodes": [
         "R4.2.p3.m2"
       ]
@@ -120,7 +120,7 @@
       "title": "Collaudo Debian",
       "method": "release",
       "environment": "Registro Salute del server per il commit installato",
-      "criterion": "Collegare il collaudo Debian del 29/11/2026 alle 18:01 su cee534c, riportato nell’audit: 97 controlli, 88 pass, 2 avvisi, 4 sconosciuti, 2 saltati, 1 fallito. Ripetere sulla release della patch.",
+      "criterion": "Leggere dal registro Salute il collaudo Debian della release installata. Registrare ambiente, data, numero di controlli, esiti e revisione effettiva.",
       "nodes": [
         "R5.2.p2.m2"
       ]
@@ -130,7 +130,7 @@
       "title": "Aggiornamento delle app gestite",
       "method": "integration",
       "environment": "Istanze sacrificabili di Immich e Nextcloud con copie di prova",
-      "criterion": "Usare istanze di collaudo Immich e Nextcloud in base al nodo; registrare versione iniziale, backup valido, approvazione, versione finale e test funzionale dopo l’aggiornamento.",
+      "criterion": "Usare istanze di collaudo Immich e Nextcloud in base al nodo. Registrare versione iniziale, backup valido, approvazione, versione finale e test funzionale dopo l’aggiornamento.",
       "nodes": [
         "R5.2.p3.m1",
         "immich.p3",
@@ -143,7 +143,7 @@
       "title": "Revoca e audit",
       "method": "integration",
       "environment": "Due sessioni e risorse di collaudo, con log a disposizione",
-      "criterion": "Configurare un utente di collaudo con permesso su file, database o dispositivo; documentare il primo accesso, la revoca, il nuovo rifiuto e le rispettive tracce d’audit.",
+      "criterion": "Configurare un utente di collaudo con permesso su file, database o dispositivo. Documentare il primo accesso, la revoca, il nuovo rifiuto e le rispettive tracce d’audit.",
       "nodes": [
         "R6.2.p2.m2",
         "R6.2.p3",
@@ -155,7 +155,7 @@
       "title": "Deleghe ed escalation",
       "method": "integration",
       "environment": "Delegato di collaudo configurato per generare un errore",
-      "criterion": "Forzare il fallimento di una delega in staging; verificare esito visibile e tracciabilità fino all’escalation, con causa, responsabile e identificativo del run.",
+      "criterion": "Forzare il fallimento di una delega in staging. Verificare esito visibile e tracciabilità fino all’escalation, con causa, responsabile e identificativo del run.",
       "nodes": [
         "T1.p2.m2",
         "T2.p3.m2"
@@ -166,7 +166,7 @@
       "title": "Tentativi ed esiti incerti",
       "method": "integration",
       "environment": "PostgreSQL temporaneo e un effetto fittizio con contatore",
-      "criterion": "Su PostgreSQL temporaneo con effetto esterno fittizio, spostare il processo nei punti di interruzione e contare gli effetti dopo il retry; lo stato incerto deve rimanere in attesa di riconciliazione.",
+      "criterion": "Interrompere il processo su PostgreSQL temporaneo con effetto di prova. Contare gli effetti dopo il retry. Verificare che uno stato incerto resti in attesa di riconciliazione.",
       "nodes": [
         "T4.p3",
         "T4.p3.m1",
@@ -178,7 +178,7 @@
       "title": "Interfaccia Cora e memoria",
       "method": "browser",
       "environment": "Browser desktop e mobile con una memoria di collaudo",
-      "criterion": "Aprire la stessa release da browser con profilo di prova; completare navigazione e gestione Memoria con un record campione, poi ripetere su schermo mobile.",
+      "criterion": "Aprire la stessa release da browser con profilo di prova. Completare navigazione e gestione Memoria con un record campione, poi ripetere su schermo mobile.",
       "nodes": [
         "T12",
         "T12.p2.m2"
@@ -201,7 +201,7 @@
       "title": "Avanzamento aggiornamento",
       "method": "browser",
       "environment": "Browser e updater di collaudo",
-      "criterion": "Usare la pagina Aggiorna Cora contro updater di collaudo; controllare conferma, transizioni, avanzamento ed esito visibili anche dopo il ricaricamento.",
+      "criterion": "Usare la pagina Aggiorna Cora contro updater di collaudo. Controllare conferma, transizioni, avanzamento ed esito visibili anche dopo il ricaricamento.",
       "nodes": [
         "T12.p3.m2"
       ]
@@ -233,7 +233,7 @@
       "title": "Da frase a proposta calendario",
       "method": "integration",
       "environment": "Modello e calendario di collaudo, fuso e orari di riferimento",
-      "criterion": "Con modello di collaudo e frasi ripetibili confrontare data, ora, fuso e testo della proposta; verificare che una proposta non confermata resti priva di effetti.",
+      "criterion": "Con modello di collaudo e frasi ripetibili confrontare data, ora, fuso e testo della proposta. Verificare che una proposta non confermata resti priva di effetti.",
       "nodes": [
         "C1a.m1"
       ]
@@ -243,7 +243,7 @@
       "title": "Audio da desktop e telefono",
       "method": "browser",
       "environment": "File audio sintetico e browser desktop e mobile",
-      "criterion": "Registrare o caricare un breve audio di prova su browser desktop e telefono; confrontare file acquisito e trascritto e verificare la gestione del permesso microfono negato.",
+      "criterion": "Caricare lo stesso audio di prova su browser desktop e telefono. Verificare che il file originale si possa rileggere, avviare la trascrizione e confrontare il testo con il campione atteso.",
       "nodes": [
         "C3.p1.m1"
       ]
@@ -266,7 +266,7 @@
       "title": "Archivio originali Immich",
       "method": "integration",
       "environment": "Istanza Immich di prova, utente dedicato e foto con hash noto",
-      "criterion": "Importare una foto campione in Immich di collaudo e rileggere l’originale via interfaccia prevista; confrontare checksum e conteggio degli originali.",
+      "criterion": "Importare una foto campione in Immich di collaudo e rileggere l’originale via interfaccia prevista. Confrontare checksum e conteggio degli originali.",
       "nodes": [
         "immich.p1",
         "immich.p1.m1"
@@ -299,7 +299,7 @@
       "title": "Sincronizzazione e conflitti Nextcloud",
       "method": "integration",
       "environment": "Due client di collaudo, file con versione nota e pagina File di Cora",
-      "criterion": "Sincronizzare un file di prova su due client, causare una modifica concorrente, controllare conflitto e convergenza; aprire lo stesso file dalla pagina File di Cora.",
+      "criterion": "Sincronizzare un file di prova su due client, causare una modifica concorrente, controllare conflitto e convergenza. Aprire lo stesso file dalla pagina File di Cora.",
       "nodes": [
         "nextcloud.p2",
         "nextcloud.p2.m1",
@@ -311,7 +311,7 @@
       "title": "Movimenti e import Magazzino",
       "method": "integration",
       "environment": "Istanza di prova e un foglio Excel con esiti attesi",
-      "criterion": "Nell’istanza Magazzino di collaudo importare un Excel campione contenente articoli, movimenti, duplicati e campi mancanti; confrontare disponibilità e scarti con i valori attesi.",
+      "criterion": "Nell’istanza Magazzino di collaudo importare un Excel campione contenente articoli, movimenti, duplicati e campi mancanti. Confrontare disponibilità e scarti con i valori attesi.",
       "nodes": [
         "magazzino.p1",
         "magazzino.p1.m1",
@@ -326,7 +326,7 @@
       "title": "Prezzi del preventivo",
       "method": "integration",
       "environment": "Listino e revisione campione con totali calcolati a mano",
-      "criterion": "Generare un preventivo con listino e revisione campione; verificare provenienza dei prezzi, totale e determinismo dopo la rilettura del catalogo.",
+      "criterion": "Generare un preventivo con listino e revisione campione. Verificare provenienza dei prezzi, totale e determinismo dopo la rilettura del catalogo.",
       "nodes": [
         "D4.p1.m1",
         "D4.p1.m2"

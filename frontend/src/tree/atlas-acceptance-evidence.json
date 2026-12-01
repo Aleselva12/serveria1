@@ -45,7 +45,7 @@
         "R5.2.p2.m2"
       ],
       "completed": [],
-      "scope": "Eseguito sulla revisione attiva. 116 controlli registrati: 107 superati, 1 avvisi, 2 indeterminati, 5 saltati e 1 fallito (calendar_auth_regression).",
+      "scope": "Eseguito sulla revisione attiva con 116 controlli. 107 superati, 1 avvisi, 2 indeterminati, 5 saltati e 1 fallito (calendar_auth_regression).",
       "link": "#system/salute"
     },
     {
@@ -61,6 +61,18 @@
       ],
       "completed": [],
       "scope": "Immich e Nextcloud rispondono ai controlli HTTP. È stata riscontrata l’immagine attiva di Immich. Restano aperti backup e aggiornamento completi con prova funzionale dopo il cambio di versione."
+    },
+    {
+      "kind": "Preflight Nextcloud",
+      "at": "2026-12-01T17:13:03.030302+00:00",
+      "environment": "debian-api",
+      "revision": "a1ef790d66d522f99df6a610a2193b54f85769d5",
+      "result": "pass",
+      "nodes": [
+        "nextcloud.p1"
+      ],
+      "completed": [],
+      "scope": "L’endpoint dell’istanza attiva risponde al controllo HTTP. Restano da verificare lettura e condivisione di file con utenti di collaudo."
     },
     {
       "kind": "CI build",
@@ -213,6 +225,34 @@
       "scope": "Bridge Nextcloud verificato con stato fittizio, backup nuovo richiesto e verifica finale dopo l’aggiornamento. Prova reale di aggiornamento di entrambe le app ancora aperta."
     },
     {
+      "kind": "Delega PostgreSQL",
+      "at": "2026-12-01T17:36:28.197364+00:00",
+      "environment": "Runtime PostgreSQL temporaneo · delegato fittizio",
+      "revision": "339cb7c7de57f1debbe9876b5164cb9d3b077e67",
+      "result": "pass",
+      "nodes": [
+        "T1.p2.m2",
+        "T2.p3.m2"
+      ],
+      "completed": [
+        "T2.p3.m2"
+      ],
+      "scope": "Delegato indisponibile, esecuzione figlia fallita e motivo correlato all’esecuzione madre. Rimane da provare un caso di escalation fino all’intervento del responsabile."
+    },
+    {
+      "kind": "Preventivi PDF",
+      "at": "2026-12-01T17:36:28.197364+00:00",
+      "environment": "Fixture documentale · prodotti e prezzi fittizi",
+      "revision": "339cb7c7de57f1debbe9876b5164cb9d3b077e67",
+      "result": "pass",
+      "nodes": [
+        "D4.p1.m1",
+        "D4.p1.m2"
+      ],
+      "completed": [],
+      "scope": "Due PDF con prezzi espliciti, identificativi distinti, imponibile, IVA e totali attesi. Fonte autorevole del listino e tracciabilità delle sue revisioni da verificare."
+    },
+    {
       "kind": "Chromium",
       "at": "2026-12-01T17:23:17.451Z",
       "environment": "Chromium isolato · backend fittizio",
@@ -295,6 +335,21 @@
       "scope": "La ricerca per titolo è verificata nel browser, con maiuscole e rimozione dei risultati estranei. La persistenza della conversazione ha una prova PostgreSQL separata."
     },
     {
+      "kind": "Confronto Git",
+      "at": "2026-12-01T17:39:10.319128+00:00",
+      "environment": "Snapshot Atlante · due revisioni versionate",
+      "revision": "339cb7c7de57f1debbe9876b5164cb9d3b077e67",
+      "result": "pass",
+      "nodes": [
+        "D5.p3",
+        "D5.p3.m1",
+        "D5.p3.m2"
+      ],
+      "completed": [],
+      "scope": "I 19 problemi V3 conservano ID e proprietario valido dal commit cee534c. L’export Chromium verifica a parte la provenienza delle prove di sviluppo.",
+      "link": "https://github.com/Aleselva12/serveria1/blob/339cb7c7de57f1debbe9876b5164cb9d3b077e67/frontend/src/tree/cora-plan.snapshot.json"
+    },
+    {
       "kind": "Integrazione Magazzino",
       "at": "2026-12-01T17:24:52Z",
       "environment": "Magazzino e MySQL temporanei · XLS e XLSX sintetici",
@@ -320,7 +375,7 @@
         "magazzino.p2.m1",
         "magazzino.p2.m2"
       ],
-      "scope": "Anagrafiche, disponibilità e movimenti, ordini e import Excel. Verificati anteprima prima della scrittura, obbligatorietà dei campi, righe e import ripetuto. Il caso SQL clienti è verificato nel Magazzino, con integrazione tra anagrafiche di servizi diversi ancora aperta."
+      "scope": "Anagrafiche, disponibilità e movimenti, ordini e import Excel. Verificati anteprima, campi obbligatori e import ripetuto in test_web_e2e.py e test_color_orders_e2e.py. Resta da provare la riconciliazione tra servizi diversi."
     },
     {
       "kind": "Integrazione Immich",
