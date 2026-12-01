@@ -38,6 +38,7 @@ let code=compile(read("../src/tree/TreeHome.tsx"))
  .replace(/import \{ closure \} from .*?;/,"const closure={};")
  .replace(/import atlasEvidence from .*?;/,`const atlasEvidence=${read("../src/tree/atlas-evidence.json")};`)
  .replace(/import acceptancePlan from .*?;/,`const acceptancePlan=${read("../src/tree/atlas-acceptance.json")};`)
+ .replace(/import acceptanceEvidence from .*?;/,`const acceptanceEvidence=${read("../src/tree/atlas-acceptance-evidence.json")};`)
  .replace(/import NodeVerificationPanel from .*?;/,"const NodeVerificationPanel=props=>{globalThis.__verificationOnResults=props.onResults;return null;};")
  .replace(/import HealthTimeline from .*?;/,"const HealthTimeline=()=>null;")
  .replace(/import Constellation from .*?;/,"const Constellation=props=>{globalThis.__constellation=props;return null;};")
@@ -121,6 +122,7 @@ test("the filtered map, list and export share the same catalog counts",async()=>
   assert.equal(exported.source,"frontend/src/tree/cora-plan.snapshot.json");
   assert.deepEqual(exported.atlas,globalThis.__treePlan.v3);
   assert.deepEqual(exported.acceptancePlan,JSON.parse(read("../src/tree/atlas-acceptance.json")));
+  assert.deepEqual(exported.acceptanceEvidence,JSON.parse(read("../src/tree/atlas-acceptance-evidence.json")));
   assert.deepEqual(exported.verification.developmentEvidence.D5,JSON.parse(read("../src/tree/atlas-evidence.json")));
  }finally{
   if(r)await act(async()=>r.unmount());

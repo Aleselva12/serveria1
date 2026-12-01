@@ -125,6 +125,18 @@ diretto, anche quando hanno prove storiche o verifiche nei sottoelementi.
 `atlas` esporta responsabilità e criticità della snapshot V3. Le prove
 CodeAtlas di sviluppo sono in `verification.developmentEvidence`.
 
+## Protocolli di collaudo
+
+`atlas-acceptance.json` raccoglie i criteri dei nodi scelti per il secondo giro di prove. `atlas-acceptance-evidence.json` conserva gli esiti per singolo nodo con ambito, data, ambiente e revisione. Nel dettaglio del nodo e nell’export questi riscontri sono consultabili accanto al registro Salute. Possono riferirsi a fixture o a release storiche e hanno un esito proprio.
+
+Per ripetere i flussi Chromium, con una build Vite in `dist` e la versione corrispondente di Playwright Core e Chromium, eseguire dalla cartella `frontend`:
+
+```bash
+node tests/browser/atlante.cjs dist
+```
+
+Il test usa una fixture HTTP locale per il backend ed emula uno schermo mobile. I casi PostgreSQL sono in `tests/test_atlas_acceptance.py` e usano il database di collaudo della suite del repository.
+
 ## Prima estensione dei controlli
 
 Quattro suite isolate riutilizzano unittest e il runner una tantum: esplorazione file, ciclo di vita file, accesso/confinamento e documenti Word. Undici ulteriori pianeti/lune ricevono associazioni esplicite, includendo le prove già disponibili per bozze MIME e PDF preventivi. Sono controlli sintetici: non certificano account Gmail, NAS, installazione Debian o browser reali. Il risultato compare nel registro condiviso e nella scheda del nodo, senza trasformare una simulazione in verde E2E.

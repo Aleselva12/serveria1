@@ -143,6 +143,7 @@ async function main() {
         await page.locator(".rm2-list").getByRole("button", { name: /CodeAtlas/ }).click();
         await page.getByRole("tab", { name: "Storia" }).click();
         await page.getByText("Test di sviluppo CodeAtlas").waitFor();
+        await page.getByText("RISCONTRI DI COLLAUDO", { exact: false }).waitFor();
         const download = page.waitForEvent("download");
         await page.getByRole("button", { name: "Esporta JSON" }).click();
         const exported = JSON.parse(await readFile(await (await download).path(), "utf8"));
@@ -150,6 +151,7 @@ async function main() {
         assert.ok(exported.view.nodeIds.includes("D5"));
         assert.ok(exported.verification.developmentEvidence.D5.at);
         assert.ok(exported.acceptancePlan.cases.some(item => item.nodes.includes("D5")));
+        assert.ok(exported.acceptanceEvidence.reports.some(item => item.nodes.includes("D5")));
       });
 
       await run(browser, origin, ["T12.p2.m2"], profile, "Inserimento e rilettura Memoria", async (page, state) => {

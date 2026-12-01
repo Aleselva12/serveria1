@@ -1,9 +1,13 @@
 """Validate the remaining Atlas protocols and exercise PostgreSQL with fixtures."""
 import json
 import os
+import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+from urllib.parse import urlparse
 from uuid import uuid4
 
 from pgvector import Vector
@@ -33,6 +37,54 @@ class AtlasAcceptanceCatalogTests(unittest.TestCase):
                 counts[case['method']] += 1
         self.assertEqual(counts, {'host': 20, 'integration': 40, 'browser': 13, 'release': 10})
 
+    def test_recorded_evidence_has_scope_identity_and_explicit_outcome(self):
+        tree = Path(__file__).resolve().parents[1] / 'frontend' / 'src' / 'tree'
+        plan = json.loads((tree / 'atlas-acceptance.json').read_text(encoding='utf-8'))
+        evidence = json.loads((tree / 'atlas-acceptance-evidence.json').read_text(encoding='utf-8'))
+        node_ids = {node for case in plan['cases'] for node in case['nodes']}
+        self.assertEqual(evidence['version'], 1)
+        self.assertTrue(evidence['reports'])
+        for report in evidence['reports']:
+            with self.subTest(kind=report['kind'], at=report['at']):
+                self.assertIn(report['result'], ('pass', 'fail', 'inconclusive'))
+                self.assertTrue(report['scope'].strip())
+                self.assertTrue(report['environment'].strip())
+                self.assertIsNotNone(datetime.fromisoformat(report['at']).utcoffset())
+                self.assertRegex(report['revision'], r'^(?:[0-9a-f]{40}|sha256:[0-9a-f]{64})$')
+                self.assertTrue(report['nodes'])
+                self.assertLessEqual(set(report['nodes']), node_ids)
+                self.assertLessEqual(set(report['completed']), set(report['nodes']))
+                if report['result'] != 'pass':
+                    self.assertFalse(report['completed'])
+                if 'link' in report and not report['link'].startswith('#'):
+                    self.assertEqual(urlparse(report['link']).scheme, 'https')
+
+
+class AtlasAcceptanceQuoteTests(unittest.TestCase):
+    def test_explicit_prices_produce_distinct_and_consistent_pdf_revisions(self):
+        from pypdf import PdfReader
+
+        from email_agent import email_tools
+
+        generate = email_tools.generate_quote_pdf.func.__wrapped__
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(email_tools, 'QUOTE_ROOT', Path(folder)), \
+                patch.object(email_tools, '_require_permission'):
+            expected = [(10, 30, 6.6, 36.6), (12.5, 35, 7.7, 42.7)]
+            for revision, (price, subtotal, vat, total) in enumerate(expected, start=1):
+                items = [
+                    {'description': 'Articolo di collaudo', 'quantity': 2, 'unit_price': price},
+                    {'description': 'Accessori di collaudo', 'quantity': 1, 'unit_price': 10},
+                ]
+                result = json.loads(generate(customer_name='Cliente di collaudo', items_json=json.dumps(items),
+                                             quote_number=f'ATLAS-{revision}', filename=f'revisione-{revision}.pdf'))
+                self.assertEqual((result['status'], result['subtotal'], result['vat'], result['total']),
+                                 ('ok', subtotal, vat, total))
+                self.assertEqual(result['items'][0]['unit_price'], price)
+                pdf = PdfReader(result['pdf_path'])
+                self.assertTrue(any(f'ATLAS-{revision}' in page.extract_text() for page in pdf.pages))
+            self.assertEqual(len(list(Path(folder).glob('*.pdf'))), 2)
+
 
 @unittest.skipUnless(os.getenv('CORA_RUNTIME_TEST_DATABASE_URL'), 'Requires disposable PostgreSQL+pgvector')
 class AtlasAcceptancePostgresTests(unittest.TestCase):
@@ -60,6 +112,30 @@ class AtlasAcceptancePostgresTests(unittest.TestCase):
             self.assertGreater(ranked[0]['search_score'], ranked[1]['search_score'])
             self.assertTrue(all('embedding' not in row for row in ranked))
             self.assertIn(wrong_type, {row['id'] for row in search_memories(query)})
+
+    def test_failed_delegation_records_the_child_and_resource_decision(self):
+        from core.infra.event_bus import bus
+        from core.runtime import Runtime
+        from tools import search_agent_tool
+
+        runtime = Runtime()
+        self.addCleanup(runtime.shutdown)
+        unavailable = SimpleNamespace(stream=Mock(side_effect=ConnectionError('fixture unavailable')))
+        with patch('search_agent.search_graph.graph', unavailable):
+            run = runtime.submit('atlas-delegation-' + uuid4().hex,
+                                 lambda _: search_agent_tool.invoke({'query': 'Documento di collaudo'}))
+            self.assertTrue(run.done.wait(5))
+        self.assertEqual(run.status, 'failed')
+        unavailable.stream.assert_called_once()
+        with db_connection() as connection:
+            child, = connection.execute('SELECT id,target,status,error_type FROM runtime_runs WHERE parent_run_id=%s',
+                                        (run.id,)).fetchall()
+        self.assertEqual((child['target'], child['status'], child['error_type']),
+                         ('local_research_agent', 'failed', 'ConnectionError'))
+        events, _ = bus.read(run_id=run.id)
+        decisions = [event for event in events if event['type'] == 'component.finished'
+                     and event['component_run_id'] == str(child['id'])]
+        self.assertEqual([event['payload']['decision'] for event in decisions], ['resource_unavailable'])
 
     def add_memory(self, memory_type, content, embedding, model):
         row = save_memory(memory_type=memory_type, key='atlas-' + uuid4().hex, content=content)

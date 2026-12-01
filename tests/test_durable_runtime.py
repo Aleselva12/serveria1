@@ -233,8 +233,7 @@ class DurablePostgresTests(unittest.TestCase):
         self.assertEqual(get_run(run.id)['result'],{'response':'persisted'})
 
     def test_calendar_proposal_is_an_awaiting_approval_run_with_a_pending_operation(self):
-        from core.calendar_tools import calendar_tools_for
-        tool=next(t for t in calendar_tools_for('supervisor') if t.name=='calendar_create_event')
+        tool = self.calendar_create_fixture('supervisor')
         data=dict(title='Verifica run',start='2026-10-05T10:00:00+02:00',end='2026-10-05T11:00:00+02:00')
         with patch('core.permissions.policy_overrides',return_value={('supervisor','calendar_create_event'):'confirm'}):
             run=self.runtime.submit('calendar-pending',lambda run:{'response':tool.invoke(data)})
@@ -248,9 +247,9 @@ class DurablePostgresTests(unittest.TestCase):
     def test_delegated_proposal_persists_child_result_and_awaiting_approval(self):
         from langchain_core.messages import AIMessage
 
-        from core.calendar_tools import calendar_tools_for
         from tools import _delegate_agent
-        tool=next(t for t in calendar_tools_for('email_quotes_agent') if t.name=='calendar_create_event')
+
+        tool = self.calendar_create_fixture('email_quotes_agent')
         class Graph:
             def stream(self,state,**kwargs):
                 tool.invoke(dict(title='Proposta delegata',start='2026-10-05T12:00:00+02:00',end='2026-10-05T13:00:00+02:00'))
@@ -272,6 +271,13 @@ class DurablePostgresTests(unittest.TestCase):
         pending=next(o for o in operations if o['status']=='pending')
         self.assertEqual(str(pending['run_id']),str(child['id']))
         self.assertEqual(str(pending['root_run_id']),run.id)
+
+    def calendar_create_fixture(self, actor):
+        from core.calendar_tools import calendar_tools_for
+
+        # The factory replaces existing tool objects for this actor in the registry.
+        self.enterContext(patch.dict(executables))
+        return next(tool for tool in calendar_tools_for(actor) if tool.name == 'calendar_create_event')
 
     def test_committed_cancel_is_checked_at_the_effect_boundary(self):
         from core.infra.run_lifecycle import mark_stop
