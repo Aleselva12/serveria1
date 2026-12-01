@@ -8,8 +8,9 @@ import subprocess
 import tarfile
 import tempfile
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from updater.engine import atomic, file_digest
 
@@ -133,6 +134,27 @@ def recover_pending(engine):
         atomic(engine.root/'data-backup-status.json',{'attempted_at':time.time(),'status':'interrupted_services_recovered'})
 
 
+# A backup started in the window [hour, hour + 3h) Europe/Rome. If the server was off
+# for a whole window, the next start comes as soon as the last attempt is 36 h old.
+WINDOW=timedelta(hours=3)
+CATCH_UP=timedelta(hours=36)
+
+
+def due(settings, last_attempt, now=None):
+    """Interval only (default 24 h), or once a night at `hour` when it is configured."""
+    now=now or time.time()
+    interval=max(3600,int(settings.get('interval_seconds',86400)))
+    if now-last_attempt<interval and settings.get('hour') is None: return False
+    if settings.get('hour') is None: return True
+    hour=int(settings['hour'])
+    if not 0<=hour<=23: raise ValueError('Ora del backup ammessa: 0..23.')
+    local=datetime.fromtimestamp(now,ZoneInfo('Europe/Rome'))
+    start=local.replace(hour=hour,minute=0,second=0,microsecond=0)
+    if local<start: start-=timedelta(days=1)
+    if last_attempt>=start.timestamp(): return False
+    return local-start<WINDOW or now-last_attempt>=CATCH_UP.total_seconds()
+
+
 def tick(engine):
     """Called only while holding engine.lock and with no queued/running/recovery job."""
     recover_pending(engine)
@@ -140,8 +162,7 @@ def tick(engine):
     if not settings.get('enabled'): return
     status=engine.root/'data-backup-status.json'
     previous=json.loads(status.read_text()) if status.exists() else {}
-    interval=max(3600,int(settings.get('interval_seconds',86400)))
-    if time.time()-previous.get('attempted_at',0)<interval: return
+    if not due(settings,previous.get('attempted_at',0)): return
     state={'attempted_at':time.time(),'status':'running'}
     atomic(status,state)
     try:
