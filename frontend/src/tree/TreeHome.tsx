@@ -13,6 +13,8 @@ import { homeRoadmap } from "../services/connections";
 import { atlasCounts, checks, isWithoutDirectCheck, type Node } from "./model";
 import { closure } from "./closure";
 import atlasEvidence from "./atlas-evidence.json";
+import acceptancePlan from "./atlas-acceptance.json";
+import acceptanceEvidence from "./atlas-acceptance-evidence.json";
 import NodeVerificationPanel from "./NodeVerificationPanel";
 import HealthTimeline from "./HealthTimeline";
 import Constellation from "./Constellation";
@@ -34,6 +36,7 @@ const scopedIssues=(id:string)=>[byId.get(id),...descendants(id)].filter((n):n i
 const stars=nodes.filter(n=>n.classification==="star");
 const catalogCounts=atlasCounts(nodes,checks);
 const noDirectChecks=nodes.filter(n=>isWithoutDirectCheck(n,checks));
+const acceptanceByNode=new Map(acceptancePlan.cases.flatMap(item=>item.nodes.map(id=>[id,item] as const)));
 const catalogPath="frontend/src/tree/cora-plan.snapshot.json";
 const rootFor=(n:Node):Node=>{
   let current=n;
@@ -165,6 +168,8 @@ export default function TreeHome(){
       coverage:{withoutDirectCheck:noDirectChecks.map(n=>n.id),visibleWithoutDirectCheck:missingInView.map(n=>n.id),directChecks:checks},
       references:{codeLinks,pageLinks,closure},
       atlas:source.v3||null,
+      acceptancePlan,
+      acceptanceEvidence,
       projectStatus:{updatedAt:homeRoadmap.updatedAt,nextWork:homeRoadmap.nextWork},
       verification:{activeCommit,runtimeCommit:health?.runtimeCommit,verifiedCommit,updatedAt:health?.updatedAt,catalog:healthCatalog,stars:stars.map(n=>({id:n.id,tone:tone(n),checks:checks[n.id]||[]})),latest:health?.latest,developmentEvidence:{D5:atlasEvidence}},
       nodes:source.nodes,
@@ -181,7 +186,9 @@ export default function TreeHome(){
   const directLinks=codeLinks[selected.id]||[];
   const links=directLinks.length?directLinks:codeLinks[root.id]||[];
   const pageLink=pageLinks[selected.id]||pageLinks[root.id];
-  const criterion=closure[selected.id];
+  const acceptanceCase=acceptanceByNode.get(selected.id);
+  const criterion=closure[selected.id]||acceptanceCase?.criterion;
+  const acceptanceReports=acceptanceEvidence.reports.filter(report=>report.nodes.includes(selected.id));
   const goalStars=stars.filter(n=>n.status==="planned"||n.status==="idea");
   const goalRefs=root.roadmapRefs||[];
   const goals=homeRoadmap.goals.filter(g=>goalRefs.includes(g.id));
@@ -299,6 +306,7 @@ export default function TreeHome(){
         <div className="rm2-closure">
           <strong>Criterio di chiusura · {selected.id}</strong>
           <p>{criterion||"Criterio diretto da definire."}</p>
+          {acceptanceCase&&<small>Ambiente di collaudo · {acceptanceCase.environment}</small>}
           {!criterion&&selected.id!==root.id&&closure[root.id]&&<small>Ambito della stella {root.id} · {closure[root.id]}</small>}
         </div>
         {newlyObserved&&<div className="rm2-observation"><CheckCircle2 size={15}/><div>Collaudo E2E attribuibile al commit attivo del Debian.
@@ -363,6 +371,15 @@ export default function TreeHome(){
             </div>;
           })}
           {!mappedChecks.length&&<p className="rm2-test-note">Nessun controllo diretto associato a {selected.id}.</p>}
+          {acceptanceReports.length>0&&<>
+            <div className="rm2-section-head"><Clock3 size={14}/> RISCONTRI DI COLLAUDO <span>{acceptanceReports.length}</span></div>
+            {acceptanceReports.map((report,index)=><div className="rm2-check" key={index}>
+              <div><strong>{report.kind}</strong><span>{report.result==="fail"?"Esito negativo":report.completed.some(id=>id===selected.id)?"Superato nel perimetro":report.result==="inconclusive"?"Indeterminato":"Riscontro parziale"}</span></div>
+              <small>{formatDate(report.at)} · {report.environment} · <code title={report.revision}>{report.revision.startsWith("sha256:")?report.revision.slice(0,19):report.revision.slice(0,12)}</code></small>
+              <small>{report.scope}</small>
+              {report.link&&<a href={report.link}>Fonte del riscontro</a>}
+            </div>)}
+          </>}
           <div className="rm2-section-head"><GitBranch size={14}/> CODICE E PAGINE <span>{links.length}</span></div>
           {pageLink&&<a className="rm2-code-link" href={pageLink.hash}><strong>{pageLink.label}</strong><small>Pagina esistente di ServerIA</small></a>}
           {!directLinks.length&&links.length>0&&<small>Riferimenti al codice della stella {root.id}.</small>}
