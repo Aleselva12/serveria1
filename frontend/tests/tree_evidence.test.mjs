@@ -71,6 +71,26 @@ test("Gmail runnable scope is explicit and simulated drafts never claim a live a
   assert.equal(verifiedLiveE2E(def,result(def.id),sha),false);
 });
 
+test("the actual Mail nodes use current Debian inbox evidence, not a static setup warning",async()=>{
+  const model=ts.transpileModule(read("../src/tree/model.ts"),{compilerOptions:{
+    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,
+  }}).outputText;
+  const {checks}=await import("data:text/javascript;base64,"+Buffer.from(model).toString("base64"));
+  const snapshot=JSON.parse(read("../src/tree/cora-plan.snapshot.json"));
+  const {nodes}=snapshot;
+  const mail=nodes.find(n=>n.id==="C2"),access=nodes.find(n=>n.id==="C2.p1");
+  const live=definition("gmail_read_e2e"),draft=definition("gmail_e2e","synthetic"),contract=definition("gmail_contract","contract");
+  const synthetic=[[draft,result(draft.id)],[contract,result(contract.id)]];
+  const state=(n,entries)=>starTone(n,dashboard(entries),sha,checks,nodes);
+  assert.equal(state(access,[...synthetic,[live,result(live.id)]]),"ok");
+  assert.equal(state(mail,[...synthetic,[live,result(live.id)]]),"ok");
+  assert.equal(state(mail,synthetic),"limited");
+  assert.equal(state(mail,[...synthetic,[live,result(live.id,old)]]),"limited");
+  assert.equal(state(mail,[...synthetic,[live,result(live.id,sha,"debian-api","warn")]]),"plan");
+  assert.equal(state(mail,[...synthetic,[live,result(live.id,sha,"debian-api","fail")]]),"problem");
+  assert.equal(snapshot.v3.issues.find(issue=>issue.id==="legacy:C2.p1:1")?.state,"resolved");
+});
+
 test("the roadmap uses active release and shared checks without a second test runner",()=>{
   const view=read("../src/tree/TreeHome.tsx");
   assert.ok(view.includes('api.healthDashboard()'));

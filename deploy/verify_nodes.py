@@ -43,8 +43,14 @@ def _child_env(action, settings=None):
     if action in REGRESSIONS:
         base = {k: v for k, v in os.environ.items() if k in _CLEAN_ENV or k.startswith("LC_")}
         return {**base, "CORA_EMBEDDING_MODEL": "", "CORA_VERIFICATION_SYNTHETIC": "1"}
-    return {**os.environ, **(settings or {}), "CORA_EMBEDDING_MODEL": "",
-            "CORA_VERIFICATION_SYNTHETIC": "1" if action in DIRECT or action == "worker_e2e" else os.getenv("CORA_VERIFICATION_SYNTHETIC", "0")}
+    env = {**os.environ, **(settings or {}), "CORA_EMBEDDING_MODEL": "",
+           "CORA_VERIFICATION_SYNTHETIC": "1" if action in DIRECT or action == "worker_e2e" else os.getenv("CORA_VERIFICATION_SYNTHETIC", "0")}
+    if action in {"calendar_check", "calendar_cleanup"}:
+        # The fixture uses the test OAuth account's primary calendar. A service
+        # account or calendar ID from production must not override that target.
+        env.pop("CORA_GOOGLE_CALENDAR_SERVICE_ACCOUNT_PATH", None)
+        env.pop("CORA_GOOGLE_CALENDAR_ID", None)
+    return env
 
 
 def _child(action, run_id, timeout=90, settings=None):

@@ -188,7 +188,7 @@ export const checks:Record<string,string[]>={
   "T5":["orchestrator_v1_contract"],"T6":["orchestrator_v1_contract"],
   "T10":["orchestrator_v1_contract","chat_e2e"],"T11":["orchestrator_v1_contract","chat_contract","audio_word_contract"],
   "C1":["calendar_contract","calendar_regression","calendar_e2e"],"C1a":["calendar_contract"],"C1b":["calendar_auth_regression","calendar_e2e"],
-  "C2":["gmail_contract","gmail_e2e"],
+  "C2":["gmail_read_e2e","gmail_contract","gmail_e2e"],
   "worker":["worker_contract","worker_e2e"],"T8":["worker_contract","worker_e2e"],
   "installare":["worker_contract"],"assegnare":["worker_chat_regression","worker_e2e"],
   "T7":["memory_regression","memory_e2e","memory_owner_regression","memory_semantic_regression","memory_episodes_regression","memory_working_regression"],"B1":["files_regression","files_e2e"],"C3.p4":["audio_e2e","word_live_e2e"],

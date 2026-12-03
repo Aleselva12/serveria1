@@ -4250,7 +4250,7 @@
     {
       "id": "C2",
       "title": "C2 · Email e agente Mail",
-      "note": "Gmail strumenti ricerca lettura bozze presenti; flusso reale non provato",
+      "note": "La lettura reale della pagina Mail e le bozze simulate dell’agente hanno collaudi distinti.",
       "priority": "unknown",
       "parent": "C",
       "earlierNote": "Parziale · Comunicazione e preventivi.",
@@ -4266,12 +4266,12 @@
       "timeline": {
         "past": [],
         "present": {
-          "statement": "Gmail strumenti ricerca lettura bozze presenti; flusso reale non provato",
+          "statement": "La lettura degli account Gmail usa l’esito reale sul Debian; i controlli dell’agente non verificano il riepilogo o l’invio reali.",
           "source": "conceptual-v2",
           "runtimeVerified": false
         },
         "future": [
-          "Verificare Gmail reale e azioni con approvazione"
+          "Verificare i riepiloghi reali e le azioni dell’agente soggette ad approvazione"
         ]
       },
       "roadmapRefs": [
@@ -4284,11 +4284,8 @@
       "priority": "unknown",
       "classification": "planet",
       "status": "partial",
-      "note": "",
-      "parent": "C2",
-      "knownIssues": [
-        "Gmail: esistono tool ma integrazione account e flussi non collaudati"
-      ]
+      "note": "L’esito di accesso e lettura dipende dal collaudo degli account collegati sulla versione attiva.",
+      "parent": "C2"
     },
     {
       "id": "C2.p1.m1",
@@ -7688,7 +7685,7 @@
         "ownerNodeId": "C2.p1",
         "title": "Gmail: esistono tool ma integrazione account e flussi non collaudati",
         "kind": "missing_verification",
-        "state": "open",
+        "state": "resolved",
         "severity": "unknown",
         "source": "legacy"
       },

@@ -3,6 +3,7 @@ import unittest
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -14,13 +15,20 @@ from psycopg.rows import dict_row
 from core.api.calendar_api import router
 from core.calendar_tools import calendar_tools_for
 from core.domain import calendar as store
-from core.domain import notifications
+from core.domain import google_calendar, notifications
 from core.permissions import check_permission, validate_permission_configuration
 
 DATA = dict(title="Cliente", start="2026-10-02T09:00:00+02:00", end="2026-10-02T10:00:00+02:00", all_day=False, notes="Preventivo")
 
 
 class CalendarValidationTests(unittest.TestCase):
+    def setUp(self):
+        # The nightly child drops credential variables but can still see /state.
+        # These tests cover the local provider, even when Google is configured.
+        folder = self.enterContext(TemporaryDirectory())
+        self.enterContext(patch.object(google_calendar, "TOKEN_PATH", Path(folder) / "token.json"))
+        self.enterContext(patch.object(google_calendar, "SERVICE_ACCOUNT_PATH", None))
+
     def test_title_timezone_interval_and_unknown_fields(self):
         for delta in ({"title":"   "}, {"start":"2026-10-02T09:00:00"},
                       {"end":DATA["start"]}, {"actor":"user"}, {"user_approved":True}):
