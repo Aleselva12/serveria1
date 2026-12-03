@@ -127,7 +127,7 @@ test('roadmap references current Home goals and shares orchestrator structural e
 test('documented issues have one owner and star-level views can find descendant issues',()=>{
  const byId=new Map(nodes.map(n=>[n.id,n]));
  const issues=nodes.flatMap(n=>(n.knownIssues||[]).map(text=>({id:n.id,text})));
- assert.equal(issues.length,19,'Do not lose or duplicate the original 19 documented issues');
+ assert.equal(issues.length,18,'Keep the currently open documented issues without duplicates');
  assert.equal(new Set(issues.map(x=>x.text)).size,issues.length);
  assert.equal(nodes.filter(n=>n.classification==='star'&&n.knownIssues?.length).length,2);
  for(const [id,owner] of [['C1b.m2','C1'],['R5.2.p3.m1','R5.2'],['B3.p1.m2','B3']]){
@@ -165,15 +165,15 @@ test('planner code review updates only the documented plan schema, not schedulin
  assert.equal(byId.get('T9').timeline.present.runtimeVerified,false);
 });
 
-test('V3 schema preserves 515 canonical nodes and 19 uniquely owned legacy issues',async()=>{
+test('V3 schema preserves canonical nodes and 19 uniquely owned legacy issues, including history',async()=>{
  const {legacyIssues,validateAtlasOverlay}=await import(mod(model));
  const issues=legacyIssues(nodes);
  assert.equal(snapshot.v3.schemaVersion,3);
  assert.equal(nodes.length,605);
- assert.equal(issues.length,19);
- assert.deepEqual(snapshot.v3.issues.map(({id,ownerNodeId,title,source})=>({id,ownerNodeId,title,source})),issues.map(({id,ownerNodeId,title,source})=>({id,ownerNodeId,title,source})));
- assert.equal(new Set(issues.map(i=>i.id)).size,19);
- assert.ok(snapshot.v3.issues.every(i=>i.state==='open'&&i.source==='legacy'));
+ assert.equal(snapshot.v3.issues.length,19);
+ assert.deepEqual(snapshot.v3.issues.filter(i=>i.state!=='resolved').map(({id,ownerNodeId,title,source})=>({id,ownerNodeId,title,source})),issues.map(({id,ownerNodeId,title,source})=>({id,ownerNodeId,title,source})));
+ assert.equal(new Set(snapshot.v3.issues.map(i=>i.id)).size,19);
+ assert.ok(snapshot.v3.issues.every(i=>i.source==='legacy'));
  assert.equal(snapshot.v3.migration.nodeHierarchy,'unchanged');
  assert.equal(snapshot.v3.migration.relations.startsWith('top-level'),true);
  const overlay={...snapshot.v3,relations};
@@ -196,10 +196,10 @@ test('V3 issue triage has supported categories, preserves original wording and h
  const canonical=snapshot.v3.issues;
  assert.equal(canonical.length,19);
  assert.ok(canonical.every(i=>allowed.has(i.kind)&&i.severity==='unknown'));
- assert.ok(canonical.every(i=>i.state==='open'));
+ assert.deepEqual(canonical.filter(i=>i.state!=='open').map(i=>[i.id,i.state]),[['legacy:C2.p1:1','resolved']]);
  assert.equal(canonical.filter(i=>i.kind==='bug').length,0,'No bug has been established from the legacy notes alone');
  const byId=new Map(nodes.map(n=>[n.id,n]));
- for(const i of canonical){
+ for(const i of canonical.filter(i=>i.state==='open')){
   assert.ok(byId.get(i.ownerNodeId)?.knownIssues?.includes(i.title),'V2 projection diverges: '+i.id);
  }
 });
