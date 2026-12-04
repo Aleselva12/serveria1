@@ -28,7 +28,26 @@ REGRESSIONS = {
 }
 REGRESSIONS.update(EXTRA_REGRESSIONS)
 LIBRARY_STEPS = ("library_write", "library_read", "library_cleanup")
-CHECKS = ("memory_e2e", "memory_library_e2e", "calendar_e2e", "desktop_e2e", "laptop_e2e", "worker_e2e", "debian_host_e2e", "systemd_host_e2e", "host_admin_e2e", *LIVE, *REGRESSIONS, *DIRECT)
+def data_backup_verdict(backups, now=None):
+    """Nightly encrypted backup, from the updater's recorded status only."""
+    import time
+    if not isinstance(backups, dict):
+        return {"status": "unknown", "detail": "Stato del backup non esposto: aggiornare l'updater sul Debian"}
+    if not backups.get("enabled"):
+        return {"status": "unknown", "detail": "Backup cifrato dei dati non attivo"}
+    now = now or time.time()
+    if backups.get("status") == "failed":
+        reason = backups.get("error") or backups.get("errorType") or "motivo non registrato"
+        return {"status": "fail", "detail": "Ultimo backup cifrato fallito: " + str(reason)[:180]}
+    completed = backups.get("completedAt")
+    if backups.get("status") == "completed" and isinstance(completed, (int, float)) and now - completed <= 36 * 3600:
+        return {"status": "pass", "detail": "Backup cifrato riuscito nelle ultime 36 ore; ripristino non eseguito da questo controllo"}
+    if backups.get("status") == "running":
+        return {"status": "unknown", "detail": "Backup cifrato in corso"}
+    return {"status": "fail", "detail": "Nessun backup cifrato riuscito nelle ultime 36 ore"}
+
+
+CHECKS = ("memory_e2e", "memory_library_e2e", "calendar_e2e", "desktop_e2e", "laptop_e2e", "worker_e2e", "debian_host_e2e", "systemd_host_e2e", "host_admin_e2e", "data_backup_e2e", *LIVE, *REGRESSIONS, *DIRECT)
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -91,12 +110,14 @@ def _action(action, run_id):
         # Real resources, not synthetic: the child keeps the server environment.
         state, detail = LIVE[action]()
         return {"status": state, "detail": detail}
-    if action in {"debian_host_e2e", "systemd_host_e2e", "host_admin_e2e"}:
+    if action in {"debian_host_e2e", "systemd_host_e2e", "host_admin_e2e", "data_backup_e2e"}:
         from programmer_agent import releases
         try:
             snapshot = releases.request("GET", "/host/diagnostics", timeout=20)
         except ValueError:
             return {"status": "unknown", "detail": "Diagnostica host non disponibile: aggiornare/avviare il bridge updater sul Debian"}
+        if action == "data_backup_e2e":
+            return data_backup_verdict(snapshot.get("dataBackups"))
         if action == "debian_host_e2e":
             os_info = snapshot.get("os") or {}
             identity = snapshot.get("identity") or {}

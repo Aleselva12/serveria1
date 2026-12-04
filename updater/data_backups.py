@@ -14,13 +14,20 @@ from zoneinfo import ZoneInfo
 
 from updater.engine import atomic, file_digest
 
+MOUNT_KEYS = ('Type', 'Source', 'Destination', 'RW', 'Name')
+
 
 def audit(engine):
     mounts = {}
     for service in ('api','postgres'):
         container = engine.compose('ps','-q',service,timeout=30)
         if not container or '\n' in container: raise ValueError('Serve una sola istanza per servizio.')
-        mounts[service] = json.loads(engine.cmd(['docker','inspect','--format={{json .Mounts}}',container],timeout=30))
+        raw = json.loads(engine.cmd(['docker','inspect','--format={{json .Mounts}}',container],timeout=30))
+        # Docker lists mounts in no stable order, even between two inspects of the same
+        # container: keep only what identifies a mount and sort it, or the fingerprint
+        # changes by chance and every nightly backup stops with "Audit volumi ... cambiato".
+        mounts[service] = sorted(({key: m.get(key) for key in MOUNT_KEYS} for m in raw),
+                                 key=lambda m: (str(m['Destination']), str(m['Source'])))
     states = [m for m in mounts['api'] if m['Destination']=='/state' and m['Type']=='bind']
     if len(states)!=1 or Path(states[0]['Source']).resolve()!=engine.state.resolve():
         raise ValueError('Mount /state diverso dalla configurazione updater.')
@@ -169,7 +176,9 @@ def tick(engine):
         create(engine,settings)
         state.update(status='completed',completed_at=time.time())
     except Exception as error:
-        state.update(status='failed',error_type=type(error).__name__)
+        # Short fixed messages of this module; no paths of other data, no credentials.
+        from updater.engine import safe_diagnostic
+        state.update(status='failed',error_type=type(error).__name__,error=safe_diagnostic(str(error))[:200])
     atomic(status,state)
     if (engine.root/'data-backup-pending.json').exists(): raise RuntimeError('Backup: riavvio servizi non confermato; recovery necessaria.')
 

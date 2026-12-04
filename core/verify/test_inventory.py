@@ -58,6 +58,7 @@ TARGETED_NEW_E2E = {
     "systemd_host_e2e": ("R4.1.p2", "R4.1.p2.m1", "R4.1.p2.m2"),
     "host_admin_e2e": ("R4.1.p3", "R4.1.p3.m1", "R4.1.p3.m2"),
     "backup_restore_live_e2e": ("R5.1.p1", "R5.1.p2", "R5.1.p2.m1", "R5.1.p2.m2"),
+    "data_backup_e2e": ("R5.1",),
     "external_apps_release_e2e": ("R5.2.p3", "R5.2.p3.m1", "R5.2.p3.m2"),
     "customer_registry_e2e": ("R2.1.p2.m2",),
     "supervisor_ingress_e2e": ("T1.p1.m1",),

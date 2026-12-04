@@ -150,3 +150,61 @@ class NightlyScheduleTests(unittest.TestCase):
     def test_invalid_hour_is_rejected(self):
         with self.assertRaises(ValueError):
             backup.due({'hour': 24}, 0, self.at('2026-12-01T14:00'))
+
+
+class StableAuditTests(unittest.TestCase):
+    MOUNTS = [
+        {"Type": "bind", "Source": "/srv/state", "Destination": "/state", "RW": True, "Propagation": "rprivate", "Mode": ""},
+        {"Type": "bind", "Source": "/srv/nas", "Destination": "/nas/drive", "RW": True, "Propagation": "rprivate", "Mode": ""},
+        {"Type": "bind", "Source": "/", "Destination": "/host", "RW": False, "Propagation": "rslave", "Mode": ""},
+    ]
+    DB = [{"Type": "volume", "Name": "cora_postgres_data", "Source": "/var/lib/docker/volumes/x/_data",
+           "Destination": "/var/lib/postgresql/data", "RW": True, "Driver": "local", "Mode": "rw"}]
+
+    def fingerprint(self, api_mounts, extra=None):
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        root = Path(temp.name); (root / 'compose.json').write_text('{}')
+        engine = Mock(root=root, state=Path('/srv/state'))
+        engine.compose.side_effect = lambda *args, **kwargs: {'api': 'a1', 'postgres': 'p1'}[args[2]]
+        def inspect(command, timeout):
+            mounts = api_mounts if command[-1] == 'a1' else self.DB
+            return json.dumps([{**m, **(extra or {})} for m in mounts])
+        engine.cmd.side_effect = inspect
+        with patch.object(Path, 'resolve', lambda self, strict=False: self):
+            return backup.audit(engine)['audit_sha256']
+
+    def test_mount_order_and_extra_docker_fields_do_not_change_the_fingerprint(self):
+        # Docker returned these mounts in a different order between two inspects:
+        # every nightly backup failed with "Audit volumi mancante o cambiato".
+        first = self.fingerprint(self.MOUNTS)
+        self.assertEqual(first, self.fingerprint(list(reversed(self.MOUNTS))))
+        self.assertEqual(first, self.fingerprint(self.MOUNTS, extra={"Propagation": "rshared"}))
+
+    def test_a_real_volume_change_still_changes_it(self):
+        moved = [self.MOUNTS[0], dict(self.MOUNTS[1], Source='/elsewhere/nas'), self.MOUNTS[2]]
+        self.assertNotEqual(self.fingerprint(self.MOUNTS), self.fingerprint(moved))
+        read_only = [self.MOUNTS[0], dict(self.MOUNTS[1], RW=False), self.MOUNTS[2]]
+        self.assertNotEqual(self.fingerprint(self.MOUNTS), self.fingerprint(read_only))
+
+
+class BackupVerdictTests(unittest.TestCase):
+    def test_verdicts(self):
+        from deploy.verify_nodes import data_backup_verdict as verdict
+        now = 1_800_000_000
+        self.assertEqual(verdict(None)['status'], 'unknown')
+        self.assertEqual(verdict({'enabled': False})['status'], 'unknown')
+        failed = verdict({'enabled': True, 'status': 'failed', 'error': 'Audit volumi mancante o cambiato'}, now)
+        self.assertEqual(failed['status'], 'fail')
+        self.assertIn('Audit volumi', failed['detail'])
+        self.assertEqual(verdict({'enabled': True, 'status': 'completed', 'completedAt': now - 3600}, now)['status'], 'pass')
+        self.assertEqual(verdict({'enabled': True, 'status': 'completed', 'completedAt': now - 40 * 3600}, now)['status'], 'fail')
+
+    def test_host_diagnostics_exposes_status_without_recipient_or_paths(self):
+        from updater.host_diagnostics import _data_backups
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        (root / 'data-backup-status.json').write_text(json.dumps({'status': 'failed', 'error_type': 'ValueError', 'error': 'x'}))
+        exposed = _data_backups(root, {'data_backups': {'enabled': True, 'age_recipient': 'age1secret', 'destination': '/home/x', 'hour': 2}})
+        self.assertEqual((exposed['enabled'], exposed['status'], exposed['hour']), (True, 'failed', 2))
+        self.assertNotIn('age1secret', json.dumps(exposed))
+        self.assertNotIn('/home/x', json.dumps(exposed))
