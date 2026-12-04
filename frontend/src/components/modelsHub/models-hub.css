@@ -26,3 +26,16 @@
 .mh-preview { display: grid; gap: 6px; }
 .mh-accept { display: flex !important; align-items: center; gap: 8px; }
 .mh-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.mh-catalog { display: grid; gap: 12px; }
+.mh-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.mh-filters label { display: grid; gap: 4px; }
+.mh-filters input:not([type="checkbox"]), .mh-filters select { max-width: 100%; }
+.mh-check { display: flex !important; align-items: center; gap: 6px; }
+.mh-desc { margin: 0; color: var(--v2-muted, var(--muted)); }
+.mh-details { display: grid; gap: 8px; overflow-x: auto; }
+.mh-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.mh-table th, .mh-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--v2-border, var(--line)); vertical-align: middle; }
+.mh-download { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mh-reports { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.mh-downloads { display: grid; gap: 6px; }
+.mh-downloads h3 { margin: 0; }

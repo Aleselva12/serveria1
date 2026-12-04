@@ -12,13 +12,31 @@ export type Usage = { runs: number; completed: number; failed: number; errors: R
 export type HubModel = { name: string; size: number | null; running: boolean | null; declared: Declared; last_trial: Trial | null; usage: Usage | null };
 export type HubMachine = {
   id: string; name: string; kind: "server" | "worker"; enabled: boolean; reachable: boolean;
-  selected_model: string | null; models: HubModel[]; detail?: string;
+  selected_model: string | null; models: HubModel[]; detail?: string; memory_bytes?: number | null;
 };
 export type HubRole = {
   agent_id: string; role: string; label: string; needs_tools: boolean; model: string; machine_id: string;
   machine_name: string; source: string; details: HubModel | null; warnings: string[];
 };
 export type Hub = { roles: HubRole[]; machines: HubMachine[]; general_model: string; capabilities: Record<string, string> };
+
+export type CatalogItem = {
+  id: string; source: "ollama" | "huggingface"; name: string; url: string; updated?: string | null;
+  tools?: boolean; vision?: boolean; italian?: boolean; description?: string; capabilities?: string[]; sizes?: string[];
+  pulls?: number | null; rank?: number; likes?: number | null; downloads?: number | null; trending?: number | null;
+  licence?: string | null; languages?: string[]; parameters?: number | null; context?: number | null; base_model?: string | null;
+  on_openrouter?: boolean;
+};
+export type Catalog = { view: string; label: string; items: CatalogItem[]; hidden_unfiltered: number; errors: string[]; sources: string };
+export type HfDetails = CatalogItem & {
+  files: { file: string; size_bytes: number | null; quant: string }[]; open_discussions: number;
+  problem_reports: { title: string; date: string; comments: number | null; status: string; url: string }[];
+  base_community: { model: string; likes: number | null; downloads: number | null; url: string } | null; on_openrouter: boolean | null;
+};
+export type Download = {
+  id: string; machine_id: string; machine_name: string; model: string; status: "running" | "completed" | "failed";
+  phase: string; completed_bytes: number | null; total_bytes: number | null; started_at: string; error: string | null;
+};
 
 async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 60000): Promise<T> {
   const response = await authenticatedFetch(apiBaseUrl + path, {
@@ -39,6 +57,16 @@ export const modelsHubApi = {
   startTrial(machineId: string, model: string) {
     return call<{ run_id: string }>("/api/v1/models/trials", { method: "POST", body: JSON.stringify({ machine_id: machineId, model }) }, 15000);
   },
+  catalog(view: string, q: string, unfiltered: boolean) {
+    const query = new URLSearchParams({ view, q, unfiltered: String(unfiltered) });
+    return call<Catalog>("/api/v1/models/catalog?" + query.toString(), {}, 45000);
+  },
+  hfDetails(repo: string) { return call<HfDetails>("/api/v1/models/catalog/hf/" + repo.split("/").map(encodeURIComponent).join("/"), {}, 45000); },
+  ollamaTags(name: string) { return call<{ tags: { model: string; size_bytes: number | null }[] }>("/api/v1/models/catalog/ollama/" + encodeURIComponent(name) + "/tags", {}, 45000); },
+  startDownload(machineId: string, model: string) {
+    return call<Download>("/api/v1/models/downloads", { method: "POST", body: JSON.stringify({ machine_id: machineId, model }) }, 15000);
+  },
+  downloads() { return call<{ downloads: Download[] }>("/api/v1/models/downloads", {}, 10000); },
   run(id: string) {
     return call<{ status: string; error_type?: string | null }>("/api/v1/runtime/runs/" + encodeURIComponent(id), {}, 10000);
   },

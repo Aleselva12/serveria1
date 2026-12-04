@@ -17,6 +17,7 @@ const compiled = ts.transpileModule(source, {
   .replace('import { architectureApi } from "../../services/architectureApi";', 'const architectureApi=globalThis.hubArchitecture;')
   .replace('import { modelsHubApi } from "../../services/modelsHubApi";', 'const modelsHubApi=globalThis.hubApi;')
   .replace('import ModelSettings from "../ModelSettings";', 'const ModelSettings=()=>null;')
+  .replace('import ModelCatalog from "./ModelCatalog";', 'const ModelCatalog=()=>null;')
   .replace('import "./models-hub.css";', '');
 const text = node => node.children.map(child => typeof child === 'string' ? child : text(child)).join('');
 

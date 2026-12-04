@@ -63,8 +63,10 @@ def _machines(usage: dict) -> list[dict]:
     machines = []
     try:
         local = [_model_row("local", m["name"], m["size"], usage, running=m["running"]) for m in list_ollama_models()]
+        import psutil
         machines.append({"id": "local", "name": "Server Cora (Ollama locale)", "kind": "server",
-                         "enabled": True, "reachable": True, "selected_model": None, "models": local})
+                         "enabled": True, "reachable": True, "selected_model": None, "models": local,
+                         "memory_bytes": psutil.virtual_memory().total})
     except Exception:
         machines.append({"id": "local", "name": "Server Cora (Ollama locale)", "kind": "server",
                          "enabled": True, "reachable": False, "selected_model": None, "models": [],
@@ -170,3 +172,59 @@ def trials(machine_id: str = "", model: str = ""):
             and (not model or r.get("model") == model)]
     return {"trials": [dict(summary(r), machine_id=r.get("machine_id"), model=r.get("model"),
                             machine_name=r.get("machine_name")) for r in reversed(rows[-50:])]}
+
+
+# --- Catalogo (fase 2) ------------------------------------------------------------
+
+def _catalog_error(error: Exception) -> HTTPException:
+    if isinstance(error, ValueError):
+        return HTTPException(422, str(error))
+    return HTTPException(503, "Fonte pubblica non raggiungibile dal server: riprova più tardi.")
+
+
+@router.get("/catalog")
+def catalog(view: str = "apprezzati", q: str = "", unfiltered: bool = False):
+    from core.model_catalog import catalog as load
+    try:
+        return load(view, q.strip()[:80], include_unfiltered=unfiltered)
+    except Exception as error:
+        raise _catalog_error(error) from error
+
+
+@router.get("/catalog/hf/{owner}/{repo}")
+def catalog_hf(owner: str, repo: str):
+    from core.model_catalog import hf_details
+    try:
+        return hf_details(owner + "/" + repo)
+    except Exception as error:
+        raise _catalog_error(error) from error
+
+
+@router.get("/catalog/ollama/{name}/tags")
+def catalog_ollama_tags(name: str):
+    from core.model_catalog import ollama_tags
+    try:
+        return {"tags": ollama_tags(name)}
+    except Exception as error:
+        raise _catalog_error(error) from error
+
+
+class DownloadRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    machine_id: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/downloads", status_code=202)
+def start_download(request: DownloadRequest):
+    from core.model_downloads import start
+    try:
+        return start(request.machine_id, request.model)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@router.get("/downloads")
+def downloads():
+    from core.model_downloads import jobs
+    return {"downloads": jobs()}
