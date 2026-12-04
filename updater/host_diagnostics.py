@@ -5,6 +5,7 @@ content, environment value, credential or journal line is returned.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import stat
@@ -115,6 +116,24 @@ def _auto_security_updates(conf_dir: Path = Path("/etc/apt/apt.conf.d")) -> dict
     return {"installed": bool(shutil.which("unattended-upgrade")), "enabled": enabled}
 
 
+def _data_backups(root: Path, config: dict[str, Any]) -> dict[str, Any]:
+    """Encrypted data backup: settings switch and last outcome. No paths, keys or recipients."""
+    settings = config.get("data_backups") or {}
+    try:
+        last = json.loads((root / "data-backup-status.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        last = {}
+    return {
+        "enabled": bool(settings.get("enabled")),
+        "hour": settings.get("hour"),
+        "status": last.get("status"),
+        "attemptedAt": last.get("attempted_at"),
+        "completedAt": last.get("completed_at"),
+        "errorType": last.get("error_type"),
+        "error": str(last.get("error", ""))[:200],
+    }
+
+
 def inspect(root: Path, config: dict[str, Any]) -> dict[str, Any]:
     root = Path(root).resolve()
     uid = os.getuid() if hasattr(os, "getuid") else None
@@ -145,6 +164,7 @@ def inspect(root: Path, config: dict[str, Any]) -> dict[str, Any]:
             "autoSecurityUpdates": _auto_security_updates(),
         },
         "systemd": units,
+        "dataBackups": _data_backups(root, config),
         "scope": (
             "Read-only host evidence: Debian identity, updater UID/GID and private "
             "file modes, dpkg audit, cached APT upgrade simulation, automatic security "
