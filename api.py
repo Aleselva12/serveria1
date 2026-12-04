@@ -22,6 +22,7 @@ from core.api.machines_api import router as machines_router
 from core.api.mail_api import router as mail_router
 from core.api.managed_apps_api import router as managed_apps_router
 from core.api.memory_api import router as memory_router
+from core.api.models_hub_api import router as models_hub_router
 from core.api.orchestration_api import router as orchestration_router
 from core.api.permissions_api import router as permissions_router
 from core.api.roadmap_classifier_api import router as roadmap_classifier_router
@@ -131,6 +132,7 @@ app.include_router(auth_router)
 app.include_router(update_router)
 app.include_router(managed_apps_router)
 app.include_router(machines_router)
+app.include_router(models_hub_router)
 app.include_router(runtime_router)
 app.include_router(orchestration_router)
 app.include_router(permissions_router)

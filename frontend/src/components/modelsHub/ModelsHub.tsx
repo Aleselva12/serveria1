@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from "react";
+import { architectureApi } from "../../services/architectureApi";
+import { modelsHubApi, type Hub, type HubMachine, type HubModel, type HubRole, type Trial } from "../../services/modelsHubApi";
+import ModelSettings from "../ModelSettings";
+import "./models-hub.css";
+
+type View = "in-uso" | "installati";
+const TERMINAL = new Set(["completed", "failed", "cancelled", "timed_out", "interrupted"]);
+const DECLARED: [string, string][] = [["tools", "Strumenti"], ["vision", "Immagini"], ["thinking", "Ragionamento"]];
+
+function gb(size: number | null) { return size ? (size / 1024 ** 3).toFixed(1) + " GB" : "—"; }
+function day(iso?: string | null) { return iso ? new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""; }
+
+/** What the model says it can do (Ollama metadata). Unknown is shown as unknown, never as "no". */
+export function DeclaredChips({ model }: { model: HubModel | null }) {
+  const caps = model?.declared?.capabilities;
+  if (!Array.isArray(caps)) return <span className="mh-chip unknown">Capacità non lette</span>;
+  return <span className="mh-chips">
+    {DECLARED.map(([key, label]) => <span key={key} className={"mh-chip " + (caps.includes(key) ? "yes" : "no")}>{caps.includes(key) ? "✓" : "✗"} {label}</span>)}
+    {model?.declared?.context_max ? <span className="mh-chip neutral">Contesto {Math.round(model.declared.context_max / 1024)}k</span> : null}
+  </span>;
+}
+
+/** What the model actually did in the last Prova Cora on this machine. */
+export function TrialChips({ trial, labels }: { trial: Trial | null; labels: Record<string, string> }) {
+  if (!trial) return <span className="mh-chip unknown">Mai provato</span>;
+  if (trial.status === "running") return <span className="mh-chip neutral">Prova in corso…</span>;
+  return <span className="mh-chips">
+    {Object.entries(labels).map(([key, label]) => {
+      const result = trial.results?.[key];
+      const cls = !result ? "unknown" : result.status === "pass" ? "yes" : "no";
+      return <span key={key} className={"mh-chip " + cls} title={result?.detail || "Non eseguita"}>
+        {!result ? "—" : result.status === "pass" ? "✓" : "✗"} {label}</span>;
+    })}
+    {trial.metrics?.generation_tps ? <span className="mh-chip neutral" title="Velocità di scrittura misurata su questa macchina">{trial.metrics.generation_tps} token/s</span> : null}
+    {trial.status === "failed" && <span className="mh-chip no" title={trial.error}>Prova interrotta</span>}
+    <small className="mh-muted">{day(trial.finished_at || trial.started_at)}</small>
+  </span>;
+}
+
+function ChangeModel({ role, hub, onDone }: { role: HubRole; hub: Hub; onDone: (message: string) => void }) {
+  const reachable = hub.machines.filter(m => m.reachable && m.models.length);
+  const [machineId, setMachineId] = useState(reachable.some(m => m.id === role.machine_id) ? role.machine_id : reachable[0]?.id ?? "");
+  const machine = hub.machines.find(m => m.id === machineId);
+  const [model, setModel] = useState(machine?.models.some(m => m.name === role.model) ? role.model : machine?.models[0]?.name ?? "");
+  const [accepted, setAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const chosen = machine?.models.find(m => m.name === model) ?? null;
+  const caps = chosen?.declared?.capabilities;
+  const toolTrial = chosen?.last_trial?.results?.strumenti?.status;
+  const risks = [
+    ...(role.needs_tools && Array.isArray(caps) && !caps.includes("tools") ? ["Non supporta gli strumenti: le funzioni di questo agente che li usano non partiranno."] : []),
+    ...(role.needs_tools && !(Array.isArray(caps) && !caps.includes("tools")) && (toolTrial === "fail" || toolTrial === "unsupported") ? ["Ha fallito la Prova Cora sugli strumenti."] : []),
+    ...(chosen && !chosen.last_trial ? ["Mai provato con la Prova Cora su questa macchina."] : []),
+  ];
+  const workerOtherModel = machine?.kind === "worker" && machine.selected_model !== model;
+  const serious = risks.some(r => !r.startsWith("Mai provato"));
+
+  async function save(target: string, name: string) {
+    setBusy(true); setError("");
+    try {
+      await architectureApi.save(role.agent_id, target, name);
+      onDone(target === "inherit" ? `${role.label}: torna al modello generale.` : `${role.label}: ora usa ${name} su ${machine?.name}.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Salvataggio non riuscito."); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="mh-change">
+    <label>Macchina
+      <select value={machineId} disabled={busy} onChange={e => { setMachineId(e.target.value); setModel(hub.machines.find(m => m.id === e.target.value)?.models[0]?.name ?? ""); setAccepted(false); }}>
+        {reachable.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+      </select>
+    </label>
+    <label>Modello
+      <select value={model} disabled={busy} onChange={e => { setModel(e.target.value); setAccepted(false); }}>
+        {machine?.models.map(m => <option key={m.name} value={m.name}>{m.name} · {gb(m.size)}</option>)}
+      </select>
+    </label>
+    {chosen && <div className="mh-preview"><DeclaredChips model={chosen} /><TrialChips trial={chosen.last_trial} labels={hub.capabilities} /></div>}
+    {workerOtherModel && <p className="mh-warning">Sul worker gli agenti usano solo il modello attivo ({machine?.selected_model || "nessuno"}). Attiva prima {model} in Sistema › Macchine.</p>}
+    {risks.map(r => <p key={r} className={r.startsWith("Mai provato") ? "mh-note" : "mh-warning"}>{r}</p>)}
+    {serious && <label className="mh-accept"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /> Ho capito, uso comunque questo modello</label>}
+    {error && <p role="alert" className="connection-error">{error}</p>}
+    <div className="mh-actions">
+      <button className="solid-button" disabled={busy || !model || workerOtherModel || (serious && !accepted)} onClick={() => void save(machineId, model)}>{busy ? "Salvataggio…" : "Usa questo modello"}</button>
+      {role.source === "assegnato" && <button className="text-button" disabled={busy} onClick={() => void save("inherit", "")}>Torna al modello generale</button>}
+    </div>
+  </div>;
+}
+
+function MachineCard({ machine, hub, running, onTrial }: { machine: HubMachine; hub: Hub; running: string; onTrial: (machine: HubMachine, model: string) => void }) {
+  return <section className="section-card mh-machine">
+    <div className="mh-machine-head">
+      <div><h3>{machine.name}</h3><small className="mh-muted">{machine.kind === "server" ? "Server di Cora" : "Worker su PC esterno"}{machine.selected_model ? ` · modello attivo per gli agenti: ${machine.selected_model}` : ""}</small></div>
+      <span className={"pill " + (machine.reachable ? "success" : "pending")}>{machine.reachable ? "Raggiungibile" : machine.enabled ? "Non raggiungibile" : "Spento"}</span>
+    </div>
+    {machine.detail && <p className="mh-note">{machine.detail}</p>}
+    {machine.reachable && !machine.models.length && <p className="mh-note">Nessun modello installato.</p>}
+    {machine.models.map(model => <article key={model.name} className="mh-model">
+      <div className="mh-model-head"><strong>{model.name}</strong><small className="mh-muted">{gb(model.size)}{model.running ? " · in memoria" : ""}</small>
+        <button className="text-button" disabled={!!running} onClick={() => onTrial(machine, model.name)}>{running === machine.id + ":" + model.name ? "Prova in corso…" : "Prova Cora"}</button></div>
+      <div className="mh-row"><span className="mh-label">Dichiara</span><DeclaredChips model={model} /></div>
+      <div className="mh-row"><span className="mh-label">Prova Cora</span><TrialChips trial={model.last_trial} labels={hub.capabilities} /></div>
+      <div className="mh-row"><span className="mh-label">Uso in Cora</span>{model.usage
+        ? <span className="mh-muted">{model.usage.completed} completate, {model.usage.failed} fallite{Object.keys(model.usage.errors).length ? " (" + Object.entries(model.usage.errors).map(([k, n]) => `${k} ×${n}`).join(", ") + ")" : ""}{model.usage.last_used ? " · ultimo uso " + day(model.usage.last_used) : ""}</span>
+        : <span className="mh-muted">Mai usato dagli agenti</span>}</div>
+    </article>)}
+  </section>;
+}
+
+export default function ModelsHub() {
+  const [hub, setHub] = useState<Hub | null>(null);
+  const [view, setView] = useState<View>("in-uso");
+  const [editing, setEditing] = useState("");
+  const [running, setRunning] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(true);
+  const alive = useRef(true);
+
+  async function load() {
+    setLoading(true);
+    try { const data = await modelsHubApi.hub(); if (alive.current) { setHub(data); setError(""); } }
+    catch (e) { if (alive.current) setError(e instanceof Error ? e.message : "Hub modelli non raggiungibile."); }
+    finally { if (alive.current) setLoading(false); }
+  }
+  useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, []);
+
+  async function trial(machine: HubMachine, model: string) {
+    setNotice(""); setError("");
+    try {
+      const { run_id } = await modelsHubApi.startTrial(machine.id, model);
+      setRunning(machine.id + ":" + model);
+      setNotice(`Prova Cora avviata su ${model} (${machine.name}). Sul server può richiedere alcuni minuti.`);
+      for (;;) {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        if (!alive.current) return;
+        const run = await modelsHubApi.run(run_id);
+        if (TERMINAL.has(run.status)) { setNotice(run.status === "completed" ? `Prova Cora completata: ${model}.` : `Prova Cora non completata (${run.status}).`); break; }
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "Prova non avviata."); }
+    finally { setRunning(""); void load(); }
+  }
+
+  return <div className="models-hub">
+    <div className="mh-top">
+      <nav className="file-subnav" aria-label="Sezioni Modelli IA">
+        <button aria-current={view === "in-uso" ? "page" : undefined} aria-selected={view === "in-uso"} onClick={() => setView("in-uso")}>In uso</button>
+        <button aria-current={view === "installati" ? "page" : undefined} aria-selected={view === "installati"} onClick={() => setView("installati")}>Installati</button>
+      </nav>
+      <button className="text-button" disabled={loading} onClick={() => void load()}>{loading ? "Aggiornamento…" : "Ricarica dati"}</button>
+    </div>
+    {error && <p role="alert" className="connection-error">{error}</p>}
+    {notice && <p role="status" className="mh-note">{notice}</p>}
+    {!hub && loading && <p className="mh-muted">Lettura di modelli e macchine…</p>}
+    {hub && view === "in-uso" && <>
+      <p className="mh-muted">Per ogni agente: il modello e la macchina che usa adesso, cosa il modello dichiara di saper fare e com'è andata l'ultima Prova Cora. Le scelte restano tue: Cora avvisa, non cambia niente da sola.</p>
+      {hub.roles.map(role => <section key={role.agent_id} className="section-card mh-role">
+        <div className="mh-role-head">
+          <div><h3>{role.label}</h3><p><strong>{role.model}</strong> · {role.machine_name} <small className="mh-muted">({role.source})</small></p></div>
+          <button className="text-button" onClick={() => setEditing(editing === role.agent_id ? "" : role.agent_id)}>{editing === role.agent_id ? "Chiudi" : "Cambia"}</button>
+        </div>
+        <div className="mh-row"><span className="mh-label">Dichiara</span><DeclaredChips model={role.details} /></div>
+        <div className="mh-row"><span className="mh-label">Prova Cora</span><TrialChips trial={role.details?.last_trial ?? null} labels={hub.capabilities} /></div>
+        {role.warnings.map(w => <p key={w} className={w.startsWith("Mai provato") ? "mh-note" : "mh-warning"}>{w}</p>)}
+        {editing === role.agent_id && <ChangeModel role={role} hub={hub} onDone={message => { setEditing(""); setNotice(message); void load(); }} />}
+      </section>)}
+      <section className="section-card mh-role"><ModelSettings onChanged={() => void load()} /></section>
+    </>}
+    {hub && view === "installati" && <>
+      <p className="mh-muted">Modelli installati su ogni macchina. "Prova Cora" verifica italiano, istruzioni esatte, JSON e uso degli strumenti, e misura la velocità su quella macchina. Salva solo esiti e tempi, mai il testo prodotto.</p>
+      {hub.machines.map(machine => <MachineCard key={machine.id} machine={machine} hub={hub} running={running} onTrial={(m, model) => void trial(m, model)} />)}
+    </>}
+  </div>;
+}
