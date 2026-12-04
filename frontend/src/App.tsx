@@ -48,7 +48,6 @@ import NotificationsPage, { HomeNotifications, useInbox, type NotificationsTab }
 import { useDecisions } from "./components/Decisions";
 import PushSettings from "./components/PushSettings";
 import { SYSTEM_TABS, systemTabFor, type SystemTab } from "./components/systemTabs";
-import ModelSettings from "./components/ModelSettings";
 import RuntimeSettingsOverview from "./components/RuntimeSettingsOverview";
 import AgentPermissions from "./components/AgentPermissions";
 import AccountsSettings from "./components/AccountsSettings";
@@ -74,6 +73,7 @@ const Machines=lazy(()=>import("./components/Machines"));
 const ArchitectureRuntime=lazy(()=>import("./components/ArchitectureRuntime"));
 const MemoryManagement=lazy(()=>import("./components/MemoryManagement"));
 const Audio=lazy(()=>import("./components/Audio"));
+const ModelsHub=lazy(()=>import("./components/modelsHub/ModelsHub"));
 // React Flow and its fonts load only when the page is opened.
 const Automations=lazy(()=>import("./components/automations/Automations"));
 
@@ -863,15 +863,14 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
                 <div className="settings-section-head">
                   <div>
                     <span className="settings-kicker">IA</span>
-                    <h2>Modello generale</h2>
-                    <p>Fallback globale per gli agenti senza assegnazione specifica.</p>
+                    <h2>Modelli IA</h2>
+                    <p>Quale modello usa ogni agente, su quale macchina, e come vanno i modelli installati.</p>
                   </div>
-                  <span className={"pill "+(backend.health?.ollama_online?"success":"pending")}>{backend.health?.ollama_online?"Provider raggiungibile":"Provider offline"}</span>
+                  <span className={"pill "+(backend.health?.ollama_online?"success":"pending")}>{backend.health?.ollama_online?"Ollama del server raggiungibile":"Ollama del server offline"}</span>
                 </div>
-                <ModelSettings onChanged={() => void backend.refresh()} />
+                <ModelsHub />
                 <div className="settings-link-grid">
-                  <button onClick={()=>navigate("architecture")}><strong>Architettura</strong><span>Modelli e configurazione dei singoli agenti</span><ArrowRight size={16}/></button>
-                  <button onClick={()=>navigate("system", "macchine")}><strong>Sistema › Macchine</strong><span>Worker, modelli installati e instradamento</span><ArrowRight size={16}/></button>
+                  <button onClick={()=>navigate("system", "macchine")}><strong>Sistema › Macchine</strong><span>Accendere un worker e scegliere il suo modello attivo</span><ArrowRight size={16}/></button>
                 </div>
               </section>}
 

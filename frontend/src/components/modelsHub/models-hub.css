@@ -1,0 +1,28 @@
+/* Impostazioni › Modelli IA. Colours come from the shared V2 theme tokens. */
+.models-hub { display: grid; gap: 14px; }
+.mh-top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.models-hub .file-subnav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
+.mh-role, .mh-machine { display: grid; gap: 10px; }
+.mh-role-head, .mh-machine-head, .mh-model-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; justify-content: space-between; }
+.mh-role-head h3, .mh-machine-head h3 { margin: 0 0 2px; }
+.mh-role-head p { margin: 0; overflow-wrap: anywhere; }
+.mh-model { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--v2-border, var(--line)); }
+.mh-model-head strong { overflow-wrap: anywhere; }
+.mh-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.mh-label { min-width: 92px; font-size: 0.8rem; color: var(--v2-muted, var(--muted)); text-transform: uppercase; letter-spacing: 0.04em; }
+.mh-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mh-chip { font-size: 0.82rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--v2-border, var(--line)); white-space: nowrap; }
+.mh-chip.yes { color: var(--v2-status-success); background: var(--v2-status-success-surface); border-color: transparent; }
+.mh-chip.no { color: var(--v2-status-error); background: var(--v2-status-error-surface); border-color: transparent; }
+.mh-chip.unknown { color: var(--v2-muted, var(--muted)); }
+.mh-chip.neutral { color: var(--v2-text, var(--text)); background: var(--v2-raised, transparent); }
+.mh-muted { color: var(--v2-muted, var(--muted)); }
+.mh-warning, .mh-note { margin: 0; padding: 6px 10px; border-radius: 8px; font-size: 0.9rem; }
+.mh-warning { color: var(--v2-status-warning); background: var(--v2-status-warning-surface); }
+.mh-note { color: var(--v2-text, var(--text)); background: var(--v2-status-info-surface); }
+.mh-change { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--v2-border, var(--line)); }
+.mh-change label { display: grid; gap: 4px; max-width: 100%; }
+.mh-change select { max-width: 100%; }
+.mh-preview { display: grid; gap: 6px; }
+.mh-accept { display: flex !important; align-items: center; gap: 8px; }
+.mh-actions { display: flex; flex-wrap: wrap; gap: 10px; }
