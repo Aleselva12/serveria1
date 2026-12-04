@@ -69,23 +69,22 @@
       "category": "M2",
       "label": "File, foto e accesso remoto",
       "state": "Parzialmente verificato",
-      "detail": "Immich confermato funzionante dall'utente; Nextcloud usato ma da ricontrollare. Completare collegamento ai tool agentici e alla pagina File, accesso diretto e ciclo aggiornamenti. Migrazione cloud solo con copie affidabili.",
+      "detail": "Immich confermato funzionante dall'utente; Nextcloud rimosso il 04/12/2026. Completare collegamento ai tool agentici e alla pagina File, accesso diretto e ciclo aggiornamenti. Migrazione cloud solo con copie affidabili.",
       "development": "Funzionante in parte, integrazioni aperte",
       "verification": [
-        "Aprire Immich/Nextcloud dalla Home con URL configurati",
+        "Aprire Immich dalla Home con URL configurati",
         "Provare lettura/upload agentici in sandbox e collegamento alla pagina File",
         "Collaudare ciclo di aggiornamento esterno senza perdere dati"
       ],
       "issues": [
-        "Collegamento agente ↔ Immich e agente ↔ Nextcloud non verificato",
-        "Aggiornamento Immich/Nextcloud non supportato dall'updater host attuale: lavoro 2"
+        "Collegamento agente ↔ Immich non verificato",
+        "Aggiornamento Immich non supportato dall'updater host attuale: lavoro 2"
       ],
       "checks": [
         "library"
       ],
       "observations": [
-        "Immich: funzionamento confermato dall'utente (non certifica la versione del Debian).",
-        "Nextcloud: utilizzo segnalato, collegamenti con agenti/File da verificare."
+        "Immich: funzionamento confermato dall'utente (non certifica la versione del Debian)."
       ]
     },
     {
@@ -194,7 +193,7 @@
       "verification": [
         "Stabilire copertura e frequenza dei backup sul futuro NAS",
         "Verificare che almeno una copia si possa recuperare in ambiente isolato",
-        "Eseguire aggiornamento Immich/Nextcloud solo dopo implementazione gestore dedicato"
+        "Eseguire aggiornamento Immich solo dopo implementazione gestore dedicato"
       ],
       "issues": [
         "Restore non provato; priorità non alta per l'utente ma rischio dati da documentare",
@@ -403,7 +402,7 @@
     "Obiettivi chiusi e decisioni storiche restano esclusi; nessuna modifica automatica ai file, ai modelli e alle applicazioni.",
     "La dashboard dei test è condivisa: M2 elenca problemi e obiettivi, mentre il registro salute raccoglie controlli automatici e collaudi, senza doppia esecuzione.",
     "Conferme manuali dell'utente e risultati automatici sono due fonti diverse e non certificano automaticamente il commit installato.",
-    "Gli aggiornamenti Immich/Nextcloud non sono ancora gestiti dal servizio host; la Home non deve mostrare un pulsante di deploy funzionante finché non esiste l'integrazione.",
+    "Gli aggiornamenti Immich non sono ancora gestiti dal servizio host; la Home non deve mostrare un pulsante di deploy funzionante finché non esiste l'integrazione.",
     "Obiettivi CUSTOMER-REGISTRY e REMOTE-AGENTS pianificati, non implementati. Non è attestato l'accesso al database SQL aziendale: schema, dati, autorizzazioni e sincronizzazione dovranno essere verificati in una fase dedicata."
   ],
   "nodes": [

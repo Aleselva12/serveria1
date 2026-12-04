@@ -60,19 +60,7 @@
         "immich.p3.m1"
       ],
       "completed": [],
-      "scope": "Immich e Nextcloud rispondono ai controlli HTTP. È stata riscontrata l’immagine attiva di Immich. Restano aperti backup e aggiornamento completi con prova funzionale dopo il cambio di versione."
-    },
-    {
-      "kind": "Preflight Nextcloud",
-      "at": "2026-12-01T17:13:03.030302+00:00",
-      "environment": "debian-api",
-      "revision": "a1ef790d66d522f99df6a610a2193b54f85769d5",
-      "result": "pass",
-      "nodes": [
-        "nextcloud.p1"
-      ],
-      "completed": [],
-      "scope": "L’endpoint dell’istanza attiva risponde al controllo HTTP. Restano da verificare lettura e condivisione di file con utenti di collaudo."
+      "scope": "Immich rispondono ai controlli HTTP. È stata riscontrata l’immagine attiva di Immich. Restano aperti backup e aggiornamento completi con prova funzionale dopo il cambio di versione."
     },
     {
       "kind": "CI build",
@@ -222,7 +210,7 @@
         "R5.2.p3.m1"
       ],
       "completed": [],
-      "scope": "Bridge Nextcloud verificato con stato fittizio, backup nuovo richiesto e verifica finale dopo l’aggiornamento. Prova reale di aggiornamento di entrambe le app ancora aperta."
+      "scope": "Bridge delle applicazioni gestite verificato con stato fittizio (Nextcloud rimosso il 04/12/2026). Prova reale di aggiornamento di entrambe le app ancora aperta."
     },
     {
       "kind": "Delega PostgreSQL",

@@ -29,9 +29,9 @@ test("clicking any star has a dedicated 2D scene with ONLY its planets and moons
   }
  }
 });
-test("the full tree has all 47 canonical stars and no fabricated trunk chain",()=>{
+test("the full tree has all 46 canonical stars and no fabricated trunk chain",()=>{
  const {points,edges}=layout(nodes);
- assert.equal(points.filter(p=>p.kind==="star").length,47);
+ assert.equal(points.filter(p=>p.kind==="star").length,46);
  assert.deepEqual(new Set(points.filter(p=>p.kind==="star").map(p=>p.node.id)),new Set(nodes.filter(n=>n.classification==="star").map(n=>n.id)));
  assert.equal(points.filter(p=>p.kind==="branch").length,7);
  assert.equal(points.filter(p=>p.kind==="area").length,6);

@@ -88,7 +88,6 @@ export const codeLinks:Record<string,SourceLink[]>={
        local("email_agent/email_tools.py","Strumenti Gmail")],
  "C3":[local("frontend/src/components/Audio.tsx","Audio")],
  "immich":[local("core/monitoring.py","Stato servizio Immich")],
- "nextcloud":[local("core/monitoring.py","Stato servizio Nextcloud")],
  "magazzino":[local("core/api/managed_apps_api.py","Ponte applicazioni gestite")],
  "D5":[local("frontend/src/tree/cora-plan.snapshot.json","Catalogo Atlas autorevole"),
        local("frontend/src/tree/TreeHome.tsx","Navigazione e schede Atlas"),

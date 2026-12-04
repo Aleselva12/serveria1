@@ -17,10 +17,10 @@ const {layout,trunkLayout,trunkFlows}=await import(mod(source.slice(first,last))
 test('all original nodes survive alongside T14 and the agreed memory design',()=>{
  const ids=new Set(nodes.map(n=>n.id));
  assert.equal(ids.size,nodes.length);
- assert.equal(nodes.length,605);
- assert.equal(nodes.filter(n=>n.classification==='star').length,47);
- assert.equal(nodes.filter(n=>n.classification==='planet').length,169);
- assert.equal(nodes.filter(n=>n.classification==='moon').length,374);
+ assert.equal(nodes.length,592);
+ assert.equal(nodes.filter(n=>n.classification==='star').length,46);
+ assert.equal(nodes.filter(n=>n.classification==='planet').length,165);
+ assert.equal(nodes.filter(n=>n.classification==='moon').length,366);
  assert.ok(relations.length>=37,'Baseline conceptual relations must survive');
  assert.equal(new Set(relations.map(r=>[r.from,r.to,r.kind].join('|'))).size,relations.length,'Duplicate semantic relations');
  for(const id of [...Object.keys(checks),...nodes.map(n=>n.parent).filter(Boolean),...relations.flatMap(r=>[r.from,r.to])])
@@ -60,7 +60,7 @@ test('T13 separates a recorded run and inbox entry from pending push verificatio
 });
 test('the atlas calculates the same exact-node coverage and distinguishes the pilot cases',()=>{
  assert.deepEqual(atlasCounts(nodes,checks),{
-   total:605,stars:47,planets:169,moons:374,structural:15,future:158,withoutDirectCheck:112,
+   total:592,stars:46,planets:165,moons:366,structural:15,future:158,withoutDirectCheck:99,
  });
  const byId=new Map(nodes.map(node=>[node.id,node]));
  const counts=byId.get("T7.p2").observations.find(o=>o.type==="data_snapshot");
@@ -78,8 +78,8 @@ test('old severity helper does not propagate problems across unrelated branches'
 });
 test('constellation keeps free trunk stars rather than connecting them in a fake chain',()=>{
  const {points,edges}=layout(nodes);
- assert.equal(points.length,60); // 47 stars, 6 roots, 7 branches
- assert.equal(points.filter(p=>p.kind==='star').length,47);
+ assert.equal(points.length,59); // 46 stars, 6 roots, 7 branches
+ assert.equal(points.filter(p=>p.kind==='star').length,46);
  const trunks=points.filter(p=>p.node.parent==='tronco');
  assert.equal(trunks.length,15);
  assert.ok(new Set(trunks.map(p=>p.x)).size>=7);
@@ -127,7 +127,7 @@ test('roadmap references current Home goals and shares orchestrator structural e
 test('documented issues have one owner and star-level views can find descendant issues',()=>{
  const byId=new Map(nodes.map(n=>[n.id,n]));
  const issues=nodes.flatMap(n=>(n.knownIssues||[]).map(text=>({id:n.id,text})));
- assert.equal(issues.length,18,'Keep the currently open documented issues without duplicates');
+ assert.equal(issues.length,17,'Keep the currently open documented issues without duplicates');
  assert.equal(new Set(issues.map(x=>x.text)).size,issues.length);
  assert.equal(nodes.filter(n=>n.classification==='star'&&n.knownIssues?.length).length,2);
  for(const [id,owner] of [['C1b.m2','C1'],['R5.2.p3.m1','R5.2'],['B3.p1.m2','B3']]){
@@ -165,14 +165,14 @@ test('planner code review updates only the documented plan schema, not schedulin
  assert.equal(byId.get('T9').timeline.present.runtimeVerified,false);
 });
 
-test('V3 schema preserves canonical nodes and 19 uniquely owned legacy issues, including history',async()=>{
+test('V3 schema preserves canonical nodes and 18 uniquely owned legacy issues, including history',async()=>{
  const {legacyIssues,validateAtlasOverlay}=await import(mod(model));
  const issues=legacyIssues(nodes);
  assert.equal(snapshot.v3.schemaVersion,3);
- assert.equal(nodes.length,605);
- assert.equal(snapshot.v3.issues.length,19);
+ assert.equal(nodes.length,592);
+ assert.equal(snapshot.v3.issues.length,18);
  assert.deepEqual(snapshot.v3.issues.filter(i=>i.state!=='resolved').map(({id,ownerNodeId,title,source})=>({id,ownerNodeId,title,source})),issues.map(({id,ownerNodeId,title,source})=>({id,ownerNodeId,title,source})));
- assert.equal(new Set(snapshot.v3.issues.map(i=>i.id)).size,19);
+ assert.equal(new Set(snapshot.v3.issues.map(i=>i.id)).size,18);
  assert.ok(snapshot.v3.issues.every(i=>i.source==='legacy'));
  assert.equal(snapshot.v3.migration.nodeHierarchy,'unchanged');
  assert.equal(snapshot.v3.migration.relations.startsWith('top-level'),true);
@@ -194,7 +194,7 @@ test('V3 issue ownership and evidence validation rejects unknown references and 
 test('V3 issue triage has supported categories, preserves original wording and has no invented bug verdicts',()=>{
  const allowed=new Set(['bug','integration','incomplete','missing_verification','improvement','architecture','unclassified']);
  const canonical=snapshot.v3.issues;
- assert.equal(canonical.length,19);
+ assert.equal(canonical.length,18);
  assert.ok(canonical.every(i=>allowed.has(i.kind)&&i.severity==='unknown'));
  assert.deepEqual(canonical.filter(i=>i.state!=='open').map(i=>[i.id,i.state]),[['legacy:C2.p1:1','resolved']]);
  assert.equal(canonical.filter(i=>i.kind==='bug').length,0,'No bug has been established from the legacy notes alone');
@@ -204,18 +204,18 @@ test('V3 issue triage has supported categories, preserves original wording and h
  }
 });
 
-test('V3 ownership review classifies all 47 stars including planned T14 and T17',()=>{
+test('V3 ownership review classifies all 46 stars including planned T14 and T17',()=>{
  const stars=nodes.filter(n=>n.classification==='star');
  const map=snapshot.v3.nodeResponsibilities;
  const allowed=new Set(['user_capability','internal_service','infrastructure','governance','unclassified']);
- assert.equal(stars.length,47);
+ assert.equal(stars.length,46);
  assert.deepEqual(new Set(Object.keys(map)),new Set(stars.map(n=>n.id)));
  assert.ok(Object.values(map).every(value=>allowed.has(value)));
  assert.equal(snapshot.v3.responsibilityReview.status,'proposed_with_T14_planned');
  const ids=new Set(nodes.map(n=>n.id));
  for(const item of snapshot.v3.responsibilityReview.decisions)
   for(const id of item.nodes)assert.ok(ids.has(id),'Unknown boundary review node '+id);
- assert.equal(nodes.length,605);
+ assert.equal(nodes.length,592);
 });
 
 test('V3 glance projection covers each canonical star exactly once without rewriting the tree',()=>{
@@ -223,8 +223,8 @@ test('V3 glance projection covers each canonical star exactly once without rewri
  const grouped=groups.flatMap(region=>region.groups.flatMap(group=>group.starIds));
  const canonical=nodes.filter(n=>n.classification==='star').map(n=>n.id);
  assert.equal(groups.length,3);
- assert.equal(grouped.length,47);
- assert.equal(new Set(grouped).size,47,'Duplicated star in glance grouping');
+ assert.equal(grouped.length,46);
+ assert.equal(new Set(grouped).size,46,'Duplicated star in glance grouping');
  assert.deepEqual(new Set(grouped),new Set(canonical),'Missing or extra star in glance grouping');
  assert.equal(snapshot.v3.atAGlanceReview.status,'proposed');
  for(const flag of snapshot.v3.atAGlanceReview.reviewFlags)
@@ -241,7 +241,7 @@ test('V3 evolution keeps planned stars visible without promoting proposed trunk 
  assert.ok(view.futureStarCandidates.every(x=>!nodes.some(n=>n.id===x.id)),'Proposed candidate prematurely promoted');
  assert.equal(nodes.find(n=>n.id==='T14')?.status,'planned');
  assert.ok(view.transitionRules.some(x=>x.includes('history')));
- assert.equal(nodes.length,605);
+ assert.equal(nodes.length,592);
 });
 
 test('T14 is a planned common approval responsibility without duplicated existing nodes',()=>{
