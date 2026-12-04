@@ -308,10 +308,10 @@ SUITES['backup_regression'] = {
     "scope": 'Backup su cartelle temporanee; ripristino reale coperto da backup_restore.',
 }
 SUITES['managed_apps_regression'] = {
-    "title": 'App esterne: allowlist, Nextcloud e collegamenti',
+    "title": 'App esterne: allowlist e collegamenti',
     "component": 'cora',
-    "tests": ('tests.test_managed_apps', 'tests.test_nextcloud_aio', 'tests.test_monitoring',),
-    "nodes": ['R5.2.p3', 'nextcloud.p4'],
+    "tests": ('tests.test_managed_apps', 'tests.test_monitoring',),
+    "nodes": ['R5.2.p3'],
     "scope": 'Allowlist e installazione simulate; servizi esterni reali esclusi.',
 }
 SUITES['chat_tools_regression'] = {
@@ -488,18 +488,14 @@ SUITES.update({
         ),
     },
     "atlas_managed_app_regression": {
-        "title": 'Atlas · Bridge app, backup e salute Nextcloud',
-        "component": "nextcloud",
+        "title": 'Atlas · Bridge delle applicazioni gestite',
+        "component": "magazzino_tele",
         "tests": (
             'tests.test_managed_apps.ManagedAppsTests',
-            'tests.test_nextcloud_aio.NextcloudTests.test_backup_then_update_then_persisted_success',
-            'tests.test_nextcloud_aio.NextcloudTests.test_zero_exit_without_new_backup_never_updates',
-            'tests.test_nextcloud_aio.NextcloudTests.test_missing_health_never_completes',
         ),
-        "nodes": ['R5.2.p3.m2', 'nextcloud.p4.m1', 'nextcloud.p4.m2', 'magazzino.p3', 'magazzino.p3.m1'],
+        "nodes": ['R5.2.p3.m2', 'magazzino.p3', 'magazzino.p3.m1'],
         "scope": (
-            'Regole del bridge con app simulate, prova di backup nuovo e salute finale Nextcloud con '
-            'risposta fittizia. Container, aggiornamento Immich e ripristino reali esclusi.'
+            'Regole del bridge con app simulate. Container, aggiornamento e ripristino reali esclusi.'
         ),
     },
     "atlas_service_status_regression": {

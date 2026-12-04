@@ -25,7 +25,7 @@ test('all original nodes survive alongside T14 and the agreed memory design',()=
  assert.equal(new Set(relations.map(r=>[r.from,r.to,r.kind].join('|'))).size,relations.length,'Duplicate semantic relations');
  for(const id of [...Object.keys(checks),...nodes.map(n=>n.parent).filter(Boolean),...relations.flatMap(r=>[r.from,r.to])])
    assert.ok(ids.has(id),'Missing id '+id);
- for(const id of ['immich','nextcloud','magazzino','worker','installare','assegnare','C1a','C1b','C1c','C1d','C1e'])
+ for(const id of ['immich','magazzino','worker','installare','assegnare','C1a','C1b','C1c','C1d','C1e'])
    assert.ok(ids.has(id),'Lost historical ID '+id);
 });
 test('V2 notes preserve actual issues, future ideas and provenance without inventing green health',()=>{
@@ -60,7 +60,7 @@ test('T13 separates a recorded run and inbox entry from pending push verificatio
 });
 test('the atlas calculates the same exact-node coverage and distinguishes the pilot cases',()=>{
  assert.deepEqual(atlasCounts(nodes,checks),{
-   total:605,stars:47,planets:169,moons:374,structural:15,future:158,withoutDirectCheck:108,
+   total:605,stars:47,planets:169,moons:374,structural:15,future:158,withoutDirectCheck:112,
  });
  const byId=new Map(nodes.map(node=>[node.id,node]));
  const counts=byId.get("T7.p2").observations.find(o=>o.type==="data_snapshot");
