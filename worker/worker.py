@@ -9,6 +9,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
@@ -19,6 +20,11 @@ BASE = os.getenv("CORA_OLLAMA_BASE_URL", "http://host.docker.internal:11434").rs
 TOKEN = os.getenv("CORA_WORKER_TOKEN", "")
 MAX_BODY = 1_000_000
 _inference_slot = threading.BoundedSemaphore(value=1)
+# One download at a time, requested by Cora's owner from the Modelli IA page.
+_pull_lock = threading.Lock()
+_pull_state: dict = {"status": "idle", "model": None, "phase": None, "completed": None, "total": None, "error": None}
+PULL_NAME = re.compile(r"^(?:[a-z0-9][a-z0-9._-]{0,80}(?::[A-Za-z0-9._-]{1,60})?|"
+                       r"hf\.co/[A-Za-z0-9._-]{1,96}/[A-Za-z0-9._-]{1,96}(?::[A-Za-z0-9._-]{1,40})?)$")
 # An explicit local host URL, never a URL supplied by remote callers.
 if not (BASE.startswith("http://host.docker.internal:") or
         BASE.startswith("http://127.0.0.1:")):
@@ -37,6 +43,27 @@ def ollama(path: str, payload: dict | None = None, timeout: int = 5) -> dict:
     if not isinstance(value, dict):
         raise ValueError("Risposta Ollama non valida")
     return value
+
+
+def _pull(model: str) -> None:
+    request = Request(BASE + "/api/pull", data=json.dumps({"model": model, "stream": True}).encode("utf-8"),
+                      headers={"Content-Type": "application/json"})
+    last = ""
+    try:
+        with build_opener(ProxyHandler({})).open(request, timeout=None) as response:
+            for line in response:
+                row = json.loads(line)
+                if row.get("error"):
+                    raise RuntimeError(str(row["error"])[:200])
+                last = str(row.get("status") or last)
+                with _pull_lock:
+                    _pull_state.update(phase=last[:80], completed=row.get("completed"), total=row.get("total"))
+        with _pull_lock:
+            _pull_state.update(status="completed" if last == "success" else "failed",
+                               error=None if last == "success" else "Ollama non ha confermato la fine del download")
+    except Exception as error:
+        with _pull_lock:
+            _pull_state.update(status="failed", error=str(error)[:200] or type(error).__name__)
 
 
 def installed_models() -> list[dict]:
@@ -75,13 +102,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             self.send_json(200, {"status": "ready", "protocol": "cora-worker-v1",
-                 "capabilities": ["ollama-bridge", "agent-chat"] if len(TOKEN) >= 32 else [],
+                 "capabilities": ["ollama-bridge", "agent-chat", "model-pull"] if len(TOKEN) >= 32 else [],
                  "execution_enabled": False,
                  "inference_backend": "windows-ollama",
                  "authorization_configured": len(TOKEN) >= 32})
             return
         if not self.allowed():
             self.send_json(403, {"detail": "Worker non autorizzato o non configurato"})
+            return
+        if self.path == "/pull-status":
+            with _pull_lock:
+                self.send_json(200, dict(_pull_state))
             return
         if self.path == "/models":
             try:
@@ -96,6 +127,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():
             self.send_json(403, {"detail": "Worker non autorizzato o non configurato"})
+            return
+        if self.path == "/pull":
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(size)) if 0 < size <= 4096 else {}
+                model = body.get("model") if isinstance(body, dict) else None
+                if not isinstance(model, str) or not PULL_NAME.fullmatch(model):
+                    raise ValueError("Nome modello non valido")
+            except (ValueError, TypeError, json.JSONDecodeError):
+                self.send_json(422, {"detail": "Nome modello non valido"})
+                return
+            with _pull_lock:
+                if _pull_state["status"] == "running":
+                    self.send_json(409, {"detail": "Un download è già in corso sul PC"})
+                    return
+                _pull_state.update(status="running", model=model, phase="avvio", completed=None, total=None, error=None)
+            threading.Thread(target=_pull, args=(model,), daemon=True).start()
+            self.send_json(202, {"status": "running", "model": model})
             return
         if self.path not in {"/generate", "/chat", "/model-info"}:
             self.send_json(405, {"detail": "Nessun comando remoto supportato"})

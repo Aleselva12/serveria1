@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { architectureApi } from "../../services/architectureApi";
 import { modelsHubApi, type Hub, type HubMachine, type HubModel, type HubRole, type Trial } from "../../services/modelsHubApi";
 import ModelSettings from "../ModelSettings";
+import ModelCatalog from "./ModelCatalog";
 import "./models-hub.css";
 
-type View = "in-uso" | "installati";
+type View = "in-uso" | "installati" | "catalogo";
 const TERMINAL = new Set(["completed", "failed", "cancelled", "timed_out", "interrupted"]);
 const DECLARED: [string, string][] = [["tools", "Strumenti"], ["vision", "Immagini"], ["thinking", "Ragionamento"]];
 
@@ -148,6 +149,7 @@ export default function ModelsHub() {
       <nav className="file-subnav" aria-label="Sezioni Modelli IA">
         <button aria-current={view === "in-uso" ? "page" : undefined} aria-selected={view === "in-uso"} onClick={() => setView("in-uso")}>In uso</button>
         <button aria-current={view === "installati" ? "page" : undefined} aria-selected={view === "installati"} onClick={() => setView("installati")}>Installati</button>
+        <button aria-current={view === "catalogo" ? "page" : undefined} aria-selected={view === "catalogo"} onClick={() => setView("catalogo")}>Catalogo</button>
       </nav>
       <button className="text-button" disabled={loading} onClick={() => void load()}>{loading ? "Aggiornamento…" : "Ricarica dati"}</button>
     </div>
@@ -168,6 +170,7 @@ export default function ModelsHub() {
       </section>)}
       <section className="section-card mh-role"><ModelSettings onChanged={() => void load()} /></section>
     </>}
+    {hub && view === "catalogo" && <ModelCatalog hub={hub} onInstalled={() => void load()} />}
     {hub && view === "installati" && <>
       <p className="mh-muted">Modelli installati su ogni macchina. "Prova Cora" verifica italiano, istruzioni esatte, JSON e uso degli strumenti, e misura la velocità su quella macchina. Salva solo esiti e tempi, mai il testo prodotto.</p>
       {hub.machines.map(machine => <MachineCard key={machine.id} machine={machine} hub={hub} running={running} onTrial={(m, model) => void trial(m, model)} />)}
