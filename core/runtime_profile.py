@@ -27,7 +27,7 @@ def validate_runtime_profile() -> str:
 
     remote = []
     for key in ("OLLAMA_BASE_URL", "CORA_DATABASE_URL", "CORA_UPDATER_URL",
-                "CORA_SERVICE_IMMICH_URL", "CORA_SERVICE_NEXTCLOUD_URL", "CORA_SERVICE_N8N_URL"):
+                "CORA_SERVICE_IMMICH_URL", "CORA_SERVICE_N8N_URL"):
         value = os.getenv(key, "").strip()
         if value and _host(value) not in LOCAL_HOSTS:
             remote.append(key)

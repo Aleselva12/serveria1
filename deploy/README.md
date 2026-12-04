@@ -34,13 +34,8 @@ Nginx, che disabilita il buffering SSE. Un solo worker esegue il runtime.
 Il pannello «Programmi del server» usa `CORA_SERVICE_<ID>_BROWSER_URL` per i
 collegamenti aperti dal browser e `CORA_SERVICE_<ID>_URL` per il controllo HTTP
 dal backend. Sono due indirizzi distinti: non mostrare al browser nomi interni
-come `host.docker.internal`. Gli ID includono `CORA`, `IMMICH`, `NEXTCLOUD`,
+come `host.docker.internal`. Gli ID includono `CORA`, `IMMICH`,
 `MAGAZZINO_TELE`, `PREVENTIVI` e `N8N`. Non configurare link per programmi assenti.
-
-Sul server attuale Nextcloud ascolta soltanto sul loopback host: il controllo
-deve usare `https://serverale.tail7b83c3.ts.net:8443/status.php`, raggiungibile
-dal container, mentre il link browser punta alla stessa origine senza
-`/status.php`. Non occorre pubblicare la porta interna di Nextcloud.
 
 Con l'updater host, la configurazione effettiva risiede in
 `/srv/cora-tools/updater/compose.json`, risolta al provisioning: modificare solo
@@ -369,23 +364,10 @@ si imposta con `CORA_PROJECT_ROOT` in deploy.env. Non abilitarlo su installazion
 che non devono esporre il checkout. Non serve cambiare utente Docker o applicare
 chmod ricorsivi. La Libreria IA continua a usare copie indipendenti.
 
-### Controllo Nextcloud dal backend (opzionale)
+### Nextcloud (rimosso il 04/12/2026)
 
-Nextcloud AIO pubblica Apache solo su `127.0.0.1:11000` dell'host e Tailscale Serve
-ascolta solo su `tailscale0`: dal container API nessuno dei due è raggiungibile, e il
-collaudo "Nextcloud: raggiungibilità HTTP" fallisce anche con Nextcloud funzionante.
-L'override `compose.nextcloud-network.yml` collega l'API alla rete `nextcloud-aio`
-(già creata dal mastercontainer). In deploy.env:
-
-```sh
-CORA_SERVICE_NEXTCLOUD_URL=http://nextcloud-aio-apache:11000/status.php
-CORA_SERVICE_IMMICH_URL=http://host.docker.internal:2283/api/server/ping
-```
-
-Aggiungere `-f compose.nextcloud-network.yml` ai comandi compose sopra e, alla
-reinstallazione dell'updater, `--compose-file compose.nextcloud-network.yml`: come per
-Calendar, un override va passato alla creazione dello snapshot e aggiungerlo alla
-repository non modifica un'installazione esistente.
+Nextcloud AIO non è più installato sul server e Cora non lo controlla né lo gestisce.
+I file personali che conteneva sono stati spostati in `Drive NAS/cartella di ale/Da Nextcloud`.
 
 Se è già installato l'updater host, il pulsante Aggiorna riusa il suo snapshot
 Compose e occorre aggiungere il mount anche lì. Questo comando modifica soltanto

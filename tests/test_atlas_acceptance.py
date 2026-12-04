@@ -35,7 +35,7 @@ class AtlasAcceptanceCatalogTests(unittest.TestCase):
                 self.assertIn(statuses.get(node_id), ('present', 'partial'))
                 ids.add(node_id)
                 counts[case['method']] += 1
-        self.assertEqual(counts, {'host': 20, 'integration': 40, 'browser': 13, 'release': 10})
+        self.assertEqual(counts, {'host': 20, 'integration': 37, 'browser': 10, 'release': 10})
 
     def test_recorded_evidence_has_scope_identity_and_explicit_outcome(self):
         tree = Path(__file__).resolve().parents[1] / 'frontend' / 'src' / 'tree'

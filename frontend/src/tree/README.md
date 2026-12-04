@@ -322,3 +322,7 @@ Le risposte del proprietario alle cinque questioni aperte definiscono direzione 
 Scelta architetturale proposta: autonomia operativa e identitaria distinta dalla titolarità dei permessi. La delega preventiva, circoscritta e revocabile (T14.p2.m4) può sostituire conferme puntuali quando appropriato; i confini finali di governance sono una decisione separata, non già autorizzata dalle aspirazioni di lungo termine. Nessuna concessione automatica di nuovi privilegi. I cicli autonomi devono avere budget, arresto, prove indipendenti, tracciabilità e rollback dove applicabile. Identità operativa non è una rivendicazione di coscienza.
 
 Aggiunti 2 pianeti e 11 lune, tutti planned, oltre alle 53 aggiunte del recupero iniziale: 605 nodi, 47 stelle, 169 pianeti, 374 lune; 78 relazioni totali. Nessuna modifica ai 592 nodi precedenti, ai test di salute, alle policy in esecuzione o ai dati privati. I due nuovi pianeti riusano le stelle esistenti T7 e T13.
+
+## Rimozione di Nextcloud (04/12/2026)
+
+Decisione del proprietario: Nextcloud è stato rimosso dal server e da Cora. Dalla snapshot escono la stella `nextcloud` (D2), i suoi 4 pianeti e 8 lune, le 3 relazioni concettuali che partivano da lì e il problema documentato su `nextcloud.p2.m2`. La luna `R5.2.p3.m1` diventa "Immich". Restano 592 nodi: 46 stelle, 165 pianeti, 366 lune. I protocolli di collaudo `nextcloud.p1` e `nextcloud.p2` escono da `atlas-acceptance.json`.

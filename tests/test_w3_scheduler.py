@@ -12,7 +12,7 @@ from core.verify import project_checks as pc
 
 class PeriodicScheduleTests(unittest.TestCase):
     def test_service_reachability_runs_every_15_minutes_and_preflights_every_5(self):
-        for key in ("immich_e2e", "nextcloud_e2e"):
+        for key in ("immich_e2e", "terminal_e2e"):
             self.assertEqual((CATALOG[key]["automated"], CATALOG[key]["intervalSeconds"]), (True, 900))
             self.assertIn(key, pc._PROBES)
         self.assertEqual(CATALOG["database"]["intervalSeconds"], 300)
@@ -24,11 +24,11 @@ class PeriodicScheduleTests(unittest.TestCase):
         now = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
         seen = {key: now - timedelta(minutes=6) for key in pc._PROBES}
         seen["immich_e2e"] = now - timedelta(minutes=6)
-        seen["nextcloud_e2e"] = now - timedelta(minutes=16)
+        seen["terminal_e2e"] = now - timedelta(minutes=16)
         due = pc.due_checks(seen, now)
         self.assertIn("database", due)
         self.assertNotIn("immich_e2e", due)
-        self.assertIn("nextcloud_e2e", due)
+        self.assertIn("terminal_e2e", due)
         # A check that ran a few seconds early last tick is not skipped for a whole period.
         self.assertIn("database", pc.due_checks({"database": now - timedelta(seconds=290)}, now))
         self.assertNotIn("database", pc.due_checks({**seen, "database": now - timedelta(seconds=60)}, now))

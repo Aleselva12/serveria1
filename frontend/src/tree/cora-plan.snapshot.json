@@ -1305,7 +1305,7 @@
           "runtimeVerified": false
         },
         "future": [
-          "W2 aggiornamenti Immich/Nextcloud con backup e post-test"
+          "W2 aggiornamenti Immich con backup e post-test"
         ]
       },
       "roadmapRefs": [
@@ -1392,14 +1392,14 @@
     },
     {
       "id": "R5.2.p3.m1",
-      "title": "Immich e Nextcloud",
+      "title": "Immich",
       "priority": "unknown",
       "classification": "moon",
       "status": "partial",
       "note": "",
       "parent": "R5.2.p3",
       "knownIssues": [
-        "L'updater host non gestisce ancora Immich/Nextcloud"
+        "L'updater host non gestisce ancora Immich"
       ]
     },
     {
@@ -4542,7 +4542,7 @@
       "id": "programmi",
       "role": "ramo",
       "title": "D · Programmi esterni e autonomi",
-      "note": "Immich Nextcloud Magazzino Tele Preventivi e CodeAtlas come stelle autonome e parallele. Il loro codice può appartenere ad altre repository.",
+      "note": "Immich Magazzino Tele Preventivi e CodeAtlas come stelle autonome e parallele. Il loro codice può appartenere ad altre repository.",
       "earlierNote": "D · Programmi esterni. Stelle parallele. Eventuali biforcazioni dipendono dall’importanza nel progetto.",
       "priority": "unknown",
       "code": "D",
@@ -4669,147 +4669,6 @@
       "status": "partial",
       "note": "",
       "parent": "immich.p3"
-    },
-    {
-      "id": "nextcloud",
-      "parent": "programmi",
-      "title": "D2 · Nextcloud",
-      "priority": "unknown",
-      "code": "D2",
-      "classification": "star",
-      "status": "partial",
-      "note": "Cloud condiviso presente; collegamento File e aggiornamenti da perfezionare",
-      "sourceType": "conceptual-v2",
-      "trunkLinks": [
-        "T2",
-        "T11"
-      ],
-      "timeline": {
-        "past": [],
-        "present": {
-          "statement": "Cloud condiviso presente; collegamento File e aggiornamenti da perfezionare",
-          "source": "conceptual-v2",
-          "runtimeVerified": false
-        },
-        "future": [
-          "W2 integrazione aggiornamenti protetti",
-          "Connettere client e pagina File con agenti"
-        ]
-      },
-      "roadmapRefs": [
-        "FILES-PHOTOS"
-      ]
-    },
-    {
-      "id": "nextcloud.p1",
-      "title": "File cloud",
-      "priority": "unknown",
-      "classification": "planet",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud"
-    },
-    {
-      "id": "nextcloud.p1.m1",
-      "title": "Accesso da telefono e desktop",
-      "priority": "unknown",
-      "classification": "moon",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud.p1"
-    },
-    {
-      "id": "nextcloud.p1.m2",
-      "title": "Condivisione",
-      "priority": "unknown",
-      "classification": "moon",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud.p1"
-    },
-    {
-      "id": "nextcloud.p2",
-      "title": "Sincronizzazione",
-      "priority": "unknown",
-      "classification": "planet",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud"
-    },
-    {
-      "id": "nextcloud.p2.m1",
-      "title": "Client e conflitti",
-      "priority": "unknown",
-      "classification": "moon",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud.p2"
-    },
-    {
-      "id": "nextcloud.p2.m2",
-      "title": "Collegamento pagina File",
-      "priority": "unknown",
-      "classification": "moon",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud.p2",
-      "knownIssues": [
-        "Mancano integrazioni complete e updater host dedicato"
-      ]
-    },
-    {
-      "id": "nextcloud.p3",
-      "title": "Agenti",
-      "priority": "unknown",
-      "classification": "planet",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud"
-    },
-    {
-      "id": "nextcloud.p3.m1",
-      "title": "Tool autorizzati",
-      "priority": "unknown",
-      "classification": "moon",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud.p3"
-    },
-    {
-      "id": "nextcloud.p3.m2",
-      "title": "Accesso corretto ai file",
-      "priority": "unknown",
-      "classification": "moon",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud.p3"
-    },
-    {
-      "id": "nextcloud.p4",
-      "title": "Aggiornamenti W2",
-      "priority": "unknown",
-      "classification": "planet",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud"
-    },
-    {
-      "id": "nextcloud.p4.m1",
-      "title": "Backup versione",
-      "priority": "unknown",
-      "classification": "moon",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud.p4"
-    },
-    {
-      "id": "nextcloud.p4.m2",
-      "title": "Verifica successiva",
-      "priority": "unknown",
-      "classification": "moon",
-      "status": "partial",
-      "note": "",
-      "parent": "nextcloud.p4"
     },
     {
       "id": "magazzino",
@@ -6886,7 +6745,7 @@
   ],
   "nextWork": [
     "W1 Orchestratore V1: completato 04/11/2026",
-    "W2 Aggiornamenti Immich Nextcloud: prossimo lavoro",
+    "W2 Aggiornamenti Immich: prossimo lavoro",
     "W3 Agente programmatore"
   ],
   "relations": [
@@ -7007,22 +6866,6 @@
       "to": "R2.2",
       "kind": "depends_on",
       "note": "Storage foto",
-      "status": "proposed",
-      "provenance": "conceptual-v2"
-    },
-    {
-      "from": "nextcloud",
-      "to": "B1",
-      "kind": "communicates_with",
-      "note": "Pagina File e cloud",
-      "status": "proposed",
-      "provenance": "conceptual-v2"
-    },
-    {
-      "from": "nextcloud",
-      "to": "R2.2",
-      "kind": "depends_on",
-      "note": "Dati persistenti",
       "status": "proposed",
       "provenance": "conceptual-v2"
     },
@@ -7271,14 +7114,6 @@
       "to": "B1.p2",
       "kind": "uses",
       "note": "La gestione Word dipende dalle operazioni file autorizzate",
-      "status": "proposed",
-      "provenance": "code-review-2026-11-09"
-    },
-    {
-      "from": "nextcloud.p2",
-      "to": "B1.p3",
-      "kind": "communicates_with",
-      "note": "Sincronizzazione cloud e accesso al filesystem sono responsabilità distinte",
       "status": "proposed",
       "provenance": "code-review-2026-11-09"
     },
@@ -7568,7 +7403,6 @@
       "C2": "user_capability",
       "C3": "user_capability",
       "immich": "internal_service",
-      "nextcloud": "internal_service",
       "magazzino": "internal_service",
       "D4": "internal_service",
       "D5": "internal_service",
@@ -7611,7 +7445,7 @@
       {
         "id": "legacy:R5.2.p3.m1:1",
         "ownerNodeId": "R5.2.p3.m1",
-        "title": "L'updater host non gestisce ancora Immich/Nextcloud",
+        "title": "L'updater host non gestisce ancora Immich",
         "kind": "incomplete",
         "state": "open",
         "severity": "unknown",
@@ -7708,15 +7542,6 @@
         "source": "legacy"
       },
       {
-        "id": "legacy:nextcloud.p2.m2:1",
-        "ownerNodeId": "nextcloud.p2.m2",
-        "title": "Mancano integrazioni complete e updater host dedicato",
-        "kind": "incomplete",
-        "state": "open",
-        "severity": "unknown",
-        "source": "legacy"
-      },
-      {
         "id": "legacy:D5.p2.m1:1",
         "ownerNodeId": "D5.p2.m1",
         "title": "Direzione Cora ancora prevalentemente vista testuale; mappa 2D e provenienza per stella da integrare",
@@ -7797,11 +7622,10 @@
           "nodes": [
             "B1",
             "B2",
-            "B3",
-            "nextcloud"
+            "B3"
           ],
           "decision": "keep_separate_review_shared_tools",
-          "reason": "File operations, AI knowledge library, document formats and Nextcloud sync have different ownership; shared DOCX/file tools must be linked rather than duplicated.",
+          "reason": "File operations, AI knowledge library, document formats have different ownership; shared DOCX/file tools must be linked rather than duplicated.",
           "codeEvidence": [
             "core/library_tools.py",
             "core/library_preflight.py"
@@ -7834,8 +7658,7 @@
         {
           "nodes": [
             "R5.2",
-            "immich",
-            "nextcloud"
+            "immich"
           ],
           "decision": "review_shared_capability",
           "reason": "Host update mechanism is shared; service-specific integration belongs to the corresponding application. Avoid duplicate issue ownership."
@@ -7895,10 +7718,9 @@
           "existingOwners": [
             "C1",
             "C2",
-            "immich",
-            "nextcloud"
+            "immich"
           ],
-          "boundary": "Calendar/Gmail/Immich/Nextcloud retain their domain actions. No centralized connector framework was proven; do not mark it implemented.",
+          "boundary": "Calendar/Gmail/Immich retain their domain actions. No centralized connector framework was proven; do not mark it implemented.",
           "codeEvidence": [
             "email_agent/email_connector.py",
             "core/calendar_api.py"
@@ -8074,7 +7896,6 @@
               "label": "Applicazioni",
               "starIds": [
                 "immich",
-                "nextcloud",
                 "magazzino",
                 "D4",
                 "D5"
@@ -8139,8 +7960,7 @@
         {
           "nodes": [
             "R5.2",
-            "immich",
-            "nextcloud"
+            "immich"
           ],
           "issue": "Updater responsibility is repeated",
           "action": "Keep common updater under R5.2 and service-specific upgrade checks under apps"
@@ -8158,8 +7978,7 @@
           "nodes": [
             "C1",
             "C2",
-            "immich",
-            "nextcloud"
+            "immich"
           ],
           "issue": "Provider integrations may justify common connector",
           "action": "T15 remains proposal until actual connector ownership is inventoried"

@@ -7,7 +7,7 @@ const goalIds:Record<string,string[]> = {
   cora:["RUNTIME-MEMORY","AUTO-QUALITY"], files:["FILES-PHOTOS"],
   audio:["AUDIO-WORD"], calendar:["CALENDAR-MAIL"],
   worker:["MODELS-WORKER"], backups:["BACKUP-UPDATE"],
-  immich:["FILES-PHOTOS"], nextcloud:["FILES-PHOTOS"],
+  immich:["FILES-PHOTOS"],
   magazzino_tele:["WORK-APPS"], preventivi:["WORK-APPS"],
 };
 

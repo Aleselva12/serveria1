@@ -25,7 +25,6 @@ export const HOME_LINKS: readonly HomeLink[] = [
   { id: "code", label: "Programmatore", caption: "Workspace di sviluppo", icon: Code2, href: "#code" },
   { id: "notifications", label: "Notifiche", caption: "Avvisi e decisioni", icon: Bell, href: "#notifications" },
   { id: "immich", label: "Immich", icon: Images, serviceId: "immich" },
-  { id: "nextcloud", label: "Nextcloud", icon: Files, serviceId: "nextcloud" },
   { id: "magazzino-tele", label: "Magazzino Tele", icon: PanelsTopLeft, serviceId: "magazzino_tele" },
   { id: "preventivi", label: "Preventivi", icon: ReceiptText, serviceId: "preventivi" },
   { id: "n8n", label: "n8n", icon: Workflow, serviceId: "n8n" },

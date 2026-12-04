@@ -129,8 +129,8 @@
       "id": "R5.2.p3.m1",
       "title": "Aggiornamento delle app gestite",
       "method": "integration",
-      "environment": "Istanze sacrificabili di Immich e Nextcloud con copie di prova",
-      "criterion": "Usare istanze di collaudo Immich e Nextcloud in base al nodo. Registrare versione iniziale, backup valido, approvazione, versione finale e test funzionale dopo l’aggiornamento.",
+      "environment": "Istanze sacrificabili di Immich con copie di prova",
+      "criterion": "Usare istanze di collaudo Immich in base al nodo. Registrare versione iniziale, backup valido, approvazione, versione finale e test funzionale dopo l’aggiornamento.",
       "nodes": [
         "R5.2.p3.m1",
         "immich.p3",
@@ -280,30 +280,6 @@
       "criterion": "Da un telefono di prova caricare e recuperare una foto campione nell’istanza Immich di collaudo, registrando versione, account e integrità del file.",
       "nodes": [
         "immich.p1.m2"
-      ]
-    },
-    {
-      "id": "nextcloud.p1",
-      "title": "File e condivisione Nextcloud",
-      "method": "browser",
-      "environment": "Due utenti di collaudo, file sacrificabile, endpoint mobile e desktop",
-      "criterion": "Con due account di collaudo e un file campione, provare lettura e condivisione da telefono e desktop e verificare scadenza o revoca secondo policy.",
-      "nodes": [
-        "nextcloud.p1",
-        "nextcloud.p1.m1",
-        "nextcloud.p1.m2"
-      ]
-    },
-    {
-      "id": "nextcloud.p2",
-      "title": "Sincronizzazione e conflitti Nextcloud",
-      "method": "integration",
-      "environment": "Due client di collaudo, file con versione nota e pagina File di Cora",
-      "criterion": "Sincronizzare un file di prova su due client, causare una modifica concorrente, controllare conflitto e convergenza. Aprire lo stesso file dalla pagina File di Cora.",
-      "nodes": [
-        "nextcloud.p2",
-        "nextcloud.p2.m1",
-        "nextcloud.p2.m2"
       ]
     },
     {

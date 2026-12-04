@@ -27,7 +27,7 @@ class MonitoringTests(unittest.TestCase):
         services = {row["id"]: row for row in rows}
         self.assertEqual(services["immich"]["browserUrl"], "http://100.112.253.3:2283/photos")
         self.assertEqual(services["immich"]["status"], "unknown")
-        self.assertEqual(services["nextcloud"]["browserUrl"], "")
+        self.assertNotIn("nextcloud", services)  # removed on 04/12/2026
         probes.assert_not_called()
 
     def test_explicit_browser_url_overrides_the_owner_profile(self):

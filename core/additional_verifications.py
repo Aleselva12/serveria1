@@ -205,7 +205,6 @@ def dependency_audit(packages=None, client=None):
 DIRECT = {"gmail_contract": gmail_contract, "gmail_e2e": gmail_sample,
           "files_e2e": files_sample, "preventivi_e2e": quote_sample,
           "immich_e2e": lambda: service_http("immich"),
-          "nextcloud_e2e": lambda: service_http("nextcloud"),
           "terminal_e2e": terminal_health,
           "dependency_audit": dependency_audit}
 

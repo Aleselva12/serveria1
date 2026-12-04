@@ -113,7 +113,6 @@ _PROBES = {
     "calendar_contract": project_contracts.calendar_contract,
     "worker_contract": project_contracts.worker_contract,
     "immich_e2e": lambda: _service_http("immich"),
-    "nextcloud_e2e": lambda: _service_http("nextcloud"),
     "terminal_e2e": lambda: _terminal(),
 }
 assert set(_PROBES) == set(CHECKS), "Automatic catalog and probe implementations differ"
