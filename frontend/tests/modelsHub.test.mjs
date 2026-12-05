@@ -18,6 +18,8 @@ const compiled = ts.transpileModule(source, {
   .replace('import { modelsHubApi } from "../../services/modelsHubApi";', 'const modelsHubApi=globalThis.hubApi;')
   .replace('import ModelSettings from "../ModelSettings";', 'const ModelSettings=()=>null;')
   .replace('import ModelCatalog from "./ModelCatalog";', 'const ModelCatalog=()=>null;')
+  .replace('import ModelCompare, { pickKey } from "./ModelCompare";', 'const pickKey=(m,n)=>m+"::"+n;const ModelCompare=({keys})=>React.createElement("p",null,"CONFRONTO "+keys.join(","));')
+  .replace('import WhisperModels from "./WhisperModels";', 'const WhisperModels=()=>React.createElement("p",null,"WHISPER");')
   .replace('import "./models-hub.css";', '');
 const text = node => node.children.map(child => typeof child === 'string' ? child : text(child)).join('');
 
@@ -31,8 +33,8 @@ const qwen = { name: 'qwen3:8b', size: 5.2e9, running: false, declared: { capabi
 const hub = {
   general_model: 'qwen3:0.6b',
   capabilities: { italiano: 'Italiano', istruzioni: 'Istruzioni', json: 'JSON', strumenti: 'Strumenti' },
-  machines: [{ id: 'local', name: 'Server Cora', kind: 'server', enabled: true, reachable: true, selected_model: null, models: [gemma, qwen] },
-             { id: 'w1', name: 'Desktop', kind: 'worker', enabled: false, reachable: false, selected_model: null, models: [],
+  machines: [{ id: 'local', name: 'Server Cora', kind: 'server', enabled: true, reachable: true, models: [gemma, qwen] },
+             { id: 'w1', name: 'Desktop', kind: 'worker', enabled: false, reachable: false, models: [],
                detail: 'Worker spento: accendi il PC, Docker e Ollama, poi attivalo in Sistema › Macchine.' }],
   roles: [{ agent_id: 'supervisor', role: 'supervisor', label: 'Supervisor (chat)', needs_tools: true, model: 'qwen3:8b',
             machine_id: 'local', machine_name: 'Server Cora', source: 'assegnato', details: qwen, warnings: [] }],
@@ -63,5 +65,28 @@ test('the hub warns about a model without tools and asks for an explicit confirm
   await act(async () => button('Installati').props.onClick());
   assert.ok(text(view.root).includes('Worker spento'));
   assert.ok(text(view.root).includes('12 completate'));
+  await act(async () => view.unmount());
+});
+
+test('ticking two installed models opens the side-by-side comparison; Trascrizione has its own tab', async () => {
+  globalThis.hubApi = { hub: async () => hub };
+  globalThis.hubArchitecture = { save: async () => ({}) };
+  const { default: ModelsHub } = await import('data:text/javascript;base64,' + Buffer.from(`import React from "${reactUrl}";\n` + compiled + '\n//compare').toString('base64'));
+  let view;
+  await act(async () => { view = create(React.createElement(ModelsHub)); });
+  const button = label => view.root.findAllByType('button').find(b => text(b) === label);
+  await act(async () => button('Installati').props.onClick());
+  const boxes = () => view.root.findAllByType('input').filter(i => i.props.type === 'checkbox');
+  assert.equal(boxes().length, 2);
+  await act(async () => boxes()[0].props.onChange());
+  assert.ok(text(view.root).includes('1 modello scelto'));
+  assert.equal(button('Confronta').props.disabled, true);
+  await act(async () => boxes()[1].props.onChange());
+  await act(async () => button('Confronta').props.onClick());
+  assert.ok(text(view.root).includes('CONFRONTO local::gemma3:4b,local::qwen3:8b'));
+  await act(async () => button('Svuota').props.onClick());
+  assert.ok(!text(view.root).includes('CONFRONTO'));
+  await act(async () => button('Trascrizione').props.onClick());
+  assert.ok(text(view.root).includes('WHISPER'));
   await act(async () => view.unmount());
 });

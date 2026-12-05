@@ -231,8 +231,7 @@ def download_default_models(pack: str):
 def model_targets():
     from core.api.machines_api import _read, _settings
     return {'targets': [dict(id='local', name='Ollama di Cora', enabled=True, active_model=None)] + [
-        dict(id=m['id'], name=m['name'], enabled=_settings(m)['enabled'],
-             active_model=_settings(m)['selected_model']) for m in _read()]}
+        dict(id=m['id'], name=m['name'], enabled=_settings(m)['enabled'], active_model=None) for m in _read()]}
 
 
 @router.get('/architecture/model-targets/{machine_id}')
@@ -247,10 +246,8 @@ def target_models(machine_id: str):
     machine = _find(machine_id)
     result = _worker_call(machine, '/models')
     settings = _settings(machine)
-    active_model = settings['selected_model']
-    # Only the model explicitly selected in Macchine can be used by agents.
-    return {'models': [dict(name=m['name']) for m in result.get('models', []) if m.get('name') == active_model],
-            'enabled': settings['enabled'], 'active_model': active_model, 'agent_chat': result.get('agent_chat') is True}
+    return {'models': [dict(name=m['name']) for m in result.get('models', []) if isinstance(m, dict) and m.get('name')],
+            'enabled': settings['enabled'], 'active_model': None, 'agent_chat': result.get('agent_chat') is True}
 
 
 from pydantic import BaseModel, ConfigDict, Field

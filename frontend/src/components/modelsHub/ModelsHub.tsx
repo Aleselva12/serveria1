@@ -3,9 +3,12 @@ import { architectureApi } from "../../services/architectureApi";
 import { modelsHubApi, type Hub, type HubMachine, type HubModel, type HubRole, type Trial } from "../../services/modelsHubApi";
 import ModelSettings from "../ModelSettings";
 import ModelCatalog from "./ModelCatalog";
+import ModelCompare, { pickKey } from "./ModelCompare";
+import WhisperModels from "./WhisperModels";
 import "./models-hub.css";
 
-type View = "in-uso" | "installati" | "catalogo";
+type View = "in-uso" | "installati" | "catalogo" | "trascrizione";
+const MAX_COMPARE = 4;
 const TERMINAL = new Set(["completed", "failed", "cancelled", "timed_out", "interrupted"]);
 const DECLARED: [string, string][] = [["tools", "Strumenti"], ["vision", "Immagini"], ["thinking", "Ragionamento"]];
 
@@ -55,7 +58,6 @@ function ChangeModel({ role, hub, onDone }: { role: HubRole; hub: Hub; onDone: (
     ...(role.needs_tools && !(Array.isArray(caps) && !caps.includes("tools")) && (toolTrial === "fail" || toolTrial === "unsupported") ? ["Ha fallito la Prova Cora sugli strumenti."] : []),
     ...(chosen && !chosen.last_trial ? ["Mai provato con la Prova Cora su questa macchina."] : []),
   ];
-  const workerOtherModel = machine?.kind === "worker" && machine.selected_model !== model;
   const serious = risks.some(r => !r.startsWith("Mai provato"));
 
   async function save(target: string, name: string) {
@@ -79,27 +81,29 @@ function ChangeModel({ role, hub, onDone }: { role: HubRole; hub: Hub; onDone: (
       </select>
     </label>
     {chosen && <div className="mh-preview"><DeclaredChips model={chosen} /><TrialChips trial={chosen.last_trial} labels={hub.capabilities} /></div>}
-    {workerOtherModel && <p className="mh-warning">Sul worker gli agenti usano solo il modello attivo ({machine?.selected_model || "nessuno"}). Attiva prima {model} in Sistema › Macchine.</p>}
     {risks.map(r => <p key={r} className={r.startsWith("Mai provato") ? "mh-note" : "mh-warning"}>{r}</p>)}
     {serious && <label className="mh-accept"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /> Ho capito, uso comunque questo modello</label>}
     {error && <p role="alert" className="connection-error">{error}</p>}
     <div className="mh-actions">
-      <button className="solid-button" disabled={busy || !model || workerOtherModel || (serious && !accepted)} onClick={() => void save(machineId, model)}>{busy ? "Salvataggio…" : "Usa questo modello"}</button>
+      <button className="solid-button" disabled={busy || !model || (serious && !accepted)} onClick={() => void save(machineId, model)}>{busy ? "Salvataggio…" : "Usa questo modello"}</button>
       {role.source === "assegnato" && <button className="text-button" disabled={busy} onClick={() => void save("inherit", "")}>Torna al modello generale</button>}
     </div>
   </div>;
 }
 
-function MachineCard({ machine, hub, running, onTrial }: { machine: HubMachine; hub: Hub; running: string; onTrial: (machine: HubMachine, model: string) => void }) {
+function MachineCard({ machine, hub, running, onTrial, picked, onPick }: { machine: HubMachine; hub: Hub; running: string; onTrial: (machine: HubMachine, model: string) => void; picked: string[]; onPick: (key: string) => void }) {
   return <section className="section-card mh-machine">
     <div className="mh-machine-head">
-      <div><h3>{machine.name}</h3><small className="mh-muted">{machine.kind === "server" ? "Server di Cora" : "Worker su PC esterno"}{machine.selected_model ? ` · modello attivo per gli agenti: ${machine.selected_model}` : ""}</small></div>
+      <div><h3>{machine.name}</h3><small className="mh-muted">{machine.kind === "server" ? "Server di Cora" : "Worker su PC esterno"}</small></div>
       <span className={"pill " + (machine.reachable ? "success" : "pending")}>{machine.reachable ? "Raggiungibile" : machine.enabled ? "Non raggiungibile" : "Spento"}</span>
     </div>
     {machine.detail && <p className="mh-note">{machine.detail}</p>}
     {machine.reachable && !machine.models.length && <p className="mh-note">Nessun modello installato.</p>}
     {machine.models.map(model => <article key={model.name} className="mh-model">
       <div className="mh-model-head"><strong>{model.name}</strong><small className="mh-muted">{gb(model.size)}{model.running ? " · in memoria" : ""}</small>
+        <label className="mh-pick"><input type="checkbox" checked={picked.includes(pickKey(machine.id, model.name))}
+          disabled={!picked.includes(pickKey(machine.id, model.name)) && picked.length >= MAX_COMPARE}
+          onChange={() => onPick(pickKey(machine.id, model.name))} /> Confronta</label>
         <button className="text-button" disabled={!!running} onClick={() => onTrial(machine, model.name)}>{running === machine.id + ":" + model.name ? "Prova in corso…" : "Prova Cora"}</button></div>
       <div className="mh-row"><span className="mh-label">Dichiara</span><DeclaredChips model={model} /></div>
       <div className="mh-row"><span className="mh-label">Prova Cora</span><TrialChips trial={model.last_trial} labels={hub.capabilities} /></div>
@@ -118,6 +122,8 @@ export default function ModelsHub() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [comparing, setComparing] = useState(false);
   const alive = useRef(true);
 
   async function load() {
@@ -150,6 +156,7 @@ export default function ModelsHub() {
         <button aria-current={view === "in-uso" ? "page" : undefined} aria-selected={view === "in-uso"} onClick={() => setView("in-uso")}>In uso</button>
         <button aria-current={view === "installati" ? "page" : undefined} aria-selected={view === "installati"} onClick={() => setView("installati")}>Installati</button>
         <button aria-current={view === "catalogo" ? "page" : undefined} aria-selected={view === "catalogo"} onClick={() => setView("catalogo")}>Catalogo</button>
+        <button aria-current={view === "trascrizione" ? "page" : undefined} aria-selected={view === "trascrizione"} onClick={() => setView("trascrizione")}>Trascrizione</button>
       </nav>
       <button className="text-button" disabled={loading} onClick={() => void load()}>{loading ? "Aggiornamento…" : "Ricarica dati"}</button>
     </div>
@@ -169,11 +176,23 @@ export default function ModelsHub() {
         {editing === role.agent_id && <ChangeModel role={role} hub={hub} onDone={message => { setEditing(""); setNotice(message); void load(); }} />}
       </section>)}
       <section className="section-card mh-role"><ModelSettings onChanged={() => void load()} /></section>
+      <p className="mh-muted">La trascrizione dell'audio usa un modello a parte (Whisper): lo scegli nella scheda Trascrizione.</p>
     </>}
     {hub && view === "catalogo" && <ModelCatalog hub={hub} onInstalled={() => void load()} />}
+    {view === "trascrizione" && <WhisperModels memoryBytes={hub?.machines.find(m => m.id === "local")?.memory_bytes} />}
     {hub && view === "installati" && <>
-      <p className="mh-muted">Modelli installati su ogni macchina. "Prova Cora" verifica italiano, istruzioni esatte, JSON e uso degli strumenti, e misura la velocità su quella macchina. Salva solo esiti e tempi, mai il testo prodotto.</p>
-      {hub.machines.map(machine => <MachineCard key={machine.id} machine={machine} hub={hub} running={running} onTrial={(m, model) => void trial(m, model)} />)}
+      <p className="mh-muted">Modelli installati su ogni macchina. "Prova Cora" verifica italiano, istruzioni esatte, JSON e uso degli strumenti, e misura la velocità su quella macchina. Salva solo esiti e tempi, mai il testo prodotto. Spunta "Confronta" su 2-{MAX_COMPARE} modelli per vederli affiancati.</p>
+      {comparing && picked.length > 0 && <ModelCompare hub={hub} keys={picked} onClose={() => setComparing(false)}
+        onRemove={key => setPicked(keys => keys.filter(k => k !== key))} />}
+      {hub.machines.map(machine => <MachineCard key={machine.id} machine={machine} hub={hub} running={running} onTrial={(m, model) => void trial(m, model)}
+        picked={picked} onPick={key => setPicked(keys => keys.includes(key) ? keys.filter(k => k !== key) : [...keys, key])} />)}
+      {picked.length > 0 && <div className="mh-compare-bar" role="region" aria-label="Modelli scelti per il confronto">
+        <span>{picked.length === 1 ? "1 modello scelto: spuntane almeno un altro" : `${picked.length} modelli scelti`}</span>
+        <span className="mh-actions">
+          <button className="text-button" onClick={() => { setPicked([]); setComparing(false); }}>Svuota</button>
+          <button className="solid-button" disabled={picked.length < 2} onClick={() => { setComparing(true); if (typeof window !== "undefined") window.scrollTo?.({ top: 0, behavior: "smooth" }); }}>Confronta</button>
+        </span>
+      </div>}
     </>}
   </div>;
 }

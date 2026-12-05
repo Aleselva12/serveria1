@@ -43,26 +43,13 @@ test('large agent buttons open real tools and details; programs are separate; no
  assert.equal(r.root.findAllByProps({className:'program-card '}).length,1);
  await act(async()=>r.unmount());
 });
-test('owner assigns desktop model to one agent and refreshes persistent state',async()=>{
+test('agent card shows the model and sends the owner to Modelli IA to change it',async()=>{
  reset();let r;await act(async()=>{r=create(React.createElement(App));});
  await act(async()=>card(r)[0].props.onClick());
- await act(async()=>r.root.findAllByType('select')[0].props.onChange({target:{value:'pc'}}));
- assert.equal(r.root.findAllByType('select')[1].props.value,'desktop-model');
- await act(async()=>button(r,'Salva assegnazione').props.onClick?.());
- // Saving is a form submit, not a card action.
- await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));
- assert.deepEqual(saved,[{id:'supervisor',machine:'pc',model:'desktop-model'}]);
- assert.equal(fixture.agents[1].model,'local-model');
- assert.ok(JSON.stringify(r.toJSON()).includes('Assegnazione salvata'));
- await act(async()=>r.unmount());
-});
-test('failed save retains selection and shows backend reason',async()=>{
- reset();let r;await act(async()=>{r=create(React.createElement(App));});
- await act(async()=>card(r)[0].props.onClick());
- await act(async()=>r.root.findAllByType('select')[0].props.onChange({target:{value:'pc'}}));failSave=true;
- await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));
- assert.equal(saved.length,0);assert.equal(r.root.findAllByType('select')[0].props.value,'pc');
- assert.ok(JSON.stringify(r.toJSON()).includes('Worker OFF'));
+ assert.equal(r.root.findAllByType('select').length,0);assert.equal(r.root.findAllByType('form').length,0);
+ const link=r.root.findAllByType('a').find(a=>a.props.href==='#settings/modelli');
+ assert.ok(link);assert.ok(JSON.stringify(r.toJSON()).includes('Impostazioni › Modelli IA'));
+ assert.equal(saved.length,0);
  await act(async()=>r.unmount());
 });
 test('agent endpoint failure does not hide independently loaded programs',async()=>{
@@ -80,15 +67,6 @@ test('model verification shows provider reply and no tools are invoked', async()
  assert.equal(saved.length,0);
  await act(async()=>r.unmount());
 });
-test('manual reload resets an unsaved form to the stored assignment', async()=>{
- reset();let r;await act(async()=>{r=create(React.createElement(App));});
- await act(async()=>card(r)[0].props.onClick());
- await act(async()=>r.root.findAllByType('select')[0].props.onChange({target:{value:'pc'}}));
- await act(async()=>button(r,'Ricarica configurazione e stato').props.onClick());
- assert.equal(r.root.findAllByType('select')[0].props.value,'inherit');
- assert.equal(saved.length,0);
- await act(async()=>r.unmount());
-});
 test('Audio distinguishes the LLM from the Whisper transcription engine', async()=>{
  reset();fixture.agents[1]={...fixture.agents[1],id:'audio_agent',transcription:{engine:'Faster-Whisper',model:'small',model_label:'small',device:'cpu',compute_type:'int8',ready:true,loaded:null}};
  let r;await act(async()=>{r=create(React.createElement(App));});await act(async()=>card(r)[1].props.onClick());
@@ -96,22 +74,17 @@ test('Audio distinguishes the LLM from the Whisper transcription engine', async(
  await act(async()=>r.unmount());
 });
 
-test('legacy worker can save the desktop choice and offers concrete update instructions', async()=>{
- reset();legacy=true;let r;await act(async()=>{r=create(React.createElement(App));});
+
+test('a desktop assignment on an old worker offers concrete update instructions', async()=>{
+ reset();legacy=true;fixture.agents[0]={...fixture.agents[0],assignment:{machine_id:'pc',model:'desktop-model'},model:'desktop-model',machine_name:'Desktop'};
+ let r;await act(async()=>{r=create(React.createElement(App));});
  await act(async()=>card(r)[0].props.onClick());
- await act(async()=>r.root.findAllByType('select')[0].props.onChange({target:{value:'pc'}}));
- assert.equal(button(r,'Salva assegnazione').props.disabled,false);
  assert.ok(JSON.stringify(r.toJSON()).includes('/generate'));
  await act(async()=>button(r,'Scarica aggiornamento worker').props.onClick());
  assert.equal(downloads,1);
- await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));
- assert.deepEqual(saved,[{id:'supervisor',machine:'pc',model:'desktop-model'}]);
- assert.ok(JSON.stringify(r.toJSON()).includes('Serve aggiornare il worker desktop'));
- assert.ok(!JSON.stringify(r.toJSON()).includes('Attiva dalla prossima chiamata'));
  legacy=false;
- await act(async()=>button(r,'Ricarica modelli').props.onClick());
+ await act(async()=>button(r,'Ricarica configurazione e stato').props.onClick());
  assert.equal(button(r,'Scarica aggiornamento worker'),undefined);
- assert.equal(r.root.findAllByType('select')[0].props.value,'pc');
  await act(async()=>r.unmount());
 });
 
@@ -129,12 +102,10 @@ test('program icon opens only a configured HTTP URL; details remain an independe
  assert.ok(JSON.stringify(r.toJSON()).includes('Per abilitare l’icona'));
  await act(async()=>r.unmount());
 });
-test('models and shadow routing are collapsed after the agents and programs',async()=>{
+test('shadow routing is collapsed; model downloads live only in Modelli IA',async()=>{
  reset();let r;await act(async()=>{r=create(React.createElement(App));});
- const packs=r.root.findByProps({'aria-label':'Catalogo modelli locali di Cora'});
+ assert.equal(r.root.findAllByProps({'aria-label':'Catalogo modelli locali di Cora'}).length,0);
  const shadow=r.root.findByProps({'aria-label':'Orchestrazione e router shadow'});
- assert.equal(packs.type,'details');assert.equal(packs.props.open,undefined);
  assert.equal(shadow.type,'details');assert.equal(shadow.props.open,undefined);
- const html=JSON.stringify(r.toJSON());assert.ok(html.indexOf('Programmi e servizi')<html.indexOf('Pacchetti e download'));
  await act(async()=>r.unmount());
 });

@@ -79,8 +79,10 @@ class VerificationTests(unittest.TestCase):
             "core.api.machines_api._find", return_value={"enabled": True, "selected_model": "chosen:8b"}
         ), patch("core.api.machines_api.test_worker_inference", return_value={"response": "CORA_WORKER_OK"}) as infer:
             self.assertEqual(verifier._action("desktop_e2e", "a"*32)["status"], "unknown")
-            infer.return_value = {"actual_model": "different:8b", "done": True, "response": "CORA_WORKER_OK"}
+            infer.return_value = {"requested_model": "chosen:8b", "actual_model": "different:8b", "done": True, "response": "CORA_WORKER_OK"}
             with self.assertRaises(ValueError): verifier._action("desktop_e2e", "a"*32)
+            infer.return_value = {"requested_model": "chosen:8b", "actual_model": "chosen:8b", "done": True, "response": "CORA_WORKER_OK"}
+            self.assertEqual(verifier._action("desktop_e2e", "a"*32)["status"], "pass")
 
     def test_worker_challenge_rejects_false_positive_responses(self):
         run_id = "a" * 32

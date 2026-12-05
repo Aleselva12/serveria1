@@ -267,11 +267,11 @@ def _action(action, run_id):
             return {"status": "unknown", "detail": "Seleziona la macchina nelle destinazioni dei collaudi"}
         machine = _find(machine_id)
         settings = _settings(machine)
-        if not settings["enabled"] or not settings["selected_model"]:
-            return {"status": "skipped", "detail": "Worker disattivato o modello non selezionato"}
+        if not settings["enabled"]:
+            return {"status": "skipped", "detail": "Worker disattivato"}
         response = test_worker_inference(machine_id)
         # Match the backend-reported model, not merely the requested name.
-        expected = settings["selected_model"]
+        expected = response.get("requested_model")
         from core.model_evidence import matches_requested
         actual = response.get("actual_model")
         if not isinstance(actual, str):

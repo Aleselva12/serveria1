@@ -76,6 +76,7 @@ function WorkerPanel({ machine, onRemove }: { machine: Machine; onRemove: (m: Ma
   const [fetched, setFetched] = useState(false);
   const [message, setMessage] = useState("");
   const [test, setTest] = useState("");
+  const [testModel, setTestModel] = useState("");
   const route = "/api/v1/machines/" + encodeURIComponent(machine.id);
   async function load() {
     setLoading(true); setMessage(""); setFetched(false);
@@ -84,6 +85,7 @@ function WorkerPanel({ machine, onRemove }: { machine: Machine; onRemove: (m: Ma
       if (!response.reachable || !Array.isArray(response.models)) throw new Error("Ollama Windows non disponibile.");
       setInstalled(response.models);
       setConfig(response.settings);
+      setTestModel(old => response.models.some(m => m.name === old) ? old : response.models[0]?.name ?? "");
       setFetched(true);
     } catch (e) {
       setInstalled([]);
@@ -107,15 +109,14 @@ function WorkerPanel({ machine, onRemove }: { machine: Machine; onRemove: (m: Ma
     setBusy(true); setTest(""); setMessage("");
     try {
       const result = await jsonRequest<{ response: string; model: string }>(
-        route + "/test", { method: "POST" }, 330000,
+        route + "/test", { method: "POST", body: JSON.stringify({ model: testModel }) }, 330000,
       );
       setTest(result.model + ": " + (result.response || "(nessuna risposta)"));
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Test non riuscito.");
     } finally { setBusy(false); }
   }
-  const names = new Set(installed.map(m => m.name));
-  const canRun = fetched && names.has(config.selected_model) && machine.worker_ready;
+  const canRun = fetched && installed.some(m => m.name === testModel) && machine.worker_ready;
   return <div style={{marginTop:14,display:"grid",gap:12}}>
     <div style={{display:"flex",gap:10,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
       <label style={{display:"flex",gap:8,alignItems:"center"}}>
@@ -130,45 +131,25 @@ function WorkerPanel({ machine, onRemove }: { machine: Machine; onRemove: (m: Ma
       </button>
     </div>
     <p className="muted">
-      Il modello viene scelto solo da te. L'elenco viene letto da Ollama Windows:
-      selezionare un modello non lo scarica e non lo carica immediatamente in VRAM.
-      L'interruttore ON/OFF è indipendente dalla connessione: ON senza un modello disponibile
-      non avvia alcuna inferenza.
+      ON permette agli agenti di usare questo PC; OFF lo esclude. Quale modello usa ogni agente
+      si sceglie in <a href="#settings/modelli">Impostazioni › Modelli IA</a>, dove puoi anche scaricarne di nuovi.
     </p>
-    <label style={{display:"grid",gap:6}}>
-      <strong>Modello attivo del desktop</strong>
-      <select aria-label="Modello attivo del desktop" disabled={busy || loading || !fetched || installed.length === 0}
-        value={config.selected_model}
-        onChange={event => void save({...config, selected_model:event.target.value},
-          "Modello selezionato. Le assegnazioni degli agenti a modelli precedenti vanno aggiornate in Architettura.")}>
-        {!config.selected_model && <option value="">Scegli un modello installato</option>}
-        {config.selected_model && !names.has(config.selected_model) &&
-          <option value={config.selected_model}>{config.selected_model} · non installato</option>}
-        {installed.map(model => <option key={model.name} value={model.name}>
-          {model.name + " · " + (model.size_bytes / 1e9).toFixed(1) + " GB su disco"}
-        </option>)}
-      </select>
-    </label>
     <div>
       <strong>Modelli installati sul PC{fetched ? " · " + installed.length : ""}</strong>
       {fetched && installed.length === 0 && <p className="muted">Nessun modello installato su Ollama Windows.</p>}
-      {fetched && installed.length > 0 && <div style={{display:"grid",gap:6,marginTop:8}}>
-        {installed.map(model => <label key={model.name} style={{display:"flex",alignItems:"center",gap:9,
-          padding:9,borderRadius:7,background:config.selected_model === model.name ? "var(--surface-secondary, rgba(120,120,120,.12))" : "transparent",
-          border:"1px solid var(--border-subtle, rgba(120,120,120,.22))"}}>
-          <input type="radio" name={"worker-model-"+machine.id}
-            checked={config.selected_model === model.name} disabled={busy || loading}
-            onChange={() => void save({...config, selected_model:model.name},
-              "Modello selezionato. Se un agente usava il precedente, aggiorna la sua assegnazione in Architettura.")}/>
-          <span style={{flex:1,overflowWrap:"anywhere"}}>{model.name}</span>
-          <small className="muted">{(model.size_bytes / 1e9).toFixed(1)} GB</small>
-        </label>)}
-      </div>}
+      {fetched && installed.length > 0 && <ul style={{display:"grid",gap:4,margin:"8px 0 0",paddingLeft:18}}>
+        {installed.map(model => <li key={model.name} style={{overflowWrap:"anywhere"}}>
+          {model.name} <small className="muted">· {(model.size_bytes / 1e9).toFixed(1)} GB su disco</small>
+        </li>)}
+      </ul>}
     </div>
-    <p className="muted">
-      {config.selected_model ? "Selezionato: " + config.selected_model : "Nessun modello selezionato."}
-      {" "}Le dimensioni indicate riguardano i pesi su disco, non la VRAM effettivamente utilizzata.
-    </p>
+    {fetched && installed.length > 0 && <label style={{display:"grid",gap:6}}>
+      <strong>Modello per la prova di connessione</strong>
+      <select aria-label="Modello per la prova" disabled={busy || loading} value={testModel} onChange={event => setTestModel(event.target.value)}>
+        {installed.map(model => <option key={model.name} value={model.name}>{model.name}</option>)}
+      </select>
+      <small className="muted">Serve solo per questa prova: non cambia il modello di nessun agente.</small>
+    </label>}
     <div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
       <button type="button" disabled={busy || !config.enabled || !canRun} onClick={() => void runTest()}>
         Prova inferenza
@@ -225,7 +206,7 @@ export default function Machines() {
   return <section className="content-page">
     <div className="page-heading">
       <div><div className="eyebrow">INFRASTRUTTURA DISTRIBUITA</div><h1>Macchine</h1>
-        <p>Server Debian, desktop e futuri laptop. Elenco completo dei modelli installati con selezione manuale per macchina.</p>
+        <p>Server Debian, desktop e futuri laptop. Collegamento dei worker, accensione e prova di connessione. I modelli si scelgono in Impostazioni › Modelli IA.</p>
       </div>
       <button className="text-button" disabled={loading} onClick={() => void refresh()}>
         <RefreshCw size={16} /> {loading ? "Aggiornamento…" : "Aggiorna"}
@@ -253,7 +234,7 @@ export default function Machines() {
           m.online === false ? "● Tailscale offline" : m.type === "worker" ? "● Worker non raggiungibile" :
           m.online ? "● Connesso a Tailscale" : "● Stato non verificato"}</p>
         {m.type === "worker" && <details style={{marginTop:10}}>
-          <summary style={{cursor:"pointer",fontWeight:600}}>Gestisci modelli e risorse del desktop</summary>
+          <summary style={{cursor:"pointer",fontWeight:600}}>Accensione e prova del worker</summary>
           <WorkerPanel machine={m} onRemove={machine => void remove(machine)}/>
         </details>}
         {!m.registered && m.fqdn.endsWith(".ts.net") &&
