@@ -56,8 +56,11 @@ class AssignmentTests(unittest.TestCase):
             with self.assertRaises(HTTPException): assignments.chat_on_worker('pc', 'small', {})
             call.assert_not_called()
             row['enabled'] = True
-            with self.assertRaises(HTTPException): assignments.chat_on_worker('pc', 'big', {})
-            call.assert_not_called()
+            call.return_value = {'models': [{'name': 'small'}], 'agent_chat': True}
+            with self.assertRaises(HTTPException) as missing: assignments.chat_on_worker('pc', 'big', {})
+            self.assertIn('non è installato', missing.exception.detail)
+            self.assertEqual([c.args[1] for c in call.call_args_list], ['/models'])
+            call.reset_mock()
             call.return_value = {'models': [{'name': 'small'}]}
             assignments.save_binding('audio_agent', 'pc', 'small')
             self.assertEqual(models.get_model_name('audio'), 'small')
@@ -103,16 +106,17 @@ class AssignmentTests(unittest.TestCase):
             self.assertEqual(calls[-1][1]['messages'][-1]['content'], 'new question')
             self.assertEqual(assignments.binding('supervisor'), {'machine_id': 'pc', 'model': 'qwen3:8b'})
 
-    def test_single_manual_selection_prevents_unapproved_agent_switch(self):
-        row = {"id": "pc", "enabled": True, "selected_model": "qwen3-coder:30b-a3b-q4_K_M",
-               "active_profile": "light",
-               "profiles": {"heavy": "old-heavy", "medium": "old-medium", "light": "old-light"}}
+    def test_agent_assignment_is_the_only_model_choice_on_a_worker(self):
+        # Macchine only grants ON/OFF: an agent may use any model installed on
+        # the worker, independently of the legacy "selected_model" field.
+        row = {"id": "pc", "enabled": True, "selected_model": "qwen3-coder:30b-a3b-q4_K_M"}
         with patch.dict(os.environ, {"CORA_RUNTIME_MODE": "server"}), \
              patch("core.api.machines_api._find", return_value=row), \
              patch("core.api.machines_api._worker_call") as remote:
-            assignments.remote_machine("pc", "qwen3-coder:30b-a3b-q4_K_M")
+            self.assertIs(assignments.remote_machine("pc", "qwen3:8b"), row)
+            row["enabled"] = False
             with self.assertRaises(HTTPException) as denied:
-                assignments.remote_machine("pc", "old-light")
+                assignments.remote_machine("pc", "qwen3:8b")
             self.assertEqual(denied.exception.status_code, 409)
             remote.assert_not_called()
 
@@ -140,7 +144,7 @@ class AssignmentTests(unittest.TestCase):
     def test_remote_dispatch_checks_profile_every_request_and_keeps_settings(self):
         row = {'id': 'pc', 'enabled': True, 'active_profile': 'light', 'profiles': {'heavy': 'big', 'medium': 'mid', 'light': 'small'}}
         before = json.dumps(row, sort_keys=True)
-        with patch.dict(os.environ, {'CORA_RUNTIME_MODE': 'server'}), patch('core.api.machines_api._find', return_value=row), patch('core.api.machines_api._worker_call', return_value={'agent_chat': True, 'model': 'small', 'done': True, 'message': {'role':'assistant','content':'OK'}}) as call:
+        with patch.dict(os.environ, {'CORA_RUNTIME_MODE': 'server'}), patch('core.api.machines_api._find', return_value=row), patch('core.api.machines_api._worker_call', return_value={'agent_chat': True, 'models': [{'name': 'small'}], 'model': 'small', 'done': True, 'message': {'role':'assistant','content':'OK'}}) as call:
             assignments.chat_on_worker('pc', 'small', {'messages': [{'role': 'user', 'content': 'hello'}], 'tools': [], 'model': 'small'})
             self.assertEqual(call.call_args.args[1], '/chat')
             self.assertFalse(call.call_args.args[2]['stream'])

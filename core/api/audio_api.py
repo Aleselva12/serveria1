@@ -46,7 +46,9 @@ def public(row):
 def audio_status():
     import importlib.util
     import os
-    model = os.getenv('CORA_WHISPER_MODEL', 'small')
+
+    from audio_agent.audio_tools import whisper_model
+    model = whisper_model()
     local_only = os.getenv('CORA_WHISPER_LOCAL_ONLY', 'false').lower() == 'true'
     installed = importlib.util.find_spec('faster_whisper') is not None
     # The isolated server must never claim readiness based on a model that

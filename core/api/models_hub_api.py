@@ -65,17 +65,16 @@ def _machines(usage: dict) -> list[dict]:
         local = [_model_row("local", m["name"], m["size"], usage, running=m["running"]) for m in list_ollama_models()]
         import psutil
         machines.append({"id": "local", "name": "Server Cora (Ollama locale)", "kind": "server",
-                         "enabled": True, "reachable": True, "selected_model": None, "models": local,
+                         "enabled": True, "reachable": True, "models": local,
                          "memory_bytes": psutil.virtual_memory().total})
     except Exception:
         machines.append({"id": "local", "name": "Server Cora (Ollama locale)", "kind": "server",
-                         "enabled": True, "reachable": False, "selected_model": None, "models": [],
+                         "enabled": True, "reachable": False, "models": [],
                          "detail": "Ollama del server non raggiungibile."})
     for machine in _read():
         settings = _settings(machine)
         row = {"id": machine["id"], "name": machine.get("name") or "Worker", "kind": "worker",
-               "enabled": settings["enabled"], "reachable": False,
-               "selected_model": settings["selected_model"] or None, "models": []}
+               "enabled": settings["enabled"], "reachable": False, "models": []}
         if not settings["enabled"]:
             row["detail"] = "Worker spento: accendi il PC, Docker e Ollama, poi attivalo in Sistema › Macchine."
         else:
@@ -228,3 +227,46 @@ def start_download(request: DownloadRequest):
 def downloads():
     from core.model_downloads import jobs
     return {"downloads": jobs()}
+
+
+# --- Trascrizione (Whisper) -------------------------------------------------
+
+class WhisperChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    model: str = Field(min_length=1, max_length=40)
+
+
+@router.get("/whisper")
+def whisper():
+    from core import whisper_models
+    return whisper_models.status()
+
+
+@router.post("/whisper/downloads", status_code=202)
+def whisper_download(body: WhisperChoice):
+    from core import whisper_models
+    try:
+        return whisper_models.start_download(body.model)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@router.put("/whisper/active")
+def whisper_activate(body: WhisperChoice):
+    from audio_agent import audio_tools
+    from core import whisper_models
+    from core.runtime import runtime
+    # Same rule as "Ricarica motore Whisper": never swap during a running job.
+    if not runtime.slot.acquire(blocking=False):
+        raise HTTPException(409, "Attendi il termine dell'esecuzione attiva prima di cambiare il modello di trascrizione.")
+    try:
+        row = whisper_models.activate(body.model)
+        audio_tools._load_whisper_model.cache_clear()
+        audio_tools._loaded_whisper_configuration = None
+    except ValueError as error:
+        raise HTTPException(422, "Modello non attivato: " + str(error)) from error
+    finally:
+        runtime.slot.release()
+    return {"active": row, "note": "Attivo dalla prossima trascrizione; nessun riavvio necessario."}

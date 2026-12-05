@@ -39,3 +39,14 @@
 .mh-reports { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .mh-downloads { display: grid; gap: 6px; }
 .mh-downloads h3 { margin: 0; }
+.mh-compare-bar { position: sticky; bottom: 8px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: var(--v2-raised, var(--surface)); border: 1px solid var(--v2-border, var(--line)); box-shadow: 0 4px 16px rgb(0 0 0 / 12%); }
+.mh-compare { display: grid; gap: 8px; }
+.mh-compare-table th[scope="row"] { font-weight: 500; color: var(--v2-muted, var(--muted)); white-space: nowrap; }
+.mh-compare-table thead th { vertical-align: bottom; min-width: 120px; }
+.mh-compare-name { display: block; overflow-wrap: anywhere; }
+.mh-best { font-weight: 700; color: var(--v2-status-success); }
+.mh-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+.mh-whisper, .mh-whisper-list { display: grid; gap: 12px; }
+.mh-whisper-card { display: grid; gap: 8px; }
+.mh-whisper-card.active { border-color: var(--v2-status-success); }
+.mh-whisper-card .mh-desc { margin: 0; }

@@ -66,9 +66,18 @@ def _format_timestamp(seconds: float) -> str:
 _loaded_whisper_configuration = None
 
 
+def whisper_model():
+    """Owner-chosen model from Modelli IA › Trascrizione, else the Docker setting."""
+    try:
+        from core.whisper_models import configured_path
+        return configured_path()
+    except ImportError:  # audio tools used outside Cora
+        return os.getenv('CORA_WHISPER_MODEL', 'small')
+
+
 def transcription_configuration():
     import json
-    model = os.getenv('CORA_WHISPER_MODEL', 'small')
+    model = whisper_model()
     label = model
     try:
         manifest = json.loads((Path(model) / 'cora-model.json').read_text())
@@ -93,7 +102,7 @@ def _load_whisper_model():
             "faster-whisper non è installato. Esegui: pip install faster-whisper"
         ) from error
 
-    model_name = os.getenv("CORA_WHISPER_MODEL", "small")
+    model_name = whisper_model()
     local_only = os.getenv('CORA_WHISPER_LOCAL_ONLY','false').lower()=='true'
     if local_only and not Path(model_name).is_dir():
         raise RuntimeError('Modello Whisper locale assente. Prepara il modello con deploy/manage.py audio-model prima della trascrizione.')

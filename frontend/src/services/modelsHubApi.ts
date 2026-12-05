@@ -12,7 +12,7 @@ export type Usage = { runs: number; completed: number; failed: number; errors: R
 export type HubModel = { name: string; size: number | null; running: boolean | null; declared: Declared; last_trial: Trial | null; usage: Usage | null };
 export type HubMachine = {
   id: string; name: string; kind: "server" | "worker"; enabled: boolean; reachable: boolean;
-  selected_model: string | null; models: HubModel[]; detail?: string; memory_bytes?: number | null;
+  models: HubModel[]; detail?: string; memory_bytes?: number | null;
 };
 export type HubRole = {
   agent_id: string; role: string; label: string; needs_tools: boolean; model: string; machine_id: string;
@@ -36,6 +36,15 @@ export type HfDetails = CatalogItem & {
 export type Download = {
   id: string; machine_id: string; machine_name: string; model: string; status: "running" | "completed" | "failed";
   phase: string; completed_bytes: number | null; total_bytes: number | null; started_at: string; error: string | null;
+};
+export type WhisperModel = {
+  model: string; label: string; disk_mb: number; ram_gb: number; hour_minutes: number; quality: string; measured: boolean;
+  installed: boolean; path: string | null; size_bytes: number | null; active: boolean;
+};
+export type WhisperStatus = {
+  models: WhisperModel[]; active_path: string; note: string;
+  loaded: { model: string; device: string; compute_type: string } | null;
+  download: { model: string; status: "running" | "completed" | "failed"; error: string | null; expected_bytes: number; downloaded_bytes?: number } | null;
 };
 
 async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 60000): Promise<T> {
@@ -67,6 +76,11 @@ export const modelsHubApi = {
     return call<Download>("/api/v1/models/downloads", { method: "POST", body: JSON.stringify({ machine_id: machineId, model }) }, 15000);
   },
   downloads() { return call<{ downloads: Download[] }>("/api/v1/models/downloads", {}, 10000); },
+  whisper() { return call<WhisperStatus>("/api/v1/models/whisper", {}, 20000); },
+  whisperDownload(model: string) { return call<unknown>("/api/v1/models/whisper/downloads", { method: "POST", body: JSON.stringify({ model }) }, 15000); },
+  whisperActivate(model: string) {
+    return call<{ note: string }>("/api/v1/models/whisper/active", { method: "PUT", body: JSON.stringify({ model }) }, 120000);
+  },
   run(id: string) {
     return call<{ status: string; error_type?: string | null }>("/api/v1/runtime/runs/" + encodeURIComponent(id), {}, 10000);
   },

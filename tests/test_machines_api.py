@@ -148,8 +148,16 @@ class MachinesTests(unittest.TestCase):
                 self.assertEqual(machines._settings(machines._find(worker["id"]))["selected_model"], "qwen3:8b")
                 with patch.object(machines, "_worker_call", return_value={"models": [{"name": coder}]}):
                     with self.assertRaises(HTTPException) as error:
-                        machines.generate(worker["id"], machines.InferencePrompt(prompt="test"))
+                        machines.generate(worker["id"], machines.InferencePrompt(prompt="test", model="qwen3:8b"))
                     self.assertEqual(error.exception.status_code, 409)
+                # A test may name any installed model; the saved choice stays as it was.
+                replies = [{"models": [{"name": coder}, {"name": "qwen3:8b"}]},
+                           {"model": "qwen3:8b", "response": "CORA_WORKER_OK"}]
+                with patch.object(machines, "_worker_call", side_effect=replies) as call:
+                    result = machines.test_worker_inference(worker["id"], machines.WorkerTest(model=coder))
+                self.assertEqual(call.call_args.args[2]["model"], coder)
+                self.assertEqual(result["requested_model"], coder)
+                self.assertEqual(machines._settings(machines._find(worker["id"]))["selected_model"], "qwen3:8b")
 
     def test_legacy_profile_selection_is_not_lost(self):
         legacy = {"enabled": True, "active_profile": "light",
@@ -170,16 +178,31 @@ class MachinesTests(unittest.TestCase):
                     profiles=settings["profiles"], selected_model=""))
                 self.assertTrue(saved["enabled"])
                 self.assertEqual(saved["selected_model"], "")
-                with patch.object(machines, "_worker_call") as call:
+                with patch.object(machines, "_worker_call", return_value={"models": []}) as call:
                     with self.assertRaises(HTTPException) as error:
                         machines.test_worker_inference(worker["id"])
                     self.assertEqual(error.exception.status_code, 409)
-                    call.assert_not_called()
+                    self.assertEqual([c.args[1] for c in call.call_args_list], ["/models"])
                 saved = machines.save_settings(worker["id"], machines.WorkerSettings(
                     enabled=False, active_profile=settings["active_profile"],
                     profiles=settings["profiles"], selected_model=""))
                 self.assertFalse(saved["enabled"])
 
+
+    def test_switched_off_pc_gets_a_plain_message(self):
+        from unittest.mock import Mock
+        from urllib.error import HTTPError, URLError
+        machine = {"name": "Desktop", "fqdn": "desktop.tail7b83c3.ts.net"}
+        env = {"CORA_WORKER_SHARED_TOKEN": "s" * 48, "CORA_TAILSCALE_DNS_SUFFIX": "tail7b83c3.ts.net"}
+        for failure, suffix in ((HTTPError("u", 502, "Bad Gateway", {}, None), "(HTTP 502)"),
+                                (URLError("timed out"), "riprova.")):
+            with self.subTest(failure=failure), patch.dict(os.environ, env):
+                opener = Mock(); opener.open.side_effect = failure
+                with patch.object(machines, "build_opener", return_value=opener):
+                    with self.assertRaises(HTTPException) as error:
+                        machines._worker_call(machine, "/models")
+                self.assertIn("Desktop non risponde: il PC è spento", error.exception.detail)
+                self.assertTrue(error.exception.detail.endswith(suffix))
 
     def test_authenticated_worker_requests_require_exact_tailnet(self):
         with patch.dict(os.environ, {"CORA_WORKER_SHARED_TOKEN": "s" * 48,

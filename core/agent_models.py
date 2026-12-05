@@ -47,8 +47,8 @@ def remote_machine(machine_id, model):
     settings = _settings(machine)
     if not settings['enabled']:
         raise HTTPException(409, "Worker OFF: abilitalo manualmente nella pagina Macchine.")
-    if model != settings['selected_model']:
-        raise HTTPException(409, "Il modello dell'agente non è più quello selezionato manualmente in Macchine. Aggiorna l'assegnazione.")
+    # The model is chosen per agent in Impostazioni › Modelli IA; the machine
+    # only grants ON/OFF. save_binding and chat check the model is installed.
     return machine
 
 
@@ -57,7 +57,7 @@ def chat_on_worker(machine_id, model, params):
     from core.verification_usage import worker_failure, worker_reply
     try:
         machine = remote_machine(machine_id, model)
-        require_agent_chat(machine)
+        require_agent_chat(machine, model)
         payload = json.loads(json.dumps(params, default=lambda value: value.model_dump(exclude_none=True)))
         payload.update(model=model, stream=False)
         response = _worker_call(machine, '/chat', payload, timeout=315)
@@ -69,9 +69,12 @@ def chat_on_worker(machine_id, model, params):
         raise
 
 
-def require_agent_chat(machine):
+def require_agent_chat(machine, model=None):
     from core.api.machines_api import _worker_call
-    if _worker_call(machine, '/models').get('agent_chat') is not True:
+    info = _worker_call(machine, '/models')
+    if model is not None and model not in {m.get('name') for m in info.get('models', []) if isinstance(m, dict)}:
+        raise HTTPException(409, f"Il modello {model} non è installato sul worker: scaricalo o scegline un altro in Impostazioni › Modelli IA.")
+    if info.get('agent_chat') is not True:
         raise HTTPException(409, "Assegnazione salvata, ma il worker desktop va aggiornato per la chat agenti. "
                             "Apri Architettura e scarica l’aggiornamento worker. Il test in Macchine prova solo /generate.")
 

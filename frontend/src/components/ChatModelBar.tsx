@@ -22,7 +22,7 @@ export default function ChatModelBar({revision,onSettings}: {revision?:string;on
         <div><dt>Thinking</dt><dd>{profile.thinking_values.length===0?'Gestito dal modello · non verificato':profile.thinking_values.every(v=>v===false)?'Non supportato':'Predefinito del modello'}</dd></div>
         <div><dt>Risposta</dt><dd>{profile.transport==='buffered'?'Ricevuta al termine dal desktop':'Progressiva'}</dd></div>
       </dl><small>Capacità dichiarate dal provider, non un collaudo del modello. Nessun cambio automatico.</small></>}
-      <button onClick={onSettings}><Sparkles size={14}/> Modello e macchina → Architettura</button>
+      <button onClick={onSettings}><Sparkles size={14}/> Modello e macchina → Modelli IA</button>
     </div>
   </details>;
 }

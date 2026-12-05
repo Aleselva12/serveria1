@@ -575,7 +575,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
               <header className="chat-workspace-header">
                 <div><span className="chat-eyebrow">SERVERIA · SPAZIO PERSONALE</span><strong>Cora <span>Una conversazione, tante possibilità.</span></strong></div>
                 <div className="chat-header-actions">
-                  <ChatModelBar revision={backend.health?.model_configuration_id} onSettings={()=>navigate('architecture')}/>
+                  <ChatModelBar revision={backend.health?.model_configuration_id} onSettings={()=>navigate('settings','modelli')}/>
                   <button className={inspector?'active':''} aria-expanded={inspector} aria-controls="chat-inspector" onClick={()=>setInspector(v=>!v)}>Attività e fonti</button>
                 </div>
               </header>
@@ -870,7 +870,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
                 </div>
                 <ModelsHub />
                 <div className="settings-link-grid">
-                  <button onClick={()=>navigate("system", "macchine")}><strong>Sistema › Macchine</strong><span>Accendere un worker e scegliere il suo modello attivo</span><ArrowRight size={16}/></button>
+                  <button onClick={()=>navigate("system", "macchine")}><strong>Sistema › Macchine</strong><span>Collegare, accendere o spegnere un worker e provarne la connessione</span><ArrowRight size={16}/></button>
                 </div>
               </section>}
 

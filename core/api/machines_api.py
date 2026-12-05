@@ -78,6 +78,8 @@ class WorkerSettings(BaseModel):
 
 class InferencePrompt(BaseModel):
     prompt: str = Field(min_length=1, max_length=10000)
+    # Owner-chosen model for this single call; it changes no saved setting.
+    model: str | None = Field(default=None, max_length=180)
 
 _FQDN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\.ts\.net$")
 
@@ -281,9 +283,24 @@ def _worker_call(machine: dict, path: str, payload: dict | None = None, timeout:
     except HTTPError as error:
         if error.code in (403, 401):
             raise HTTPException(503, "Il token di Cora non corrisponde a quello del worker.") from error
+        if error.code in OFFLINE_CODES:
+            raise HTTPException(503, offline_message(machine, error.code)) from error
         raise HTTPException(503, "Il worker ha restituito HTTP " + str(error.code)) from error
-    except (URLError, TimeoutError, OSError, ValueError) as error:
-        raise HTTPException(503, "Worker o Ollama non raggiungibile.") from error
+    except (URLError, TimeoutError, OSError) as error:
+        raise HTTPException(503, offline_message(machine)) from error
+    except ValueError as error:
+        raise HTTPException(503, "Il worker ha risposto in un formato non valido: aggiorna il worker sul PC.") from error
+
+
+# Tailscale Serve answers 502/503/504 itself when nothing listens behind it:
+# the PC is off or asleep, or Docker / the worker container is not running.
+OFFLINE_CODES = {502, 503, 504}
+
+
+def offline_message(machine: dict, code: int | None = None) -> str:
+    name = machine.get("name") or "Il PC"
+    return (f"{name} non risponde: il PC è spento o in sospensione, oppure Docker o il worker non sono avviati. "
+            "Accendi il PC, avvia Docker Desktop e riprova." + (f" (HTTP {code})" if code else ""))
 
 
 @router.get("/{machine_id}/models")
@@ -325,24 +342,34 @@ def generate(machine_id: str, body: InferencePrompt):
     settings = _settings(machine)
     if not settings["enabled"]:
         raise HTTPException(409, "Worker disattivato manualmente.")
-    model = settings["selected_model"]
-    if not model:
-        raise HTTPException(409, "Seleziona un modello installato nella pagina Macchine prima di eseguire inferenza.")
-    # No caller-supplied model identifier and no model-switch tool for agents.
+    if body.model is not None and not _MODEL.fullmatch(body.model):
+        raise HTTPException(422, "Nome modello Ollama non valido.")
+    # Only the owner-authenticated API reaches this; agents have no tool for it.
+    # The model is a per-call choice: it never changes an agent assignment.
     try:
-        available = _worker_call(machine, "/models").get("models", [])
-        if model not in {row.get("name") for row in available if isinstance(row, dict)}:
-            raise HTTPException(409, "Il modello selezionato non è installato sul desktop.")
+        available = [row.get("name") for row in _worker_call(machine, "/models").get("models", [])
+                     if isinstance(row, dict) and isinstance(row.get("name"), str)]
+        model = body.model or (settings["selected_model"] if settings["selected_model"] in available else "") \
+            or (available[0] if available else "")
+        if not model:
+            raise HTTPException(409, "Nessun modello installato sul worker: scaricane uno da Impostazioni › Modelli IA.")
+        if model not in available:
+            raise HTTPException(409, "Il modello scelto non è installato sul worker.")
         response = _worker_call(machine, "/generate", {"model": model, "prompt": body.prompt}, timeout=315)
         from core.verification_usage import worker_reply
         worker_reply(machine_id, model, response, chat=False)
-        return response
+        return {**response, "requested_model": model}
     except Exception:
         from core.verification_usage import worker_failure
         worker_failure(machine_id, chat=False)
         raise
 
 
+class WorkerTest(BaseModel):
+    model: str | None = Field(default=None, max_length=180)
+
+
 @router.post("/{machine_id}/test")
-def test_worker_inference(machine_id: str):
-    return generate(machine_id, InferencePrompt(prompt="Scrivi esattamente la parola: CORA_WORKER_OK"))
+def test_worker_inference(machine_id: str, body: WorkerTest | None = None):
+    return generate(machine_id, InferencePrompt(prompt="Scrivi esattamente la parola: CORA_WORKER_OK",
+                                                model=body.model if body else None))
