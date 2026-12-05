@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import threading
 from datetime import UTC, datetime
@@ -118,10 +120,9 @@ def status() -> dict:
 
 def _download(name: str) -> None:
     global _job
-    from audio_agent.model_setup import prepare
     try:
         library().mkdir(parents=True, exist_ok=True)
-        manifest = prepare(name, library() / name)
+        manifest = _run_prepare(name, library() / name)
         with _lock:
             _job.update(status="completed", revision=manifest["revision"],
                         finished_at=datetime.now(UTC).isoformat())
@@ -129,6 +130,29 @@ def _download(name: str) -> None:
         with _lock:
             _job.update(status="failed", error=str(error)[:300] or type(error).__name__,
                         finished_at=datetime.now(UTC).isoformat())
+
+
+def _run_prepare(name: str, destination: Path) -> dict:
+    """Download in a child process: only that process may reach Hugging Face.
+
+    The API keeps HF_HUB_OFFLINE=1 so transcription can never fetch anything;
+    the same switch is lifted only here, as deploy/manage.py audio-model does.
+    """
+    env = {**os.environ, "HF_HUB_OFFLINE": "0"}
+    result = subprocess.run(
+        [sys.executable, "-m", "audio_agent.model_setup", "--model", name, "--destination", str(destination)],
+        cwd=Path(__file__).resolve().parents[1], env=env, capture_output=True, text=True, timeout=3 * 3600)
+    if result.returncode != 0:
+        lines = [line for line in (result.stderr or result.stdout).strip().splitlines() if line.strip()]
+        raise RuntimeError(lines[-1][:300] if lines else f"Preparazione terminata con codice {result.returncode}.")
+    for line in reversed(result.stdout.strip().splitlines()):
+        try:
+            manifest = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(manifest, dict) and manifest.get("status") == "prepared":
+            return manifest
+    raise RuntimeError("La preparazione non ha confermato il modello scaricato.")
 
 
 def start_download(name: str) -> dict:
