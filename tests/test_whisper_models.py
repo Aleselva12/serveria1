@@ -63,8 +63,8 @@ class WhisperLibraryTests(unittest.TestCase):
         def fake_prepare(name, destination):
             time.sleep(0.2)
             _prepare(destination, name)
-            return {"revision": "b" * 40}
-        with patch("audio_agent.model_setup.prepare", side_effect=fake_prepare):
+            return {"status": "prepared", "revision": "b" * 40}
+        with patch.object(whisper_models, "_run_prepare", side_effect=fake_prepare):
             job = whisper_models.start_download("base")
             self.assertEqual(job["status"], "running")
             with self.assertRaises(RuntimeError):
@@ -80,6 +80,22 @@ class WhisperLibraryTests(unittest.TestCase):
             whisper_models.start_download("base")
         with self.assertRaises(ValueError):
             whisper_models.start_download("../etc")
+
+    def test_only_the_download_process_may_reach_hugging_face(self):
+        from types import SimpleNamespace
+        done = SimpleNamespace(returncode=0, stderr="", stdout='log\n{"status": "prepared", "model": "tiny", "revision": "' + "c" * 40 + '"}\n')
+        with patch.dict(os.environ, {"HF_HUB_OFFLINE": "1"}), \
+             patch("core.whisper_models.subprocess.run", return_value=done) as run:
+            manifest = whisper_models._run_prepare("tiny", self.root / "lib" / "tiny")
+            self.assertEqual(os.environ["HF_HUB_OFFLINE"], "1")
+        self.assertEqual(manifest["revision"], "c" * 40)
+        args, kwargs = run.call_args
+        self.assertEqual(args[0][1:5], ["-m", "audio_agent.model_setup", "--model", "tiny"])
+        self.assertEqual(kwargs["env"]["HF_HUB_OFFLINE"], "0")
+        failed = SimpleNamespace(returncode=1, stdout="", stderr="Traceback\nValueError: Unknown public Whisper model\n")
+        with patch("core.whisper_models.subprocess.run", return_value=failed):
+            with self.assertRaisesRegex(RuntimeError, "Unknown public Whisper model"):
+                whisper_models._run_prepare("tiny", self.root / "x")
 
 
 if __name__ == "__main__":
