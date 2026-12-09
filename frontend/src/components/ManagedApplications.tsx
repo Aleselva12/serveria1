@@ -35,8 +35,8 @@ export default function ManagedApplications({defaultOpen=false}:{defaultOpen?:bo
  {!data?.available&&<p>Servizio host per le applicazioni esterne non abilitato. L'installazione richiede configurazione del Debian.</p>}
  <HealthDashboard componentFilter={["magazzino_tele","preventivi"]} compact />
  {data?.apps.map(app=><div key={app.id}><strong>{app.name}</strong> — {app.running?"Online":app.installed?"Installata, servizio non attivo":"Da installare"}
- <p>{app.repository}</p>{app.commit&&<p>Versione: <code>{app.commit}</code></p>}{app.installed&&!app.configured&&<p>Configurazione privata e schema necessari.</p>}<p>{app.job?.status==="running"?(app.job.message||"Operazione in corso"):app.job?.status==="needs_configuration"?"Configura schema e segreti sul Debian":app.job?.status==="failed"?(app.job.message||"Operazione fallita: controlla il servizio host"):(app.job?.message||"")}</p>
+ <p>{app.repository}</p>{app.commit&&<p>Versione: <code>{app.commit}</code></p>}{app.installed&&!app.configured&&<p>Configurazione privata necessaria sul Debian.</p>}<p>{app.job?.status==="running"?(app.job.message||"Operazione in corso"):app.job?.status==="needs_configuration"?"Prepara la configurazione privata sul Debian":app.job?.status==="failed"?(app.job.message||"Operazione fallita: controlla il servizio host"):(app.job?.message||"")}</p>
  <button className="file-tool" disabled={!data.available||busy||app.job?.status==="running"} onClick={()=>void action(app)}>{app.installed?"Aggiorna e verifica":"Installa"}</button>
- {app.url&&<a href={app.url} target="_blank" rel="noopener noreferrer">Apri gestionale</a>}</div>)}
+ {app.url&&<a href={app.url} target="_blank" rel="noopener noreferrer">Apri applicazione</a>}</div>)}
  </section>}</div>;
 }

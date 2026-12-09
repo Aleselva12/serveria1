@@ -11,7 +11,18 @@ CATALOG = {
         "branch": "master",
         "compose": "deploy/compose.yml",
         "web_url": "http://serverale.tail7b83c3.ts.net:8082/",
-    }
+        # File privati preparati sul Debian prima del primo avvio.
+        "required_files": ("deploy/.env", "deploy/init/01-schema.sql"),
+    },
+    "clienti": {
+        "name": "Clienti",
+        "repository": "https://github.com/Aleselva12/clienti.git",
+        "branch": "main",
+        "compose": "deploy/compose.yml",
+        "web_url": "http://serverale.tail7b83c3.ts.net:8083/",
+        # AdHoc in sola lettura e database note: i segreti stanno solo in deploy/.env.
+        "required_files": ("deploy/.env",),
+    },
 }
 BUSY = {"running"}
 
@@ -39,10 +50,14 @@ class AppManager:
         return self._run(["docker", "compose", "--env-file", "deploy/.env",
                           "-f", item["compose"], *args], cwd=folder, timeout=timeout)
 
+    @staticmethod
+    def _configured(folder, item):
+        return all((folder / name).is_file() for name in item["required_files"])
+
     def _status_one(self, key, item):
         folder = self.path(key)
         installed = (folder / ".git").is_dir() and (folder / item["compose"]).is_file()
-        configured = installed and (folder / "deploy/.env").is_file() and (folder / "deploy/init/01-schema.sql").is_file()
+        configured = installed and self._configured(folder, item)
         commit = None
         running = False
         if installed:
@@ -105,7 +120,7 @@ class AppManager:
                 self._run(["git", "merge", "--ff-only", "FETCH_HEAD"], cwd=folder)
             if not (folder / item["compose"]).is_file():
                 raise ValueError("File Compose non presente")
-            if not (folder / "deploy/.env").is_file() or not (folder / "deploy/init/01-schema.sql").is_file():
+            if not self._configured(folder, item):
                 self.jobs[key] = {"status": "needs_configuration", "action": action,
                                   "phase": "setup"}
                 return

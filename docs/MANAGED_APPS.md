@@ -1,6 +1,13 @@
 # Gestione applicazioni esterne dalla Home
 
-Il pulsante **Gestisci applicazioni**, accanto a **Aggiorna Cora**, mostra un catalogo fisso di servizi Debian. Prima applicazione: `magazzino-tele`, repository `Aleselva12/magazzino-tele`. Nessun collegamento agli agenti IA e nessun accesso ai suoi dati da Cora.
+Il pulsante **Gestisci applicazioni**, accanto a **Aggiorna Cora**, mostra un catalogo fisso di servizi Debian:
+
+| Id | Repository | Branch | Porta | File privati richiesti sul Debian |
+|---|---|---|---|---|
+| `magazzino-tele` | `Aleselva12/magazzino-tele` | `master` | 8082 | `deploy/.env`, `deploy/init/01-schema.sql` |
+| `clienti` | `Aleselva12/clienti` (privata) | `main` | 8083 | `deploy/.env` |
+
+Nessun collegamento agli agenti IA e nessun accesso ai loro dati da Cora: il catalogo gestisce solo installazione, aggiornamento e stato.
 
 ## Architettura
 
@@ -8,7 +15,7 @@ Il pulsante **Gestisci applicazioni**, accanto a **Aggiorna Cora**, mostra un ca
 - L'host updater ha allowlist **statica**, non accetta URL Git, percorsi o Compose dal browser.
 - Per impostazione predefinita **disabilitato**: configurare in `/srv/cora-updater/config.json` la chiave `"managed_apps_enabled": true` solo dopo aver aggiornato la copia installata dell'updater.
 - La directory padre `/srv/apps` deve essere predisposta dall'amministratore sul Debian.
-- L'installazione clona i sorgenti, ma non avvia la web app fino alla presenza di `deploy/.env` e `deploy/init/01-schema.sql` preparati sul Debian. Mai pubblicare chiavi o copie del database su GitHub.
+- L'installazione clona i sorgenti, ma non avvia la web app finché i file privati dell'applicazione (colonna della tabella) non sono preparati sul Debian. Mai pubblicare chiavi o copie del database su GitHub.
 - L'aggiornamento applica solo fast-forward Git sul branch approvato e ricostruisce il Compose specifico; non gestisce migrazioni del database. Eseguire backup MySQL e verificare compatibilità delle migrazioni prima dell'aggiornamento di un gestionale in produzione.
 - Il catalogo punta al branch `master` di Magazzino Tele: prima dell'installazione, integrare nella sua repository il servizio web e la configurazione Docker. Se ancora presente soltanto sul branch della PR, l'installazione non riuscirà e la versione rimarrà disabilitata.
 - Indirizzo Tele previsto: `http://<nome-tailscale-del-server>:8082`, raggiungibile solo dai dispositivi ammessi tramite Tailscale. Il web server non richiede login, ma MySQL richiede credenziali tecniche, e le ACL Tailscale devono limitare gli accessi.
@@ -65,3 +72,10 @@ del vecchio branch locale Cora. I volumi Magazzino Tele rimangono separati.
 Nota: anche quando il codice host è aggiornato, una tabella MySQL mancante richiede
 la procedura conservativa `deploy/reconcile_schema.py` nella repository Tele.
 Il pulsante updater NON effettua migrazioni automatiche di database.
+
+## Clienti (dicembre 2026)
+
+- Repository **privata**: il clone e gli aggiornamenti dell'updater usano le credenziali Git dell'utente host (`gh auth setup-git`); senza accesso la UI mostra un job fallito.
+- Legge AdHoc in sola lettura (utente SQL `clienti_lettura`) e tiene i dati dell'utente in un suo PostgreSQL; l'aggiornamento non tocca AdHoc.
+- Controllo salute: `CORA_SERVICE_CLIENTI_URL=http://<ip-tailscale>:8083/health`; link Home: `CORA_SERVICE_CLIENTI_BROWSER_URL=http://<nome-tailscale-del-server>:8083/`.
+- Anche per questa voce vale la procedura sopra: dopo il merge copiare il solo `updater/managed_apps.py` nella copia installata dell'updater e riavviarlo.
