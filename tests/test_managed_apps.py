@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,5 +43,45 @@ class ManagedAppsTests(unittest.TestCase):
             (Path(tmp)/"magazzino-tele/deploy/init").mkdir()
             (Path(tmp)/"magazzino-tele/deploy/init/01-schema.sql").write_text("-- schema\n")
             self.assertTrue({x["id"]:x for x in manager.status()["apps"]}["magazzino-tele"]["configured"])
+
+    def test_links_are_https_on_the_tailnet_name(self):
+        from updater.managed_apps import CATALOG
+        for item in CATALOG.values():
+            self.assertEqual(item["web_url"],f"https://serverale.tail7b83c3.ts.net:{item['port']}/")
+
+    def test_https_is_published_through_tailscale_serve(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager=AppManager({"managed_apps_root":tmp})
+            item={"port":8083}
+            served={}
+            calls=[]
+            def fake_run(command,cwd=None,timeout=300):
+                calls.append(command)
+                if command[:3]==["tailscale","serve","status"]:
+                    return json.dumps({"Web":served})
+                if command[:3]==["tailscale","serve","--bg"]:
+                    served["serverale.tail7b83c3.ts.net:8083"]={"Handlers":{"/":{"Proxy":"http://127.0.0.1:8083"}}}
+                    return ""
+                raise AssertionError(command)
+            manager._run=fake_run
+            self.assertFalse(manager._https_ready(item))
+            self.assertIsNone(manager._ensure_https(item))
+            self.assertIn(["tailscale","serve","--bg","--https=8083","http://127.0.0.1:8083"],calls)
+            calls.clear()
+            # Already published: nothing is changed.
+            self.assertIsNone(manager._ensure_https(item))
+            self.assertEqual([c[:3] for c in calls],[["tailscale","serve","status"]])
+
+    def test_https_without_permission_explains_the_fix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager=AppManager({"managed_apps_root":tmp})
+            def fake_run(command,cwd=None,timeout=300):
+                if command[:3]==["tailscale","serve","status"]:
+                    return "{}"
+                raise RuntimeError("access denied")
+            manager._run=fake_run
+            note=manager._ensure_https({"port":8082})
+            self.assertIn("tailscale set --operator=",note)
+            self.assertIn("--https=8082 http://127.0.0.1:8082",note)
 
 if __name__=="__main__":unittest.main()

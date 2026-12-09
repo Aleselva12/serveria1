@@ -1,8 +1,15 @@
 """Allowlisted host app updater. Runs on the Debian host, not in Cora agents."""
+import getpass
+import json
 import os
 import subprocess
 import threading
 from pathlib import Path
+
+# Every managed app listens only on 127.0.0.1:<port> (plus the Docker gateway for
+# Cora's health probe); Tailscale publishes it over HTTPS on the same port.
+# Browsers force HTTPS on *.ts.net (HSTS preload), so plain HTTP links never open.
+TAILNET_HOST = "serverale.tail7b83c3.ts.net"
 
 CATALOG = {
     "magazzino-tele": {
@@ -10,7 +17,7 @@ CATALOG = {
         "repository": "https://github.com/Aleselva12/magazzino-tele.git",
         "branch": "master",
         "compose": "deploy/compose.yml",
-        "web_url": "http://serverale.tail7b83c3.ts.net:8082/",
+        "port": 8082,
         # File privati preparati sul Debian prima del primo avvio.
         "required_files": ("deploy/.env", "deploy/init/01-schema.sql"),
     },
@@ -19,11 +26,13 @@ CATALOG = {
         "repository": "https://github.com/Aleselva12/clienti.git",
         "branch": "main",
         "compose": "deploy/compose.yml",
-        "web_url": "http://serverale.tail7b83c3.ts.net:8083/",
+        "port": 8083,
         # AdHoc in sola lettura e database note: i segreti stanno solo in deploy/.env.
         "required_files": ("deploy/.env",),
     },
 }
+for _item in CATALOG.values():
+    _item["web_url"] = f"https://{TAILNET_HOST}:{_item['port']}/"
 BUSY = {"running"}
 
 class AppManager:
@@ -51,6 +60,34 @@ class AppManager:
                           "-f", item["compose"], *args], cwd=folder, timeout=timeout)
 
     @staticmethod
+    def _local_url(item):
+        return f"http://127.0.0.1:{item['port']}"
+
+    def _https_ready(self, item):
+        """True when `tailscale serve` already proxies HTTPS <port> to the local app."""
+        try:
+            data = json.loads(self._run(["tailscale", "serve", "status", "--json"], timeout=8) or "{}")
+        except (RuntimeError, OSError, subprocess.TimeoutExpired, ValueError):
+            return False
+        site = (data.get("Web") or {}).get(f"{TAILNET_HOST}:{item['port']}") or {}
+        return (site.get("Handlers") or {}).get("/", {}).get("Proxy") == self._local_url(item)
+
+    def _ensure_https(self, item):
+        """Publish the app over Tailscale HTTPS. Returns a message when it needs the admin."""
+        if self._https_ready(item):
+            return None
+        try:
+            self._run(["tailscale", "serve", "--bg", f"--https={item['port']}",
+                       self._local_url(item)], timeout=30)
+        except (RuntimeError, OSError, subprocess.TimeoutExpired):
+            pass
+        if self._https_ready(item):
+            return None
+        return ("App attiva ma HTTPS non pubblicato. Una volta sul Debian: "
+                f"sudo tailscale set --operator={getpass.getuser()} e poi Aggiorna; "
+                f"oppure sudo tailscale serve --bg --https={item['port']} {self._local_url(item)}")
+
+    @staticmethod
     def _configured(folder, item):
         return all((folder / name).is_file() for name in item["required_files"])
 
@@ -75,11 +112,12 @@ class AppManager:
                     running = status == "running" and health in ("healthy", "none")
             except (RuntimeError, OSError, subprocess.TimeoutExpired):
                 pass
+        https = running and self._https_ready(item)
         job = self.jobs.get(key, {"status": "idle"})
         return {"id": key, "name": item["name"], "repository": item["repository"],
                 "installed": installed, "configured": configured, "running": running,
-                "commit": commit, "job": dict(job),
-                "url": item["web_url"] if running else None}
+                "https": https, "commit": commit, "job": dict(job),
+                "url": item["web_url"] if https else None}
 
     def status(self):
         return {"available": self.enabled,
@@ -140,7 +178,11 @@ class AppManager:
             current = self._status_one(key, item)
             if not current["running"]:
                 raise RuntimeError("Web non healthy dopo il deployment")
-            self.jobs[key] = {"status": "completed", "phase": "ready", "action": action}
+            phase = "https"
+            self.jobs[key] = {"status": "running", "phase": phase, "action": action}
+            note = self._ensure_https(item)
+            self.jobs[key] = {"status": "completed", "phase": "ready", "action": action,
+                              **({"message": note} if note else {})}
         except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as err:
             self.jobs[key] = {"status": "failed", "phase": phase, "action": action,
                               "message": str(err) if isinstance(err, ValueError) else
