@@ -50,3 +50,13 @@
 .mh-whisper-card { display: grid; gap: 8px; }
 .mh-whisper-card.active { border-color: var(--v2-status-success); }
 .mh-whisper-card .mh-desc { margin: 0; }
+
+.mh-bench { min-width: 0; }
+.mh-bench-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 14px; }
+.mh-bench-filters label { display: grid; gap: 4px; }
+.mh-bench-scroll { overflow-x: auto; }
+.mh-bench table { width: 100%; min-width: 980px; border-collapse: collapse; }
+.mh-bench th, .mh-bench td { padding: 10px 8px; border-bottom: 1px solid var(--border, #45413b); text-align: left; vertical-align: top; }
+.mh-bench th:first-child { overflow-wrap: anywhere; min-width: 140px; }
+.mh-bench td:nth-child(3) { min-width: 220px; }
+.mh-bench small { display: block; opacity: .8; margin-top: 4px; }
