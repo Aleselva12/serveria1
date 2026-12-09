@@ -5,9 +5,10 @@ import ModelSettings from "../ModelSettings";
 import ModelCatalog from "./ModelCatalog";
 import ModelCompare, { pickKey } from "./ModelCompare";
 import WhisperModels from "./WhisperModels";
+import ModelBenchmarks from "./ModelBenchmarks";
 import "./models-hub.css";
 
-type View = "in-uso" | "installati" | "catalogo" | "trascrizione";
+type View = "in-uso" | "installati" | "catalogo" | "trascrizione" | "benchmark";
 const MAX_COMPARE = 4;
 const TERMINAL = new Set(["completed", "failed", "cancelled", "timed_out", "interrupted"]);
 const DECLARED: [string, string][] = [["tools", "Strumenti"], ["vision", "Immagini"], ["thinking", "Ragionamento"]];
@@ -70,13 +71,16 @@ function ChangeModel({ role, hub, onDone }: { role: HubRole; hub: Hub; onDone: (
   }
 
   return <div className="mh-change">
+    {!reachable.length && <p role="status" className="mh-warning">Nessuna macchina raggiungibile con modelli selezionabili.</p>}
     <label>Macchina
-      <select value={machineId} disabled={busy} onChange={e => { setMachineId(e.target.value); setModel(hub.machines.find(m => m.id === e.target.value)?.models[0]?.name ?? ""); setAccepted(false); }}>
+      <select value={machineId} disabled={busy || !reachable.length} onChange={e => { setMachineId(e.target.value); setModel(hub.machines.find(m => m.id === e.target.value)?.models[0]?.name ?? ""); setAccepted(false); }}>
+        {!reachable.length && <option value="">Nessuna macchina disponibile</option>}
         {reachable.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
       </select>
     </label>
     <label>Modello
-      <select value={model} disabled={busy} onChange={e => { setModel(e.target.value); setAccepted(false); }}>
+      <select value={model} disabled={busy || !machine?.models.length} onChange={e => { setModel(e.target.value); setAccepted(false); }}>
+        {!machine?.models.length && <option value="">Nessun modello disponibile</option>}
         {machine?.models.map(m => <option key={m.name} value={m.name}>{m.name} · {gb(m.size)}</option>)}
       </select>
     </label>
@@ -157,6 +161,7 @@ export default function ModelsHub() {
         <button aria-current={view === "installati" ? "page" : undefined} aria-selected={view === "installati"} onClick={() => setView("installati")}>Installati</button>
         <button aria-current={view === "catalogo" ? "page" : undefined} aria-selected={view === "catalogo"} onClick={() => setView("catalogo")}>Catalogo</button>
         <button aria-current={view === "trascrizione" ? "page" : undefined} aria-selected={view === "trascrizione"} onClick={() => setView("trascrizione")}>Trascrizione</button>
+        <button aria-current={view === "benchmark" ? "page" : undefined} aria-selected={view === "benchmark"} onClick={() => setView("benchmark")}>Guida e benchmark</button>
       </nav>
       <button className="text-button" disabled={loading} onClick={() => void load()}>{loading ? "Aggiornamento…" : "Ricarica dati"}</button>
     </div>
@@ -179,6 +184,7 @@ export default function ModelsHub() {
       <p className="mh-muted">La trascrizione dell'audio usa un modello a parte (Whisper): lo scegli nella scheda Trascrizione.</p>
     </>}
     {hub && view === "catalogo" && <ModelCatalog hub={hub} onInstalled={() => void load()} />}
+    {view === "benchmark" && <ModelBenchmarks />}
     {view === "trascrizione" && <WhisperModels memoryBytes={hub?.machines.find(m => m.id === "local")?.memory_bytes} />}
     {hub && view === "installati" && <>
       <p className="mh-muted">Modelli installati su ogni macchina. "Prova Cora" verifica italiano, istruzioni esatte, JSON e uso degli strumenti, e misura la velocità su quella macchina. Salva solo esiti e tempi, mai il testo prodotto. Spunta "Confronta" su 2-{MAX_COMPARE} modelli per vederli affiancati.</p>

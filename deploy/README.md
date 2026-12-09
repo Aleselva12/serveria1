@@ -475,3 +475,16 @@ stessa cartella; per aprirlo in Word dopo il download, assegnargli estensione
 .docx. Un file in Libreria IA resta una copia indipendente: la modifica manuale
 non cambia l'originale del server. Questa funzione è riservata al proprietario e
 non modifica i permessi o le regole di scrittura degli agenti.
+
+### Risultati dei benchmark dei modelli
+
+La scheda **Modelli IA → Guida e benchmark** legge
+`/model-benchmarks/results.json` dalla stessa origine del frontend. Montare
+nel container web, in sola lettura, la directory che contiene il report sotto
+`/usr/share/nginx/html/model-benchmarks`. L'host deve pubblicare il JSON con
+sostituzione atomica. Il report contiene solo note sul catalogo, stati e metriche
+aggregate delle prove sintetiche, senza credenziali o testi privati.
+
+Per il rilevamento dei modelli, impostare `OLLAMA_BASE_URL` a un indirizzo
+effettivamente raggiungibile dal container API. Il gateway della rete Docker
+usata da Cora può essere diverso dall'indirizzo `host-gateway`.
