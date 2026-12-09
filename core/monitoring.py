@@ -22,20 +22,10 @@ router = APIRouter(prefix="/api/v1", tags=["Home"])
 _lock = threading.Lock()
 _previous = None
 _history = deque(maxlen=120)
-_browser_links_path = Path(__file__).resolve().parents[1] / "deploy" / "service-browser-links.json"
-
 
 def service_browser_url(identifier):
-    """Owner-configured browser links; never used as backend probe targets."""
-    configured = os.getenv(f"CORA_SERVICE_{identifier.upper()}_BROWSER_URL", "").strip()
-    if configured:
-        return configured
-    try:
-        links = json.loads(_browser_links_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return ""
-    value = links.get(identifier, "") if isinstance(links, dict) else ""
-    return value.strip() if isinstance(value, str) else ""
+    """Public link from deployment configuration, separate from backend probes."""
+    return os.getenv(f"CORA_SERVICE_{identifier.upper()}_BROWSER_URL", "").strip()
 
 
 def now():
