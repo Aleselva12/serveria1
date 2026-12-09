@@ -1,5 +1,5 @@
 import {
-  AudioLines, CalendarDays, Files, Images, Mail, MessageSquare,
+  AudioLines, CalendarDays, Contact, Files, Images, Mail, MessageSquare,
   Network, PanelsTopLeft, ReceiptText, Workflow, Bell, Activity, Code2,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +26,7 @@ export const HOME_LINKS: readonly HomeLink[] = [
   { id: "notifications", label: "Notifiche", caption: "Avvisi e decisioni", icon: Bell, href: "#notifications" },
   { id: "immich", label: "Immich", icon: Images, serviceId: "immich" },
   { id: "magazzino-tele", label: "Magazzino Tele", icon: PanelsTopLeft, serviceId: "magazzino_tele" },
+  { id: "clienti", label: "Clienti", icon: Contact, serviceId: "clienti" },
   { id: "preventivi", label: "Preventivi", icon: ReceiptText, serviceId: "preventivi" },
   { id: "n8n", label: "n8n", icon: Workflow, serviceId: "n8n" },
 ];

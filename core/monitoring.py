@@ -212,6 +212,7 @@ def service_status():
     for identifier, label in [
         ("immich", "Immich"),
         ("magazzino_tele", "Magazzino Tele"),
+        ("clienti", "Clienti"),
         ("preventivi", "Preventivi"),
         ("n8n", "n8n"),
     ]:

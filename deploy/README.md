@@ -35,7 +35,7 @@ Il pannello «Programmi del server» usa `CORA_SERVICE_<ID>_BROWSER_URL` per i
 collegamenti aperti dal browser e `CORA_SERVICE_<ID>_URL` per il controllo HTTP
 dal backend. Sono due indirizzi distinti: non mostrare al browser nomi interni
 come `host.docker.internal`. Se il link non è configurato, la Home non ne mostra uno. Gli ID includono `CORA`, `IMMICH`,
-`MAGAZZINO_TELE`, `PREVENTIVI` e `N8N`. Non configurare link per programmi assenti.
+`MAGAZZINO_TELE`, `CLIENTI`, `PREVENTIVI` e `N8N`. Non configurare link per programmi assenti.
 
 Con l'updater host, la configurazione effettiva risiede in
 `/srv/cora-tools/updater/compose.json`, risolta al provisioning: modificare solo
