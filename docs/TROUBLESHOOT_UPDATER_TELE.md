@@ -2,7 +2,7 @@
 
 Sul server attivo, usare `tailscale ip -4` per ricavare l'indirizzo di bind
 di Magazzino e `tailscale status --self` per identificare il nodo. Dal browser
-usare il nome MagicDNS configurato per accedere a Magazzino sulla porta 8082.
+usare il nome MagicDNS configurato per accedere a Magazzino sulla porta 8082, sempre in `https://` (`tailscale serve status` deve mostrarla).
 
 ## Diagnosi non distruttiva
 
@@ -42,7 +42,7 @@ In `Aleselva12/magazzino-tele`, `deploy/README.md` contiene i passi per:
 1. Estrarre SOLO il DDL dal backup storico con `python3 deploy/prepare_schema.py`. Nessun cliente, ordine, colore o altro record precaricato.
 2. Preparare `deploy/.env` privatamente con l'indirizzo ottenuto con `tailscale ip -4` e due credenziali MySQL nuove.
 3. Verificare `docker compose --env-file deploy/.env -f deploy/compose.yml config` prima di avviare.
-4. Eseguire `docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build` e poi controllare `ps`, log web e `http://<nome-tailscale-del-server>:8082/health` da un dispositivo Tailscale autorizzato.
+4. Eseguire `docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build` e poi controllare `ps`, log web e `https://<nome-tailscale-del-server>:8082/health` da un dispositivo Tailscale autorizzato.
 
 Non esporre la porta su WAN, non copiare dump clienti in GitHub e non aprire la GUI alla zia prima delle verifiche minime di importazione Excel e backup.
 

@@ -18,7 +18,7 @@ Nessun collegamento agli agenti IA e nessun accesso ai loro dati da Cora: il cat
 - L'installazione clona i sorgenti, ma non avvia la web app finché i file privati dell'applicazione (colonna della tabella) non sono preparati sul Debian. Mai pubblicare chiavi o copie del database su GitHub.
 - L'aggiornamento applica solo fast-forward Git sul branch approvato e ricostruisce il Compose specifico; non gestisce migrazioni del database. Eseguire backup MySQL e verificare compatibilità delle migrazioni prima dell'aggiornamento di un gestionale in produzione.
 - Il catalogo punta al branch `master` di Magazzino Tele: prima dell'installazione, integrare nella sua repository il servizio web e la configurazione Docker. Se ancora presente soltanto sul branch della PR, l'installazione non riuscirà e la versione rimarrà disabilitata.
-- Indirizzo Tele previsto: `http://<nome-tailscale-del-server>:8082`, raggiungibile solo dai dispositivi ammessi tramite Tailscale. Il web server non richiede login, ma MySQL richiede credenziali tecniche, e le ACL Tailscale devono limitare gli accessi.
+- Indirizzo Tele: `https://<nome-tailscale-del-server>:8082` (vedi *Accesso HTTPS*), raggiungibile solo dai dispositivi ammessi tramite Tailscale. Il web server non richiede login, ma MySQL richiede credenziali tecniche, e le ACL Tailscale devono limitare gli accessi.
 - Il servizio Cora updater conserva autorizzazioni host elevate: non esporre direttamente la sua API o il suo token sulla tailnet.
 - **Nessuna attivazione reale attestata**. Per prima cosa installare manualmente l'updater aggiornato (vedi `updater/README.md`), configurare il servizio e testare su Debian.
 
@@ -77,5 +77,17 @@ Il pulsante updater NON effettua migrazioni automatiche di database.
 
 - Repository **privata**: il clone e gli aggiornamenti dell'updater usano le credenziali Git dell'utente host (`gh auth setup-git`); senza accesso la UI mostra un job fallito.
 - Legge AdHoc in sola lettura (utente SQL `clienti_lettura`) e tiene i dati dell'utente in un suo PostgreSQL; l'aggiornamento non tocca AdHoc.
-- Controllo salute: `CORA_SERVICE_CLIENTI_URL=http://<ip-tailscale>:8083/health`; link Home: `CORA_SERVICE_CLIENTI_BROWSER_URL=http://<nome-tailscale-del-server>:8083/`.
+- Controllo salute: `CORA_SERVICE_CLIENTI_URL=http://host.docker.internal:8083/health`; link Home: `CORA_SERVICE_CLIENTI_BROWSER_URL=https://<nome-tailscale-del-server>:8083/`.
 - Anche per questa voce vale la procedura sopra: dopo il merge copiare il solo `updater/managed_apps.py` nella copia installata dell'updater e riavviarlo.
+
+## Accesso HTTPS (regola per tutte le app gestite)
+
+I browser aprono i nomi `*.ts.net` **solo in HTTPS** (dominio nella lista HSTS preload): un link `http://serverale.tail7b83c3.ts.net:<porta>` dà `ERR_SSL_PROTOCOL_ERROR`. Per questo ogni app del catalogo segue lo stesso schema:
+
+1. Nel suo `deploy/compose.yml` il web pubblica la porta **solo** su `127.0.0.1:<porta>` e su `172.17.0.1:<porta>` (gateway Docker, per il controllo di salute di Cora via `host.docker.internal`). Mai sull'IP Tailscale né su `0.0.0.0`.
+2. Il catalogo indica solo `port`; il link è sempre `https://<TAILNET_HOST>:<porta>/`.
+3. Dopo ogni installazione o aggiornamento l'updater esegue `tailscale serve --bg --https=<porta> http://127.0.0.1:<porta>` se non è già attivo. Tailscale fornisce il certificato valido; l'app resta visibile solo alla tailnet.
+4. L'updater gira come utente non root: serve una sola volta `sudo tailscale set --operator=<utente updater>`. Senza, il job termina con il comando da eseguire a mano e la UI non mostra il link.
+5. In Cora: `CORA_SERVICE_<ID>_URL=http://host.docker.internal:<porta>/health` (il container di Cora non raggiunge `tailscale serve`) e `CORA_SERVICE_<ID>_BROWSER_URL=https://<TAILNET_HOST>:<porta>/`.
+
+Ordine al primo passaggio di un'app già attiva: prima aggiornare l'app (libera l'IP Tailscale), poi pubblicare HTTPS; con **Aggiorna e verifica** l'updater lo fa in quest'ordine.

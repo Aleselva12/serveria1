@@ -2,7 +2,7 @@ import HealthDashboard from "./HealthDashboard";
 import { useEffect, useState } from "react";
 import { apiBaseUrl } from "../services/api";
 import { authenticatedFetch } from "../services/transport";
-type App = { id:string; name:string; repository:string; installed:boolean; configured?:boolean; running?:boolean; commit?:string|null; url?:string|null; job?:{status:string;action?:string;phase?:string;message?:string} };
+type App = { id:string; name:string; repository:string; installed:boolean; configured?:boolean; running?:boolean; https?:boolean; commit?:string|null; url?:string|null; job?:{status:string;action?:string;phase?:string;message?:string} };
 type Catalog = { available:boolean; apps:App[] };
 export default function ManagedApplications({defaultOpen=false}:{defaultOpen?:boolean}={}) {
  const [open,setOpen]=useState(defaultOpen);
@@ -35,7 +35,7 @@ export default function ManagedApplications({defaultOpen=false}:{defaultOpen?:bo
  {!data?.available&&<p>Servizio host per le applicazioni esterne non abilitato. L'installazione richiede configurazione del Debian.</p>}
  <HealthDashboard componentFilter={["magazzino_tele","preventivi"]} compact />
  {data?.apps.map(app=><div key={app.id}><strong>{app.name}</strong> — {app.running?"Online":app.installed?"Installata, servizio non attivo":"Da installare"}
- <p>{app.repository}</p>{app.commit&&<p>Versione: <code>{app.commit}</code></p>}{app.installed&&!app.configured&&<p>Configurazione privata necessaria sul Debian.</p>}<p>{app.job?.status==="running"?(app.job.message||"Operazione in corso"):app.job?.status==="needs_configuration"?"Prepara la configurazione privata sul Debian":app.job?.status==="failed"?(app.job.message||"Operazione fallita: controlla il servizio host"):(app.job?.message||"")}</p>
+ <p>{app.repository}</p>{app.commit&&<p>Versione: <code>{app.commit}</code></p>}{app.installed&&!app.configured&&<p>Configurazione privata necessaria sul Debian.</p>}{app.running&&app.https===false&&<p>Indirizzo HTTPS non ancora pubblicato: usa Aggiorna e verifica.</p>}<p>{app.job?.status==="running"?(app.job.message||"Operazione in corso"):app.job?.status==="needs_configuration"?"Prepara la configurazione privata sul Debian":app.job?.status==="failed"?(app.job.message||"Operazione fallita: controlla il servizio host"):(app.job?.message||"")}</p>
  <button className="file-tool" disabled={!data.available||busy||app.job?.status==="running"} onClick={()=>void action(app)}>{app.installed?"Aggiorna e verifica":"Installa"}</button>
  {app.url&&<a href={app.url} target="_blank" rel="noopener noreferrer">Apri applicazione</a>}</div>)}
  </section>}</div>;
