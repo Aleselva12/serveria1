@@ -1,10 +1,8 @@
 # Diagnostica aggiornamenti e Magazzino Tele — Debian serverale
 
-Gli indirizzi Tailscale della macchina sono equivalenti:
-- IPv4: `100.112.253.3`
-- MagicDNS: `serverale.tail7b83c3.ts.net`
-- Portale updater esistente mostrato dal proprietario: `https://serverale.tail7b83c3.ts.net:8443` (verificare che HTTPS e portale siano ancora attivi)
-- Tele dopo il deploy: `http://100.112.253.3:8082` (NON raggiungibile finché il web server non ascolta).
+Sul server attivo, usare `tailscale ip -4` per ricavare l'indirizzo di bind
+di Magazzino e `tailscale status --self` per identificare il nodo. Dal browser
+usare il nome MagicDNS configurato per accedere a Magazzino sulla porta 8082.
 
 ## Diagnosi non distruttiva
 
@@ -42,9 +40,9 @@ L'opzione in `/srv/cora-updater/config.json` per la nuova versione è `"managed_
 
 In `Aleselva12/magazzino-tele`, `deploy/README.md` contiene i passi per:
 1. Estrarre SOLO il DDL dal backup storico con `python3 deploy/prepare_schema.py`. Nessun cliente, ordine, colore o altro record precaricato.
-2. Preparare `deploy/.env` privatamente con indirizzo `100.112.253.3` e due credenziali MySQL nuove.
+2. Preparare `deploy/.env` privatamente con l'indirizzo ottenuto con `tailscale ip -4` e due credenziali MySQL nuove.
 3. Verificare `docker compose --env-file deploy/.env -f deploy/compose.yml config` prima di avviare.
-4. Eseguire `docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build` e poi controllare `ps`, log web e `http://100.112.253.3:8082/health` da un dispositivo Tailscale autorizzato.
+4. Eseguire `docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build` e poi controllare `ps`, log web e `http://<nome-tailscale-del-server>:8082/health` da un dispositivo Tailscale autorizzato.
 
 Non esporre la porta su WAN, non copiare dump clienti in GitHub e non aprire la GUI alla zia prima delle verifiche minime di importazione Excel e backup.
 

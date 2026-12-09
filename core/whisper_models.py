@@ -155,9 +155,11 @@ def _run_prepare(name: str, destination: Path) -> dict:
     raise RuntimeError("La preparazione non ha confermato il modello scaricato.")
 
 
-def start_download(name: str) -> dict:
+def start_download(requested_name: str) -> dict:
     global _job
-    if name not in CATALOG:
+    # Use a catalog key for filesystem paths and the background download.
+    name = next((model for model in CATALOG if model == requested_name), None)
+    if name is None:
         raise ValueError("Modello Whisper non previsto.")
     if any(row["model"] == name for row in installed()):
         raise ValueError("Modello già scaricato.")
