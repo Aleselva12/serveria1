@@ -12,6 +12,9 @@ let term,sockets,requests;
 globalThis.__Terminal=class {
  constructor(options){this.options=options;this.cols=80;this.rows=24;term=this;}
  loadAddon(){} open(){} reset(){} focus(){}
+ attachCustomKeyEventHandler(fn){this.keyHandler=fn;}
+ getSelection(){return this.selection ?? '';} hasSelection(){return Boolean(this.selection);}
+ paste(text){this.input(text);}
  write(data){this.output=data;} dispose(){this.disposed=true;}
  onData(fn){this.input=fn;return {dispose(){}};} onResize(fn){this.resize=fn;return {dispose(){}};}
 };
@@ -56,4 +59,35 @@ test('HTTP and unconfigured deployments cannot open a shell',async()=>{
 });
 test('leaving the page destroys the terminal and closes pending SSH login',async()=>{
  reset();const r=await mount(),ws=await connect(r);await act(async()=>r.unmount());assert.equal(ws.closed,true);assert.equal(term.disposed,true);ws.onopen();assert.equal(ws.sent.length,0);
+});
+
+test('clipboard actions copy selections and paste through terminal input',async()=>{
+ reset();
+ const clipboard={copied:[],async writeText(text){this.copied.push(text);},async readText(){return 'echo ciao';}};
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard}});
+ const r=await mount();try{
+  const ws=await connect(r);
+  await act(async()=>{ws.readyState=1;ws.onopen();ws.onmessage({data:JSON.stringify({type:'ready'})});});
+  term.selection='testo selezionato';
+  const before=ws.sent.length;
+  await act(async()=>button(r,'Copia').props.onClick());
+  await act(async()=>button(r,'Ctrl+C').props.onClick());
+  let prevented=false;
+  await act(async()=>assert.equal(term.keyHandler({type:'keydown',key:'c',ctrlKey:true,preventDefault(){prevented=true;}}),false));
+  assert.equal(prevented,true);
+  assert.deepEqual(clipboard.copied,Array(3).fill(term.selection));
+  assert.equal(ws.sent.length,before);
+  term.selection='';
+  assert.equal(term.keyHandler({type:'keydown',key:'c',ctrlKey:true}),true);
+  assert.equal(term.keyHandler({type:'keydown',key:'v',ctrlKey:true}),false);
+  assert.equal(term.keyHandler({type:'keydown',key:'v',metaKey:true}),false);
+  await act(async()=>button(r,'Incolla').props.onClick());
+  assert.deepEqual(ws.sent.at(-1),{type:'input',data:'echo ciao'});
+  let release;
+  clipboard.readText=()=>new Promise(resolve=>{release=resolve;});
+  await act(async()=>button(r,'Incolla').props.onClick());
+  await act(async()=>button(r,'Disconnetti').props.onClick());
+  await act(async()=>release('stale paste'));
+  assert.equal(ws.sent.length,before+1);
+ }finally{await act(async()=>r.unmount());}
 });
