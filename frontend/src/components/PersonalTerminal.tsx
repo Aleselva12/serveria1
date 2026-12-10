@@ -12,6 +12,7 @@ export default function PersonalTerminal() {
   const [password, setPassword] = useState("");
   const [state, setState] = useState("disconnected");
   const [error, setError] = useState("");
+  const [clipboardError, setClipboardError] = useState("");
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal | null>(null);
   const socket = useRef<WebSocket | null>(null);
@@ -43,6 +44,17 @@ export default function PersonalTerminal() {
     term.loadAddon(fit);
     term.open(host.current);
     terminal.current = term;
+    term.attachCustomKeyEventHandler(event => {
+      if (event.type !== "keydown" || event.altKey || !(event.ctrlKey || event.metaKey)) return true;
+      const pressed = event.key.toLowerCase();
+      if (pressed === "v") return false;
+      if (pressed === "c" && term.hasSelection()) {
+        event.preventDefault();
+        void copySelection(term);
+        return false;
+      }
+      return true;
+    });
     fit.fit();
     const observer = new ResizeObserver(() => fit.fit());
     observer.observe(host.current);
@@ -69,13 +81,13 @@ export default function PersonalTerminal() {
     generation.current++;
     socket.current?.close(); socket.current = null;
     if (terminal.current) terminal.current.options.disableStdin = true;
-    setState("disconnected"); setPassword("");
+    setState("disconnected"); setPassword(""); setClipboardError("");
   }
 
   function connect(event: React.FormEvent) {
     event.preventDefault();
     if (!config || !password || !terminal.current || state !== "disconnected") return;
-    setError(""); setState("connecting");
+    setError(""); setClipboardError(""); setState("connecting");
     terminal.current.reset();
     const current = ++generation.current;
     let credential = password;
@@ -113,9 +125,53 @@ export default function PersonalTerminal() {
     };
   }
 
+  async function copySelection(term = terminal.current) {
+    const selection = term?.getSelection();
+    setClipboardError("");
+    if (!selection) {
+      setClipboardError("Seleziona il testo del terminale da copiare.");
+      return;
+    }
+    const current = generation.current;
+    try {
+      await navigator.clipboard.writeText(selection);
+    } catch {
+      if (generation.current === current)
+        setClipboardError("Il browser non consente di copiare negli appunti.");
+    }
+  }
+
+  async function pasteClipboard() {
+    const term = terminal.current;
+    const ws = socket.current;
+    if (!term || term.options.disableStdin || ws?.readyState !== WebSocket.OPEN) return;
+    const current = generation.current;
+    setClipboardError("");
+    try {
+      const text = await navigator.clipboard.readText();
+      if (generation.current !== current || ws.readyState !== WebSocket.OPEN ||
+          term.options.disableStdin) return;
+      term.focus();
+      if (text) term.paste(text);
+    } catch {
+      if (generation.current === current) {
+        term.focus();
+        setClipboardError("Accesso agli appunti negato. Usa Ctrl+V, ⌘V o il menu Incolla del browser.");
+      }
+    }
+  }
+
   function key(data: string) {
-    if (state === "connected") socket.current?.send(JSON.stringify({ type: "input", data }));
+    const ws = socket.current;
+    if (state === "connected" && ws?.readyState === WebSocket.OPEN)
+      ws.send(JSON.stringify({ type: "input", data }));
     terminal.current?.focus();
+  }
+
+  function copyOrInterrupt() {
+    const term = terminal.current;
+    if (term?.hasSelection()) void copySelection(term);
+    else key("\u0003");
   }
 
   return <div className="personal-terminal">
@@ -139,9 +195,14 @@ export default function PersonalTerminal() {
         </form>
         <p className="terminal-note">La password non viene salvata. Chiusura dopo {config.idle_seconds / 60} minuti senza input o {config.max_seconds / 60} minuti di sessione. La chiusura interrompe la connessione: usa tmux per lavori da mantenere attivi.</p>
         <div className="terminal-keys" aria-label="Tasti terminale">
-          {([["Ctrl+C", "\u0003"], ["Tab", "\t"], ["Esc", "\u001b"], ["↑", "\u001b[A"], ["↓", "\u001b[B"], ["←", "\u001b[D"], ["→", "\u001b[C"], ["Invio", "\r"]] as const).map(([label, value]) =>
+          <button type="button" onClick={() => void copySelection()}>Copia</button>
+          <button type="button" disabled={state !== "connected"} onClick={() => void pasteClipboard()}>Incolla</button>
+          <button type="button" disabled={state !== "connected"} onClick={copyOrInterrupt}
+            title="Copia la selezione o interrompi il comando">Ctrl+C</button>
+          {([["Tab", "\t"], ["Esc", "\u001b"], ["↑", "\u001b[A"], ["↓", "\u001b[B"], ["←", "\u001b[D"], ["→", "\u001b[C"], ["Invio", "\r"]] as const).map(([label, value]) =>
             <button key={label} disabled={state !== "connected"} onClick={() => key(value)}>{label}</button>)}
         </div>
+        {clipboardError && <p role="status" className="terminal-note">{clipboardError}</p>}
         <div ref={host} className="terminal-screen" aria-label="Console Debian" />
       </>}
     </section>}
