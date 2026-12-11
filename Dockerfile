@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm AS python-runtime
+FROM python:3.13-slim-bookworm AS python-runtime
 # Apply Debian fixes even when the upstream Python image has not been rebuilt yet.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade \
