@@ -2,6 +2,7 @@
 import getpass
 import json
 import os
+import re
 import subprocess
 import threading
 from pathlib import Path
@@ -9,7 +10,6 @@ from pathlib import Path
 # Every managed app listens only on 127.0.0.1:<port> (plus the Docker gateway for
 # Cora's health probe); Tailscale publishes it over HTTPS on the same port.
 # Browsers force HTTPS on *.ts.net (HSTS preload), so plain HTTP links never open.
-TAILNET_HOST = "serverale.tail7b83c3.ts.net"
 
 CATALOG = {
     "magazzino-tele": {
@@ -31,13 +31,12 @@ CATALOG = {
         "required_files": ("deploy/.env",),
     },
 }
-for _item in CATALOG.values():
-    _item["web_url"] = f"https://{TAILNET_HOST}:{_item['port']}/"
 BUSY = {"running"}
 
 class AppManager:
     def __init__(self, config, state_root=None):
         self.root = Path(config.get("managed_apps_root", "/srv/apps")).resolve()
+        self.tailnet_host = str(config.get('managed_apps_tailnet_host') or '').strip().lower().rstrip('.')
         self.lock = threading.Lock()
         self.jobs = {}
         self.enabled = config.get("managed_apps_enabled") is True
@@ -63,14 +62,22 @@ class AppManager:
     def _local_url(item):
         return f"http://127.0.0.1:{item['port']}"
 
-    def _https_ready(self, item):
+    def _https_url(self, item):
         """True when `tailscale serve` already proxies HTTPS <port> to the local app."""
         try:
             data = json.loads(self._run(["tailscale", "serve", "status", "--json"], timeout=8) or "{}")
         except (RuntimeError, OSError, subprocess.TimeoutExpired, ValueError):
-            return False
-        site = (data.get("Web") or {}).get(f"{TAILNET_HOST}:{item['port']}") or {}
-        return (site.get("Handlers") or {}).get("/", {}).get("Proxy") == self._local_url(item)
+            return None
+        for address, site in (data.get("Web") or {}).items():
+            host, _, port = address.rpartition(":")
+            if (port == str(item["port"]) and re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net", host)
+                    and (not self.tailnet_host or host == self.tailnet_host)
+                    and (site.get("Handlers") or {}).get("/", {}).get("Proxy") == self._local_url(item)):
+                return f"https://{address}/"
+        return None
+
+    def _https_ready(self, item):
+        return bool(self._https_url(item))
 
     def _ensure_https(self, item):
         """Publish the app over Tailscale HTTPS. Returns a message when it needs the admin."""
@@ -112,12 +119,12 @@ class AppManager:
                     running = status == "running" and health in ("healthy", "none")
             except (RuntimeError, OSError, subprocess.TimeoutExpired):
                 pass
-        https = running and self._https_ready(item)
+        url = self._https_url(item) if running else None
         job = self.jobs.get(key, {"status": "idle"})
         return {"id": key, "name": item["name"], "repository": item["repository"],
                 "installed": installed, "configured": configured, "running": running,
-                "https": https, "commit": commit, "job": dict(job),
-                "url": item["web_url"] if https else None}
+                "https": bool(url), "commit": commit, "job": dict(job),
+                "url": url}
 
     def status(self):
         return {"available": self.enabled,

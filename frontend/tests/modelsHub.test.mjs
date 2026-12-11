@@ -19,6 +19,7 @@ const compiled = ts.transpileModule(source, {
   .replace('import ModelSettings from "../ModelSettings";', 'const ModelSettings=()=>null;')
   .replace('import ModelCatalog from "./ModelCatalog";', 'const ModelCatalog=()=>null;')
   .replace('import ModelCompare, { pickKey } from "./ModelCompare";', 'const pickKey=(m,n)=>m+"::"+n;const ModelCompare=({keys})=>React.createElement("p",null,"CONFRONTO "+keys.join(","));')
+  .replace('import ModelBenchmarks from "./ModelBenchmarks";', 'const ModelBenchmarks=()=>null;')
   .replace('import WhisperModels from "./WhisperModels";', 'const WhisperModels=()=>React.createElement("p",null,"WHISPER");')
   .replace('import "./models-hub.css";', '');
 const text = node => node.children.map(child => typeof child === 'string' ? child : text(child)).join('');

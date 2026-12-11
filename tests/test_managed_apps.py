@@ -44,10 +44,13 @@ class ManagedAppsTests(unittest.TestCase):
             (Path(tmp)/"magazzino-tele/deploy/init/01-schema.sql").write_text("-- schema\n")
             self.assertTrue({x["id"]:x for x in manager.status()["apps"]}["magazzino-tele"]["configured"])
 
-    def test_links_are_https_on_the_tailnet_name(self):
-        from updater.managed_apps import CATALOG
-        for item in CATALOG.values():
-            self.assertEqual(item["web_url"],f"https://serverale.tail7b83c3.ts.net:{item['port']}/")
+    def test_discovered_host_must_match_optional_configuration(self):
+        manager=AppManager({"managed_apps_tailnet_host":"new.example.ts.net"})
+        web={"old.example.ts.net:8083":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8083"}}}}
+        manager._run=lambda *args, **kwargs: json.dumps({"Web":web})
+        self.assertIsNone(manager._https_url({"port":8083}))
+        web["new.example.ts.net:8083"]=web.pop("old.example.ts.net:8083")
+        self.assertEqual(manager._https_url({"port":8083}),"https://new.example.ts.net:8083/")
 
     def test_https_is_published_through_tailscale_serve(self):
         with tempfile.TemporaryDirectory() as tmp:
