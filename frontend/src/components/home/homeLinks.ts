@@ -1,6 +1,6 @@
 import {
   AudioLines, CalendarDays, Contact, Files, Images, Mail, MessageSquare,
-  Network, PanelsTopLeft, ReceiptText, Workflow, Bell, Activity, Code2,
+  ClipboardList, Network, PanelsTopLeft, ReceiptText, Workflow, Bell, Activity, Code2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -11,7 +11,7 @@ type HomeLink = {
   caption?: string;
 } & ({ href: string; serviceId?: never } | { href?: never; serviceId: string });
 
-export const HOME_LINKS: readonly HomeLink[] = [
+export const HOME_LINKS = [
   { id: "chat", caption: "Conversazioni con Cora", label: "Chat", icon: MessageSquare, href: "#chat" },
   { id: "files", caption: "Server e Libreria IA", label: "File", icon: Files, href: "#files" },
   { id: "calendar", caption: "Agenda e appuntamenti", label: "Calendario", icon: CalendarDays, href: "#calendar" },
@@ -24,17 +24,20 @@ export const HOME_LINKS: readonly HomeLink[] = [
   { id: "activity", label: "Attività IA", caption: "Esecuzioni e tracce", icon: Activity, href: "#system/attivita" },
   { id: "code", label: "Programmatore", caption: "Workspace di sviluppo", icon: Code2, href: "#code" },
   { id: "notifications", label: "Notifiche", caption: "Avvisi e decisioni", icon: Bell, href: "#notifications" },
-  { id: "immich", label: "Immich", icon: Images, serviceId: "immich" },
-  { id: "magazzino-tele", label: "Magazzino Tele", icon: PanelsTopLeft, serviceId: "magazzino_tele" },
+] satisfies readonly HomeLink[];
+
+export const HOME_PROGRAM_LINKS = [
   { id: "clienti", label: "Clienti", icon: Contact, serviceId: "clienti" },
   { id: "preventivi", label: "Preventivi", icon: ReceiptText, serviceId: "preventivi" },
-  { id: "n8n", label: "n8n", icon: Workflow, serviceId: "n8n" },
-];
+  { id: "controllo-ordini", label: "Controllo Ordini", icon: ClipboardList, serviceId: "controllo_ordini" },
+  { id: "magazzino-tele", label: "Magazzino Tele", icon: PanelsTopLeft, serviceId: "magazzino_tele" },
+] satisfies readonly HomeLink[];
 
 export function serviceLink(value?: string) {
   if (!value || !/^https?:\/\/[^\s]+$/i.test(value)) return undefined;
   try {
-    return new URL(value).href;
+    const url = new URL(value);
+    return url.username || url.password ? undefined : url.href;
   } catch {
     return undefined;
   }

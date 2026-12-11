@@ -152,7 +152,7 @@
   list-style: none;
 }
 
-.home-v2-links a {
+.home-v2-links a, .home-v2-link-unavailable {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;

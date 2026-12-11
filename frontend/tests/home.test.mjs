@@ -110,21 +110,27 @@ test('Home follows saved order and visibility while handling stale IDs and unava
   resetMonitoring({
     services: [
       service('immich', 'Immich', 'ready', 'https://foto.example/'),
-      service('nextcloud', 'Nextcloud', 'offline', 'javascript:alert(1)'),
+      service('clienti', 'Clienti', 'ready', 'https://clienti.example/'),
+      service('preventivi', 'Preventivi', 'offline', 'https://preventivi.example/'),
+      service('controllo_ordini', 'Controllo Ordini', 'unknown', 'javascript:alert(1)'),
+      service('magazzino_tele', 'Magazzino Tele', 'ready', 'https://tele.example/'),
       service('ollama', 'Ollama', 'ready', 'https://ollama.example/'),
     ],
   });
   const renderer = await mountHome({
     preferences: parseHomePreferences(JSON.stringify({
-      links: {order: ['retired', 'files', 'files', 'immich'], hidden: ['chat', 12]},
+      links: {order: ['retired', 'files', 'files', 'magazzino-tele'], hidden: ['chat', 'clienti', 12]},
       widgets: {order: ['priorities', 'server', 'roadmap'], hidden: ['roadmap']},
     })),
   });
   const shortcuts = renderer.root.findAllByProps({className: 'home-v2-links'})[0];
   const anchors = shortcuts.findAllByType('a');
-  assert.deepEqual(anchors.slice(0, 3).map(a => a.props.href), ['#files', 'https://foto.example/', '#calendar']);
-  assert.equal(anchors[1].props.rel, 'noopener noreferrer');
-  assert.ok(!anchors.some(a => ['#chat', 'javascript:alert(1)', 'https://ollama.example/'].includes(a.props.href)));
+  assert.deepEqual(anchors.map(a => a.props.href), ['https://tele.example/', 'https://preventivi.example/']);
+  assert.ok(anchors.every(a => a.props.target === '_blank' && a.props.rel === 'noopener noreferrer'));
+  const unavailable = shortcuts.findByProps({className: 'home-v2-link-unavailable'});
+  assert.match(JSON.stringify(unavailable.findByType('strong').children), /Controllo Ordini/);
+  const satellites = renderer.root.findAllByProps({className: 'home-satellite'});
+  assert.deepEqual(satellites.slice(0, 2).map(a => a.props.href), ['#files', '#calendar']);
   assert.equal(renderer.root.findAllByProps({href: '#homepage-schema-albero'}).length, 0);
   assert.equal(renderer.root.findAllByProps({'aria-label': 'Apri Chat'}).length, 0);
   assert.deepEqual(parseHomePreferences('invalid'), DEFAULT_HOME_PREFERENCES);

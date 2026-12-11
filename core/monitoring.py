@@ -214,11 +214,12 @@ def service_status():
         ("magazzino_tele", "Magazzino Tele"),
         ("clienti", "Clienti"),
         ("preventivi", "Preventivi"),
+        ("controllo_ordini", "Controllo Ordini"),
         ("n8n", "n8n"),
     ]:
         configured_url = os.getenv(f"CORA_SERVICE_{identifier.upper()}_URL", "").strip()
         public_url = service_browser_url(identifier)
-        if identifier == "n8n" and not configured_url and not public_url:
+        if identifier in ("controllo_ordini", "n8n") and not configured_url and not public_url:
             continue
         targets.append((identifier, label, configured_url))
     for identifier, label, url in targets:
