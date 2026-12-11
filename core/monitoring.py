@@ -17,6 +17,8 @@ from fastapi import APIRouter
 
 from core.infra.ollama_transport import get_ollama_base_url
 from core.infra.ollama_transport import urlopen as ollama_urlopen
+from programmer_agent.releases import request as updater_request
+from updater.hardware_telemetry import cpu_temperature, gpu_metric
 
 router = APIRouter(prefix="/api/v1", tags=["Home"])
 _lock = threading.Lock()
@@ -32,44 +34,19 @@ def now():
     return datetime.now(UTC).isoformat()
 
 
-def gpu_metric():
-    # AMD exposes utilization directly through sysfs on Linux.
-    for device in sorted(Path("/sys/class/drm").glob("card[0-9]*/device")):
+def hardware_metrics():
+    if os.getenv("CORA_UPDATER_URL") and os.getenv("CORA_UPDATER_TOKEN"):
         try:
-            value = float((device / "gpu_busy_percent").read_text().strip())
-            return {
-                "percent": max(0, min(100, value)),
-                "label": "GPU AMD",
-                "detail": "Utilizzo GPU rilevato dal driver",
-            }
-        except (OSError, ValueError):
-            continue
-    if shutil.which("nvidia-smi"):
-        try:
-            result = subprocess.run(
-                [
-                    "nvidia-smi",
-                    "--query-gpu=name,utilization.gpu,temperature.gpu",
-                    "--format=csv,noheader,nounits",
-                ],
-                capture_output=True,
-                text=True,
-                timeout=2,
-                check=True,
-            )
-            name, usage, temp = result.stdout.splitlines()[0].rsplit(",", 2)
-            return {
-                "percent": float(usage),
-                "label": name.strip(),
-                "temperatureC": float(temp),
-            }
-        except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+            metrics = updater_request("GET", "/host/telemetry", timeout=3)
+            if (
+                isinstance(metrics, dict)
+                and "cpuTemperatureC" in metrics
+                and isinstance(metrics.get("gpu"), dict)
+            ):
+                return metrics["cpuTemperatureC"], metrics["gpu"]
+        except ValueError:
             pass
-    return {
-        "percent": None,
-        "label": "GPU",
-        "detail": "Nessun sensore GPU compatibile disponibile",
-    }
+    return cpu_temperature(), gpu_metric()
 
 
 def disks():
@@ -124,6 +101,7 @@ def power():
 @router.get("/server/telemetry")
 def telemetry():
     global _previous
+    temperature, gpu = hardware_metrics()
     with _lock:
         timestamp = now()
         clock = time.monotonic()
@@ -173,6 +151,7 @@ def telemetry():
             "cpu": {
                 "percent": percent,
                 "label": "CPU",
+                "temperatureC": temperature,
                 "detail": f"{psutil.cpu_count() or 0} processori logici",
             },
             "ram": {
@@ -180,7 +159,7 @@ def telemetry():
                 "label": "RAM",
                 "detail": f"{(memory.total - memory.available) / 1024**3:.1f} / {memory.total / 1024**3:.1f} GiB",
             },
-            "gpu": gpu_metric(),
+            "gpu": gpu,
             "disks": disks(),
             "network": network,
             "power": power(),

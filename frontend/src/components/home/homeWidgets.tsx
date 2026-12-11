@@ -41,6 +41,20 @@ function ServerStatus({ telemetry, telemetryError, services, servicesError }: Ho
           })}
         </dl>
       )}
+      <section className="home-v2-temperatures" aria-labelledby="home-temperatures-title">
+        <h3 id="home-temperatures-title">Temperature</h3>
+        <dl className="home-v2-metrics">
+          {(["cpu", "gpu"] as const).map(key => {
+            const metric = telemetry?.[key];
+            const value = metric?.temperatureC;
+            return <div key={key}>
+              <dt>{key.toUpperCase()}</dt>
+              {key === "gpu" && metric?.label && metric.label !== "GPU" && <small>{metric.label}</small>}
+              <dd>{value == null ? "—" : value.toLocaleString("it-IT", { maximumFractionDigits: 1 }) + " °C"}</dd>
+            </div>;
+          })}
+        </dl>
+      </section>
       {servicesError && <p className="v2-muted">Alcuni servizi non sono verificabili.</p>}
       {services.length > 0 && (
         <details className="home-ops-details">

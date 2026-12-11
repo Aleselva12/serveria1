@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -7,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from core import monitoring as m
+from updater import hardware_telemetry as hardware
 
 
 class MonitoringTests(unittest.TestCase):
@@ -85,6 +88,61 @@ class MonitoringTests(unittest.TestCase):
             m.shutil, "which", return_value=None
         ):
             self.assertIsNone(m.gpu_metric()["percent"])
+
+    def test_bridge_supplies_cpu_temperature_and_gpu_at_idle(self):
+        gpu = {"label": "Tesla P40", "percent": 0, "temperatureC": 41}
+        with patch.dict(m.os.environ, {"CORA_UPDATER_URL": "http://host", "CORA_UPDATER_TOKEN": "test"}), patch.object(
+            m, "updater_request", return_value={"cpuTemperatureC": 52.5, "gpu": gpu}
+        ) as bridge:
+            data = self.client.get("/api/v1/server/telemetry").json()
+        bridge.assert_called_once_with("GET", "/host/telemetry", timeout=3)
+        self.assertEqual(data["cpu"]["temperatureC"], 52.5)
+        self.assertEqual(data["gpu"], gpu)
+        self.assertIsNotNone(data["ram"]["percent"])
+
+    def test_old_updater_falls_back_to_local_hardware(self):
+        gpu = {"label": "GPU", "percent": None, "temperatureC": None}
+        with patch.dict(m.os.environ, {"CORA_UPDATER_URL": "http://host", "CORA_UPDATER_TOKEN": "test"}), patch.object(
+            m, "updater_request", side_effect=ValueError("404")
+        ), patch.object(
+            m, "cpu_temperature", return_value=49
+        ), patch.object(m, "gpu_metric", return_value=gpu):
+            self.assertEqual(m.hardware_metrics(), (49, gpu))
+
+    def test_cpu_uses_package_temperature_higher_than_other_packages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            probes = [
+                {"name": "coretemp", "temp1_label": "Package id 0", "temp1_input": "54800",
+                 "temp2_label": "Core 0", "temp2_input": "58900"},
+                {"name": "coretemp", "temp1_label": "Package id 1", "temp1_input": "55700"},
+                {"name": "nvme", "temp1_input": "70000"},
+            ]
+            for index, files in enumerate(probes):
+                probe = root / f"hwmon{index}"
+                probe.mkdir()
+                for name, value in files.items():
+                    (probe / name).write_text(value)
+            with patch.object(hardware, "Path", return_value=root):
+                self.assertEqual(hardware.cpu_temperature(), 55.7)
+
+    def test_nvidia_preserves_each_measurement_when_the_other_is_missing(self):
+        with patch.object(hardware.shutil, "which", return_value="nvidia-smi"), patch.object(
+            hardware.subprocess, "run"
+        ) as probe:
+            cases = [
+                ("Tesla P40, 0, 41", 0, 41),
+                ("Tesla P40, N/A, 41", None, 41),
+                ("Tesla P40, 35, N/A", 35, None),
+                ("GPU without sensors, N/A, N/A\nTesla P40, 35, 41", 35, 41),
+            ]
+            for row, usage, temp in cases:
+                with self.subTest(row=row):
+                    probe.return_value = NS(stdout=row)
+                    self.assertEqual(
+                        hardware.gpu_metric(),
+                        {"label": "Tesla P40", "percent": usage, "temperatureC": temp},
+                    )
 
     def test_failed_mount_does_not_break_other_disks(self):
         with patch.object(

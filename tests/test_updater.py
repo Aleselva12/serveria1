@@ -284,6 +284,26 @@ class UpdaterTests(unittest.TestCase):
                 self.assertEqual(client.get('/host/arbitrary',headers={'Authorization':'Bearer private-token'}).status_code,404)
         finally:server.shutdown();server.server_close();thread.join()
 
+    def test_host_telemetry_requires_bridge_token(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler(self.engine, "private-token"))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        snapshot = {"cpuTemperatureC": 50, "gpu": {"label": "Tesla P40", "percent": 0, "temperatureC": 39}}
+        try:
+            with patch("updater.service.host_telemetry", return_value=snapshot) as probe, httpx.Client(
+                base_url=f"http://127.0.0.1:{server.server_port}", trust_env=False
+            ) as client:
+                self.assertEqual(client.get("/host/telemetry").status_code, 401)
+                probe.assert_not_called()
+                response = client.get("/host/telemetry", headers={"Authorization": "Bearer private-token"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), snapshot)
+                probe.assert_called_once_with()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
     def test_restore_validates_archive_before_destructive_commands(self):
         import tarfile
 

@@ -223,6 +223,11 @@
 .home-v2-metrics progress::-webkit-progress-value { border-radius: 3px; background: var(--v2-accent); }
 .home-v2-metrics progress::-moz-progress-bar { border-radius: 3px; background: var(--v2-accent); }
 
+.home-v2-temperatures { margin-top: 14px; padding-top: 9px; border-top: 1px solid var(--v2-border); }
+.home-v2-temperatures h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; }
+.home-v2-temperatures small { color: var(--v2-muted); font-size: 11px; }
+.home-v2-temperatures .home-v2-metrics > div { grid-template-columns: 30px minmax(0, 1fr) max-content; }
+
 .home-ops-details { margin-top: 9px; }
 .home-ops-details summary { padding: 6px 0; color: var(--v2-link); cursor: pointer; font-size: 12px; }
 .home-v2-service-state { color: var(--v2-muted); text-align: end; font-size: 11px; }
