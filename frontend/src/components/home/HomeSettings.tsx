@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpRight, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { arrangeHomeItems, DEFAULT_HOME_PREFERENCES, type HomePreferences } from "../../services/homePreferences";
-import { HOME_LINKS } from "./homeLinks";
+import { HOME_LINKS, HOME_PROGRAM_LINKS } from "./homeLinks";
 import { HOME_WIDGETS } from "./homeWidgets";
 import "./home-settings.css";
 
@@ -78,7 +78,7 @@ export default function HomeSettings({
         <a className="v2-control" href="#home">Apri Home <ArrowUpRight size={16} aria-hidden="true" /></a>
       </header>
       <div className="home-settings-grid">
-        <HomeListSettings title="Collegamenti" items={HOME_LINKS} value={value.links}
+        <HomeListSettings title="Collegamenti" items={[...HOME_LINKS, ...HOME_PROGRAM_LINKS]} value={value.links}
           onChange={links => update({ ...value, links }, "Collegamenti aggiornati.")}
         />
         <div className="home-settings-widgets">
@@ -95,7 +95,7 @@ export default function HomeSettings({
           })}
         </div>
       </div>
-      <p className="v2-muted">I programmi esterni compaiono quando Cora ha un indirizzo configurato per aprirli.</p>
+      <p className="v2-muted">I programmi esterni si aprono quando Cora ha un indirizzo configurato.</p>
       <footer className="home-settings-footer">
         <button type="button" className="v2-control"
           onClick={() => update(DEFAULT_HOME_PREFERENCES, "Home ripristinata.")}>

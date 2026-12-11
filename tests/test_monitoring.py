@@ -39,6 +39,19 @@ class MonitoringTests(unittest.TestCase):
         }):
             self.assertEqual(m.service_browser_url("immich"), "https://photos.example.test/photos")
 
+    def test_order_control_browser_url_is_exposed_without_a_health_probe(self):
+        url = "https://ordini.example.test/"
+        with patch.dict(m.os.environ, {
+            "CORA_SERVICE_CONTROLLO_ORDINI_BROWSER_URL": url,
+        }, clear=True), patch.object(m, "urlopen") as probes, patch.object(
+            m, "ollama_urlopen", side_effect=OSError()
+        ), patch.object(m.shutil, "which", return_value=None):
+            services = self.client.get("/api/v1/system/status").json()["services"]
+        orders = next(row for row in services if row["id"] == "controllo_ordini")
+        self.assertEqual(orders["browserUrl"], url)
+        self.assertEqual(orders["status"], "unknown")
+        probes.assert_not_called()
+
     def test_blank_browser_url_is_treated_as_unconfigured(self):
         with patch.dict(m.os.environ, {"CORA_SERVICE_IMMICH_BROWSER_URL": "  "}):
             self.assertEqual(m.service_browser_url("immich"), "")

@@ -1,7 +1,7 @@
 import { ArrowRight, ArrowUpRight, GitBranch, LayoutGrid, MessageSquare, Pause, Play, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import CurrentCommit from "./CurrentCommit";
-import { HOME_LINKS, serviceLink } from "./home/homeLinks";
+import { HOME_LINKS, HOME_PROGRAM_LINKS, serviceLink } from "./home/homeLinks";
 import HomeSphere from "./home/HomeSphere";
 import { HOME_WIDGETS } from "./home/homeWidgets";
 import { arrangeHomeItems, type HomePreferences } from "../services/homePreferences";
@@ -26,13 +26,9 @@ export default function Home({
   const { services, servicesError, refresh } = monitoring;
   const serviceById = new Map(services.map(service => [service.id, service]));
   const links = arrangeHomeItems(HOME_LINKS, preferences.links)
-    .filter(item => !preferences.links.hidden.includes(item.id))
-    .flatMap(item => {
-      const service = item.serviceId ? serviceById.get(item.serviceId) : undefined;
-      const href = item.href ?? serviceLink(service?.browserUrl);
-      if (!href) return [];
-      return [{ ...item, href, label: service?.label ?? item.label }];
-    });
+    .filter(item => !preferences.links.hidden.includes(item.id));
+  const programs = arrangeHomeItems(HOME_PROGRAM_LINKS, preferences.links)
+    .filter(item => !preferences.links.hidden.includes(item.id));
   const widgets = arrangeHomeItems(HOME_WIDGETS, preferences.widgets)
     .filter(item => !preferences.widgets.hidden.includes(item.id));
 
@@ -47,21 +43,31 @@ export default function Home({
   const widgetProps = { ...monitoring, services: displayedServices, connected: Boolean(health), registry };
 
   const architecture = links.find(link => link.id === "architecture");
-  const satellites = links.filter(link => !link.serviceId && link.id !== "architecture");
+  const satellites = links.filter(link => link.id !== "architecture");
   const roadmapVisible = widgets.some(widget => widget.id === "roadmap");
   const orbit = roadmapVisible
     ? [...satellites.slice(0, 10), { id: "roadmap", label: "Roadmap", href: "#homepage-schema-albero", icon: GitBranch }]
     : satellites.slice(0, 11);
 
-  const shortcutRows = links.map(({ id, href, icon: Icon, label, caption, serviceId }) => (
-    <li key={id}>
-      <a href={href} target={serviceId ? "_blank" : undefined} rel={serviceId ? "noopener noreferrer" : undefined}>
-        <Icon size={18} aria-hidden="true" />
-        <span><strong>{label}</strong>{caption && <small>{caption}</small>}</span>
-        <ArrowUpRight size={14} aria-hidden="true" />
-      </a>
-    </li>
-  ));
+  const shortcutRows = programs.map(({ id, icon: Icon, label, serviceId }) => {
+    const href = serviceLink(serviceById.get(serviceId)?.browserUrl);
+    return (
+      <li key={id}>
+        {href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer">
+            <Icon size={18} aria-hidden="true" />
+            <strong>{label}</strong>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </a>
+        ) : (
+          <div className="home-v2-link-unavailable">
+            <Icon size={18} aria-hidden="true" />
+            <span><strong>{label}</strong><small>Link non disponibile</small></span>
+          </div>
+        )}
+      </li>
+    );
+  });
 
   return (
     <section className="cora-v2 home-v2" aria-labelledby="home-title">
@@ -128,19 +134,14 @@ export default function Home({
         </section>
 
         <aside className="home-ops-left" aria-label="Workspace e server">
-          {links.length > 0 && (
+          {shortcutRows.length > 0 && (
             <section className="home-ops-section" aria-labelledby="home-links-title">
               <header className="home-ops-heading">
                 <h2 id="home-links-title"><LayoutGrid size={16} aria-hidden="true" /> Il tuo workspace</h2>
-                <span>{String(links.length).padStart(2, "0")}</span>
               </header>
               <ul className="home-v2-links">
-                {shortcutRows.slice(0, 8)}
+                {shortcutRows}
               </ul>
-              {shortcutRows.length > 8 && <details className="home-ops-details">
-                <summary>Altri collegamenti ({shortcutRows.length - 8})</summary>
-                <ul className="home-v2-links">{shortcutRows.slice(8)}</ul>
-              </details>}
             </section>
           )}
           {widgets.filter(widget => widget.side === "left").map(({ id, Component }) => <Component key={id} {...widgetProps} />)}
