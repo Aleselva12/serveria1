@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from updater.engine import Engine
+from updater.hardware_telemetry import snapshot as host_telemetry
 from updater.host_diagnostics import inspect as host_diagnostics
 from updater.managed_apps import AppManager
 
@@ -17,8 +18,8 @@ def handler(engine, token, apps=None):
             data=json.dumps(value,ensure_ascii=False).encode()
             self.send_response(code);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
         def dispatch(self):
-            if self.command=='GET' and self.path.strip('/')=='host/components':
-                # Read-only and slow (docker/git): never delays jobs or other requests.
+            if self.command=='GET' and self.path.strip('/') in {'host/components', 'host/telemetry'}:
+                # Read-only host probes run independently of update jobs.
                 return self.dispatch_locked()
             with engine.lock:
                 return self.dispatch_locked()
@@ -33,6 +34,7 @@ def handler(engine, token, apps=None):
                         from updater.maintenance import status
                         return self.reply(200,status(engine.root))
                     if parts==['host','diagnostics']: return self.reply(200,host_diagnostics(engine.root,engine.config))
+                    if parts==['host','telemetry']: return self.reply(200,host_telemetry())
                     if parts==['host','components']:
                         from updater.components import inspect as components
                         return self.reply(200,components(engine))

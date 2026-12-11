@@ -1,5 +1,20 @@
 # Aggiornamenti richiesti dal proprietario
 
+## Telemetria hardware del server
+
+`GET /host/telemetry` usa il token interno del bridge e restituisce temperatura CPU,
+temperatura GPU e utilizzo GPU. Le letture arrivano da hwmon di Linux e, per NVIDIA,
+da `nvidia-smi` eseguito sul Debian, con lo stesso utente del servizio updater.
+La homepage mostra «—» per le letture assenti. Per un updater precedente Cora
+prova a leggere le metriche visibili al proprio processo.
+
+Se le letture mancano dopo l'aggiornamento, verifica la versione dell'updater in
+Sistema → Aggiornamenti e controlla che l'utente del servizio possa eseguire
+`nvidia-smi --query-gpu=name,utilization.gpu,temperature.gpu --format=csv,noheader,nounits`.
+Per una CPU Intel verifica che Debian esponga i sensori `coretemp` sotto
+`/sys/class/hwmon`. Se manca il bridge aggiornato, segui la procedura di
+aggiornamento dell'updater riportata in questa pagina.
+
 ## Due percorsi distinti
 
 L'updater serve oggi due flussi che condividono lo stesso motore host ma non vanno

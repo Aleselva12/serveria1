@@ -90,7 +90,12 @@ test('Home without a backend preserves unknown services and absent measurements'
 test('Home uses real measurements, avoids duplicate services and refreshes both sources', async () => {
   let refreshes = 0, backendRefreshes = 0;
   resetMonitoring({
-    telemetry: {cpu: {percent: 42}, ram: {percent: 10}, disks: []},
+    telemetry: {
+      cpu: {percent: 42, temperatureC: 53.5},
+      ram: {percent: 10},
+      gpu: {percent: 0, temperatureC: 41, label: 'Tesla P40'},
+      disks: [],
+    },
     services: [service('fastapi', 'FastAPI', 'ready'), service('ollama', 'Ollama', 'offline'),
       service('immich', 'Immich', 'unknown')],
     refresh: () => refreshes++,
@@ -100,6 +105,11 @@ test('Home uses real measurements, avoids duplicate services and refreshes both 
   assert.match(text(renderer), /1\/3 servizi raggiungibili/);
   assert.match(text(renderer), /1 non verificati/);
   assert.match(text(renderer), /42%/);
+  const gpuProgress = renderer.root.findByProps({ 'aria-label': 'GPU', value: 0 });
+  assert.equal(gpuProgress.type, 'progress');
+  const temperatures = renderer.root.findByProps({'aria-labelledby': 'home-temperatures-title'});
+  assert.deepEqual(temperatures.findAllByType('dd').map(node => node.children.join('')), ['53,5 °C', '41 °C']);
+  assert.equal(temperatures.findByType('small').children.join(''), 'Tesla P40');
   await act(async () => renderer.root.findByProps({'aria-label': 'Aggiorna stato del server'}).props.onClick());
   assert.equal(refreshes, 1);
   assert.equal(backendRefreshes, 1);
