@@ -13,7 +13,7 @@ const dust = Array.from({ length: 380 }, (_, index) => ({
   opacity: .45 + Math.sin(index * 7) * .3, tilt: Math.cos(index * .8),
 }));
 
-export default function HomeSphere({ paused }: { paused: boolean }) {
+export default function HomeSphere({ paused, scaffoldOnly = false }: { paused: boolean; scaffoldOnly?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const angle = useRef(0);
 
@@ -55,6 +55,7 @@ export default function HomeSphere({ paused }: { paused: boolean }) {
           }
         }
         ctx.stroke();
+        if (scaffoldOnly) continue;
         ctx.globalAlpha = .25 + (p.z + 1) * .35;
         ctx.fillStyle = colors[index % 3];
         ctx.beginPath();
@@ -62,7 +63,7 @@ export default function HomeSphere({ paused }: { paused: boolean }) {
         ctx.fill();
       }
 
-      for (const [index, p] of dust.entries()) {
+      for (const [index, p] of (scaffoldOnly ? [] : dust).entries()) {
         const a = p.angle + angle.current * 2;
         ctx.globalAlpha = p.opacity;
         ctx.fillStyle = colors[index % 3];
@@ -115,7 +116,7 @@ export default function HomeSphere({ paused }: { paused: boolean }) {
       motion.removeEventListener("change", syncMotion);
       document.removeEventListener("visibilitychange", syncMotion);
     };
-  }, [paused]);
+  }, [paused, scaffoldOnly]);
 
   return <canvas ref={ref} className="home-sphere-canvas" aria-hidden="true" />;
 }

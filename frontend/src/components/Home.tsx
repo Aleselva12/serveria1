@@ -110,7 +110,7 @@ export default function Home({
                 </a>
                 : <span className="home-satellite home-satellite-empty" key={position} style={style} aria-hidden="true" />;
             })}
-            <a className="home-ops-core" href="#memory-management" title="Apri Gestione Memoria" aria-label="Apri Gestione Memoria">
+            <a className="home-ops-core" href="#memory-management" title="Entra nel nucleo della memoria" aria-label="Entra nel nucleo della memoria">
               <strong>Cora</strong><small>Memoria</small>
             </a>
             <button className="home-map-control" type="button" onClick={() => setPaused(value => !value)}

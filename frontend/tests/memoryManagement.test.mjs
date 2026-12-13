@@ -8,17 +8,18 @@ import React from 'react';
 import {create,act} from 'react-test-renderer';
 const require=createRequire(import.meta.url);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-globalThis.window={setTimeout,clearTimeout};
+globalThis.window={setTimeout,clearTimeout,scrollTo(){}};
 let sent;
 const memory={id:'one',memory_type:'note',key:'owner',content:'Previous',version:4,assertion:'inference',confidence:0.5,owner_kind:'user',source:'user_explicit',updated_at:'2026-10-04T00:00:00Z',metadata:{}};
 globalThis.__memoryApi={memories:async()=>[memory],episodes:async()=>[],workingMemory:async()=>[],saveMemory:async input=>{sent=input;throw new Error('Memoria cambiata: rileggi la versione corrente.');},memoryHistory:async()=>[{version:4,snapshot:memory,editor:'user',created_at:memory.updated_at}]};
 const source=await readFile(new URL('../src/components/MemoryManagement.tsx',import.meta.url),'utf8');
 let compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022,jsx:ts.JsxEmit.React}}).outputText;
-compiled='import React from '+JSON.stringify(pathToFileURL(require.resolve('react')).href)+';\n'+compiled.replace('from "react"','from '+JSON.stringify(pathToFileURL(require.resolve('react')).href)).replace(/import \{[^}]*\} from "lucide-react";/s,'const ArrowLeft=()=>null,Brain=()=>null,Clock3=()=>null,Database=()=>null,Layers3=()=>null,Plus=()=>null,RefreshCw=()=>null,Search=()=>null,Trash2=()=>null;').replace('import MemoryLibrary from "./MemoryLibrary";','const MemoryLibrary=()=>null;').replace('import { api } from "../services/api";','const api=globalThis.__memoryApi;');
+compiled='import React from '+JSON.stringify(pathToFileURL(require.resolve('react')).href)+';\n'+compiled.replace('from "react"','from '+JSON.stringify(pathToFileURL(require.resolve('react')).href)).replace(/import \{[^}]*\} from "lucide-react";/s,'const ArrowLeft=()=>null,Brain=()=>null,Clock3=()=>null,Database=()=>null,Layers3=()=>null,Plus=()=>null,RefreshCw=()=>null,Search=()=>null,Trash2=()=>null;').replace('import MemoryNucleus from "./MemoryNucleus";','const MemoryNucleus=({onOpenArchives})=>React.createElement(\'button\', {onClick:onOpenArchives}, \'Apri gli archivi\');').replace('import MemoryLibrary from "./MemoryLibrary";','const MemoryLibrary=()=>null;').replace('import { api } from "../services/api";','const api=globalThis.__memoryApi;');
 const {default:Memory}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
 const text=node=>node.children.map(c=>typeof c==='string'?c:text(c)).join('');
 test('editing carries the read version and a conflict retains the draft',async()=>{
- let view;await act(async()=>{view=create(React.createElement(Memory,{onBack(){}}));});
+ let view;await act(async()=>{view=create(React.createElement(Memory));});
+ await act(async()=>view.root.findByType('button').props.onClick());
  await act(async()=>view.root.findAllByType('button').find(b=>text(b)==='Modifica').props.onClick());
  await act(async()=>view.root.findByType('textarea').props.onChange({target:{value:'My correction'}}));
  await act(async()=>await view.root.findAllByType('button').find(b=>text(b).includes('Salva versione 5')).props.onClick());
@@ -28,7 +29,8 @@ test('editing carries the read version and a conflict retains the draft',async()
  await act(async()=>view.unmount());
 });
 test('history shows the stored version without rewriting the memory',async()=>{
- let view;await act(async()=>{view=create(React.createElement(Memory,{onBack(){}}));});
+ let view;await act(async()=>{view=create(React.createElement(Memory));});
+ await act(async()=>view.root.findByType('button').props.onClick());
  await act(async()=>await view.root.findAllByType('button').find(b=>text(b)==='Versioni').props.onClick());
  assert.ok(view.root.findAllByType('small').some(node=>text(node).includes('v4')));
  assert.ok(view.root.findAllByType('button').some(b=>text(b)==='Chiudi storico'));
@@ -37,7 +39,8 @@ test('history shows the stored version without rewriting the memory',async()=>{
 test('one archive failing never hides the others or reads as empty',async()=>{
  const original={...globalThis.__memoryApi};
  Object.assign(globalThis.__memoryApi,{episodes:async()=>[{id:'e1',title:'Episodio salvato',summary:'Riassunto',episode_type:'chat',created_at:'2026-11-29T10:00:00Z'}],workingMemory:async()=>{throw new Error('working down');}});
- let view;await act(async()=>{view=create(React.createElement(Memory,{onBack(){}}));});
+ let view;await act(async()=>{view=create(React.createElement(Memory));});
+ await act(async()=>view.root.findByType('button').props.onClick());
  const all=text(view.root);
  assert.ok(all.includes('Episodio salvato'));
  assert.ok(all.includes('Previous'));

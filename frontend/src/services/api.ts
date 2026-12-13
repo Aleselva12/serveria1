@@ -1,3 +1,4 @@
+import type { MemoryInventory, MemoryNucleusData } from "../types/memoryNucleus";
 import type {
   EvidenceRun, MemoryCard, MemoryCardSummary, MemoryDocument, MemoryExport, RunEvidence,
 } from "../types/memoryLibrary";
@@ -375,6 +376,12 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ content, expected_version:expectedVersion }),
     });
+  },
+  memoryNucleus() {
+    return request<MemoryNucleusData>("/memory/nucleus");
+  },
+  memoryInventory(branch: string) {
+    return request<MemoryInventory>("/memory/inventory/" + encodeURIComponent(branch));
   },
   memoryEvidenceRuns() {
     return request<EvidenceRun[]>("/memory/evidence/runs");
