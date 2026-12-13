@@ -15,6 +15,7 @@ from core.domain.memory import (
     save_memory,
     search_memories,
 )
+from core.domain.memory_inventory import BRANCHES, branch_inventory
 from core.domain.memory_library import (
     CardCreate,
     CardEdit,
@@ -28,6 +29,7 @@ from core.domain.memory_library import (
     list_scopes,
     save_card,
 )
+from core.domain.memory_overview import memory_overview
 from core.domain.system_context import get_system_context, update_system_context
 from core.domain.working_memory import clear_working_memory, list_working_memory, set_working_memory
 from core.infra.domain_events import read as read_domain_events
@@ -103,6 +105,18 @@ def remove_working_memory(agent_id: str, thread_id: str):
 @router.get("/memory")
 def memories(query: str = "", memory_type: str = "", limit: int = 50, include_expired: bool = False):
     return search_memories(query, memory_type=memory_type, limit=limit,include_expired=include_expired)
+
+
+@router.get("/memory/nucleus")
+def nucleus():
+    return memory_overview()
+
+
+@router.get("/memory/inventory/{branch}")
+def inventory(branch: str):
+    if branch not in BRANCHES:
+        raise HTTPException(404, "Ramo della memoria sconosciuto")
+    return branch_inventory(branch)
 
 
 @router.get("/memory/stats")

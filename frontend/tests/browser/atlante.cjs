@@ -156,6 +156,8 @@ async function main() {
 
       await run(browser, origin, ["T12.p2.m2"], profile, "Inserimento e rilettura Memoria", async (page, state) => {
         await page.goto(origin + "/#memory-management");
+        await page.getByRole("heading", { name: "Nucleo della memoria" }).waitFor();
+        await page.getByRole("button", { name: "Apri gli archivi" }).click();
         await page.getByRole("heading", { name: "Gestione Memoria" }).waitFor();
         await page.getByPlaceholder("Chiave / titolo breve").fill("Memoria Atlante");
         await page.getByPlaceholder("Aggiungi manualmente una memoria importante…").fill("Contenuto di prova");

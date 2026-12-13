@@ -10,6 +10,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import MemoryNucleus from "./MemoryNucleus";
 import MemoryLibrary from "./MemoryLibrary";
 import { api } from "../services/api";
 import type {
@@ -21,7 +22,6 @@ import type {
 
 type Props = {
   registry?: BackendRegistry | null;
-  onBack: () => void;
 };
 
 // Each archive loads on its own: a failure in one never hides the others, and
@@ -31,7 +31,8 @@ type Loaded = { state: "loading" | "ready" | "error"; message?: string };
 const loadingAll: Record<Archive, Loaded> = { semantic: { state: "loading" }, recent: { state: "loading" }, working: { state: "loading" } };
 const reason = (err: unknown, fallback: string) => err instanceof Error ? err.message : fallback;
 
-export default function MemoryManagement({ registry, onBack }: Props) {
+export default function MemoryManagement({ registry }: Props) {
+  const [archiveView, setArchiveView] = useState(false);
   const [semanticMemories, setSemanticMemories] = useState<PersistentMemory[]>([]);
   const [recentMemories, setRecentMemories] = useState<MemoryEpisode[]>([]);
   const [workingMemory, setWorkingMemory] = useState<WorkingMemoryState[]>([]);
@@ -176,8 +177,15 @@ export default function MemoryManagement({ registry, onBack }: Props) {
     }
   }
 
+  if (!archiveView) {
+    return <MemoryNucleus onOpenArchives={() => {
+      setArchiveView(true);
+      window.scrollTo(0, 0);
+    }} />;
+  }
+
   return (
-    <section className="memory-page">
+    <section className="memory-page" id="memory-archives">
       <div className="page-heading memory-heading">
         <div>
           <div className="eyebrow">REGISTRO MEMORIA</div>
@@ -187,8 +195,8 @@ export default function MemoryManagement({ registry, onBack }: Props) {
             lavoro degli agenti.
           </p>
         </div>
-        <button className="text-button" onClick={onBack}>
-          <ArrowLeft size={16} /> Torna alle impostazioni
+        <button className="text-button" onClick={() => { setArchiveView(false); window.scrollTo(0, 0); }}>
+          <ArrowLeft size={16} /> Torna al nucleo
         </button>
       </div>
 
@@ -211,21 +219,6 @@ export default function MemoryManagement({ registry, onBack }: Props) {
 
       {error && <div className="connection-error">{error}</div>}
 
-      <nav className="memory-orbits" aria-label="Esplora i registri della memoria">
-        <div className="memory-orbit-core" aria-hidden="true"><Brain size={27} /><strong>CORA</strong></div>
-        {([
-          ["semantic", "Semantica", semanticMemories.length, "voci caricate"],
-          ["recent", "Episodica", recentMemories.length, "episodi caricati"],
-          ["working", "Di lavoro", workingMemory.length, "stati caricati"],
-          ["library", "Libreria", null, "Schede e fonti"],
-        ] as const).map(([key, label, count, unit]) => <button type="button" key={key}
-          onClick={() => document.getElementById("memory-" + key)?.focus()}>
-          <strong>{label}</strong><small>{key === "library" ? unit
-            : archives[key].state === "loading" ? "Caricamento…"
-            : archives[key].state === "error" ? "Non letta"
-            : count + " " + unit}</small>
-        </button>)}
-      </nav>
       <div id="memory-library" tabIndex={-1}><MemoryLibrary /></div>
 
       <div className="memory-grid">

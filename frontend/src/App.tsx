@@ -781,7 +781,6 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
           {page === "memory-management" && (
             <MemoryManagement
               registry={backend.registry}
-              onBack={() => navigate("settings")}
             />
           )}
           {page === "settings" && (
