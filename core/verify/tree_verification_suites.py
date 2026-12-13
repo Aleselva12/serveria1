@@ -505,7 +505,7 @@ SUITES.update({
             'tests.test_atlas_coverage_contracts.ServiceStatusContractTests',
             'tests.test_service_http_check.ServiceHttpTests',
             'tests.test_host_diagnostics.HostDiagnosticsTests.test_systemd_probe_is_fixed_allowlist_and_read_only',
-            'tests.test_monitoring.MonitoringTests.test_owner_immich_link_is_available_without_claiming_service_health',
+            'tests.test_monitoring.MonitoringTests.test_immich_without_configuration_has_no_link_or_health_probe',
         ),
         "nodes": ['T3.p2.m2', 'magazzino.p3.m2'],
         "scope": (
