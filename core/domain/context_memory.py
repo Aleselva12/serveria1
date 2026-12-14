@@ -64,9 +64,10 @@ def search(query, limit=3):
         WITH docs AS (
           SELECT 'card:'||c.id AS ref, c.scope AS scope, v.version, v.document->>'assertion' AS assertion,
                  v.document->>'title' AS title, v.document->>'content' AS body,
-                 v.document->>'description' AS description, v.created_at AS at, 0.0 AS similarity,
+                 v.document->>'description' AS description, v.created_at AS at, {similarity} AS similarity,
                  2 AS priority
           FROM memory_cards c JOIN memory_card_versions v ON v.card_id=c.id AND v.version=c.current_version
+          LEFT JOIN memory_card_search s ON s.card_id=c.id AND s.version=v.version
           WHERE c.scope=ANY(%(scopes)s) AND v.document->>'state'='approved' AND {_VALID_NOW}
           UNION ALL
           SELECT 'memory:'||id, NULL, version, assertion, key, content, '', updated_at, {similarity}, 1
@@ -76,6 +77,13 @@ def search(query, limit=3):
           FROM episodes e JOIN conversations t ON t.id=e.conversation_id AND NOT t.archived
           JOIN runtime_runs r ON r.id::text=e.metadata->>'run_id' AND r.thread_id=t.id::text
           WHERE r.status='completed'
+          UNION ALL
+          SELECT 'run:'||r.id, NULL, NULL, 'user_statement', 'Richiesta originale', m.content, '',
+                 m.created_at, 0, 0
+          FROM messages m JOIN conversations t ON t.id=m.conversation_id AND NOT t.archived
+          JOIN runtime_runs r ON r.id::text=m.metadata->>'run_id' AND r.thread_id=t.id::text
+          WHERE m.role='user' AND r.status='completed' AND NOT EXISTS
+            (SELECT 1 FROM episodes e WHERE e.metadata ? 'run_id' AND e.metadata->>'run_id'=r.id::text)
         ), ranked AS (
           SELECT *, regexp_split_to_array(lower(concat_ws(' ',title,body,description)), '[^[:alnum:]]+') AS words
           FROM docs
@@ -84,8 +92,9 @@ def search(query, limit=3):
           FROM ranked WHERE words @> %(numbers)s::text[]
         )
         SELECT ref,scope,version,assertion,left(title,100) AS title,left(body,360) AS text,at
-        FROM candidates WHERE hits>0 OR similarity>=0.72 OR (%(recent)s AND priority=0)
-        ORDER BY (%(recent)s AND priority=0) DESC, hits DESC, priority DESC, similarity DESC, at DESC,ref
+        FROM candidates WHERE (hits>=least(2,cardinality(%(words)s::text[])) AND hits>0)
+          OR (similarity>=0.72 AND similarity<=1.00001) OR (%(recent)s AND priority=0)
+        ORDER BY (%(recent)s AND priority=0) DESC, CASE WHEN %(recent)s THEN at END DESC, hits DESC, priority DESC, similarity DESC, at DESC,ref
         LIMIT 12""", params).fetchall()
     return compact(rows, limit=max(1, min(3, limit)))
 
@@ -116,6 +125,10 @@ def open_reference(ref, offset=0):
                 FROM runtime_runs r JOIN conversations c ON c.id::text=r.thread_id AND NOT c.archived
                 JOIN messages m ON m.conversation_id=c.id AND m.metadata->>'run_id'=r.id::text
                 WHERE r.id=%s AND m.role IN ('user','assistant') GROUP BY r.id""", (uid,)).fetchone()
+            if row:
+                row["operations"] = conn.execute("""SELECT id,capability_id,status,effect,error_type,review_outcome
+                    FROM capability_operations WHERE root_run_id=%s OR run_id=%s
+                    ORDER BY created_at DESC LIMIT 8""", (uid, uid)).fetchall()
         else:
             raise ValueError("Riferimento non valido")
     if not row:

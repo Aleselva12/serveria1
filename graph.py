@@ -207,7 +207,7 @@ def call_model(state: CoraState):
         SystemMessage(content=state["system_prompt"])
     ]
     if state.get('memory_context'):
-        messages_for_llm.append(HumanMessage(content=state['memory_context'],name='context_data'))
+        messages_for_llm.append(HumanMessage(content=state['memory_context'],name='persistent_memories'))
     messages_for_llm += list(state["messages"])
 
     tool_map = {tool.name: tool for tool in supervisor_tools}

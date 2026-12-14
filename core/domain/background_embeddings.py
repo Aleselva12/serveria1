@@ -38,6 +38,38 @@ _worker = None
 _worker_lock = threading.Lock()
 
 
+def index_cards():
+    """Only invoked by the idle worker. Never use a stale revision in retrieval."""
+    from core.domain.memory_library import _VALID_NOW
+
+    with db_connection() as conn:
+        rows = conn.execute(f"""SELECT c.id, v.version, left(concat_ws(' ',v.document->>'title',
+                  v.document->>'description',v.document->>'content'),1600) AS content
+            FROM memory_cards c JOIN memory_card_versions v ON v.card_id=c.id AND v.version=c.current_version
+            LEFT JOIN memory_card_search s ON s.card_id=c.id
+            WHERE v.document->>'state'='approved' AND {_VALID_NOW}
+              AND (s.card_id IS NULL OR s.version<>v.version OR s.embedding_model<>%s
+                   OR (s.embedding IS NULL AND s.retry_at<=now()))
+            ORDER BY v.created_at DESC LIMIT 2""", (EMBEDDING_MODEL,)).fetchall()
+    if not rows:
+        return False
+    vectors = embed_batch([row["content"] for row in rows])
+    if _stop.is_set():
+        return False
+    with db_connection() as conn:
+        for row, vector in zip(rows, vectors, strict=True):
+            conn.execute("""INSERT INTO memory_card_search
+                (card_id,version,embedding_model,embedding,embedding_dimensions,retry_at)
+                SELECT id,current_version,%s,%s,%s,NOW()+INTERVAL '10 minutes'
+                FROM memory_cards WHERE id=%s AND current_version=%s
+                ON CONFLICT (card_id) DO UPDATE SET version=excluded.version,
+                embedding_model=excluded.embedding_model, embedding=excluded.embedding,
+                embedding_dimensions=excluded.embedding_dimensions,retry_at=excluded.retry_at""",
+                (EMBEDDING_MODEL, Vector(vector) if vector else None, len(vector) if vector else None,
+                 row["id"], row["version"]))
+    return True
+
+
 def index_pending_once():
     # Only borrow the model slot when no foreground run is queued/running.
     with runtime.lock:
@@ -74,7 +106,7 @@ def index_pending_once():
         with db_connection() as conn:
             rows = conn.execute(f"""SELECT id,content,metadata->>'embedding_attempts' AS attempts FROM messages
                 WHERE {_PENDING} ORDER BY created_at LIMIT %s""", (max(1,min(8,int(os.getenv("CORA_EMBEDDING_BATCH_SIZE", "2")))),)).fetchall()
-        if not rows: return False
+        if not rows: return index_cards()
         started = time.perf_counter()
         vectors = embed_batch([row["content"] for row in rows])
         if _stop.is_set(): return False

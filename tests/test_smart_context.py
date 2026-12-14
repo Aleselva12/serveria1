@@ -28,6 +28,12 @@ class RoutingTests(unittest.TestCase):
         for vector in ([1, 1], [-1, -1], [0, 0], [1]):
             self.assertIsNone(classify(vector, index))
 
+    def test_opt_out_does_not_expose_memory_tools(self):
+        text = "Rispondi senza memoria"
+        pages, mode = enrich(text, resolve_context_pages(text))
+        self.assertNotIn("recall_memory_tool", selected_tool_names(pages))
+        self.assertEqual(mode, "off")
+
     def test_skip(self):
         with patch("core.intent_router.semantic") as model:
             self.assertEqual(enrich("ciao", []), ([], "off"))
@@ -63,7 +69,27 @@ class RetrievalTests(unittest.TestCase):
                 results = cm.search("Bagno 42")
                 self.assertEqual([r["ref"] for r in results], [ref])
                 self.assertEqual(cm.open_reference(ref)["text"], "Decisione originale")
+                import graph
+                with patch("core.domain.context_memory.search", return_value=results) as read:
+                    _, data, _, tools = graph._runtime_system_prompt([], "Quale prezzo avevamo concordato con il Bagno 42?")
+                    self.assertIn(ref, data)
+                    self.assertEqual(tools, ["recall_memory_tool"])
+                    graph._runtime_system_prompt([], "Cosa avevamo deciso?", [])
+                    read.assert_called_once()
                 self.assertEqual(cm.open_reference("card:" + str(draft["id"]))["status"], "unavailable")
+            import threading
+
+            from core.domain import background_embeddings as worker
+            with (patch.dict(os.environ, CORA_MEMORY_SCOPE=scope),
+                  patch.object(worker, "_stop", threading.Event()),
+                  patch.object(worker, "EMBEDDING_MODEL", "test-cards"),
+                  patch.object(worker, "embed_batch", side_effect=lambda texts: [
+                      [1.0, 0.0] if "Bagno 42" in t else [0.0, 1.0] for t in texts]),
+                  patch("core.domain.embeddings.embed_text", return_value=([1.0, 0.0], "test-cards"))):
+                self.assertTrue(worker.index_cards())
+                matches = cm.search("listino stabilimento balneare")
+                self.assertEqual(matches[0]["ref"], ref)
+                self.assertLessEqual(len(cm.compact(matches, budget=10)), 0)
             with patch.dict(os.environ, CORA_MEMORY_SCOPE="global"):
                 self.assertEqual(cm.open_reference(ref)["status"], "unavailable")
         finally:

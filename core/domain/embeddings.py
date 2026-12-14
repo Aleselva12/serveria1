@@ -46,9 +46,12 @@ def embed_text(text: str, *, timeout: float | None = None, cached: bool = False)
     except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError):
         return None, EMBEDDING_MODEL
 
-    embeddings = data.get("embeddings")
+    embeddings = data.get("embeddings") if isinstance(data, dict) else None
     if isinstance(embeddings, list) and embeddings and isinstance(embeddings[0], list):
-        vector = [float(value) for value in embeddings[0]]
+        try:
+            vector = [float(value) for value in embeddings[0]]
+        except (TypeError, ValueError):
+            return None, EMBEDDING_MODEL
         if cached:
             with _cache_lock:
                 _cache[key] = (time.monotonic(), vector)

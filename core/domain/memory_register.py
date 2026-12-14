@@ -1,5 +1,7 @@
 """Lossless per-page references and a reproducible report, built from owner-visible records."""
 
+from datetime import datetime
+
 
 def project(messages, events, status, episode=None):
     timeline = [{"at": str(m["created_at"]), "id": str(m["id"]), "kind": m["role"]} for m in messages]
@@ -12,7 +14,7 @@ def project(messages, events, status, episode=None):
                 "capability": payload.get("capability_id"), "status": payload.get("status"),
                 "event": str(event["id"]), "effect": payload.get("effect"),
             }
-    timeline.sort(key=lambda t: t["at"])
+    timeline.sort(key=lambda t: datetime.fromisoformat(t["at"]).timestamp() if t["at"] else 0)
     request = next((m["content"] for m in messages if m["role"] == "user"), None)
     answer = next((m["content"] for m in reversed(messages) if m["role"] == "assistant"), None)
     return {"timeline": timeline, "derived": {

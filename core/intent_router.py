@@ -72,14 +72,18 @@ def enrich(text, selected):
     """Preserve explicit routes. Inferred memory grants only the read tool."""
     clean = " ".join(re.findall(r"\w+", text.casefold()))
     ids = {p.id for p in selected}
+    if re.search(r"\b(?:non usare|ignora|senza|non consultare) (?:la )?memoria\b", clean):
+        return [p for p in selected if p.id != "memory"], "off"
     if (os.getenv("CORA_SMART_CONTEXT", "1") == "0" or len(clean.split()) < 2
-            or "owner_context" in ids or re.search(r"\b(?:non usare|ignora|senza|non consultare) (?:la )?memoria\b", clean)):
+            or "owner_context" in ids):
         return selected, "off"
     if "memory" in ids:
         return selected, "explicit"
-    if re.search(r"\b(?:ricordi|ricordami|avevamo|abbiamo deciso|ultima conversazione|"
+    if re.search(r"\b(?:ricordi|avevamo|abbiamo deciso|ultima conversazione|ultima chat|"
                  r"la volta scorsa|(?:prezzo|sconto|condizioni|data).{0,55}(?:concordat\w+|pattuit\w+|di questo cliente))\b", clean):
         label, mode = "memory", "pattern"
+    elif len(ids) >= 3:
+        return selected, "explicit"
     else:
         label, mode = semantic(text)
     if label and label not in ids and (not ids or label == "memory"):
@@ -88,5 +92,5 @@ def enrich(text, selected):
             if label == "memory":
                 from dataclasses import replace
                 page = replace(page, tools=("recall_memory_tool",), body="Consulta i ricordi pertinenti in sola lettura.")
-            return [*selected[:2], page], mode
+            return [*selected, page][:3], mode
     return selected, mode
