@@ -1,4 +1,5 @@
 """Owner-only projections. Never feed visible model output into recall."""
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,10 +14,11 @@ router = APIRouter(prefix="/memory/server", dependencies=[Depends(owner_dependen
 
 
 @router.get("")
-def server_history():
+def server_history(before: datetime | None = None):
     with db_connection() as conn:
-        samples = conn.execute("SELECT data FROM server_samples ORDER BY sampled_at DESC LIMIT 60").fetchall()
-    return {"live": server_samples.latest(), "history": [r["data"] for r in samples]}
+        samples = conn.execute("""SELECT data FROM server_samples WHERE sampled_at<=COALESCE(%s,now())
+            ORDER BY sampled_at DESC LIMIT 60""", (before,)).fetchall()
+    return {"live": server_samples.latest() if before is None else None, "history": [r["data"] for r in samples]}
 
 
 @router.get("/{run_id}")
@@ -49,6 +51,6 @@ def server_run(run_id: UUID):
     return {"status": run["status"], "reason": run.get("stop_reason"), "error": run["error_type"],
             "started": run["created_at"], "finished": run["finished_at"],
             "configured": config.get("model"), "machine": config.get("inference_machine"),
-            "budget": metrics.get("memory_budget"), "steps": steps, "partial": traces["truncated"],
+            "calls": metrics.get("model_calls", []), "budget": metrics.get("memory_budget"), "steps": steps, "partial": traces["truncated"],
             "visible": spans, "history": [r["data"] for r in samples]}
 

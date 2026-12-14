@@ -59,14 +59,20 @@ def budget(config, data):
                   str(config.get("model")).removesuffix(":latest")), None)
     if not model:
         return base
-    ctx = min(config.get("context_tokens") or 0, model.get("context") or 0)
+    window = model.get("context")
+    if type(window) is not int or window <= 0:
+        return base
+    ctx = min(config.get("context_tokens") or 0, window)
     if data["ramPercent"] >= 90 or (ctx and ctx < 4096):
         return {"items": 1, "chars": 800, "reason": "pressure"}
     devices = data["devices"]
     if (model["placement"] != "gpu" or ctx < 8192 or not devices
-            or any(d.get("freeMiB") is None or d.get("totalMiB") is None for d in devices)):
+            or any(not isinstance(d.get("freeMiB"), (int, float)) or not isinstance(d.get("totalMiB"), (int, float))
+                   or not 0 <= d["freeMiB"] <= d["totalMiB"] for d in devices)):
         return base
     free = sum(d["freeMiB"] for d in devices)
+    if all((d.get("percent") or 0) >= 95 for d in devices):
+        return base
     if free < 1024:
         return {"items": 2, "chars": 1100, "reason": "low_vram"}
     if free >= 32768 and ctx >= 16384:
