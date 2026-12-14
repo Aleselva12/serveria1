@@ -10,6 +10,7 @@ import shutil
 import stat
 import subprocess
 import tarfile
+import tempfile
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
@@ -63,11 +64,24 @@ def file_digest(path):
 
 
 def atomic(path, value):
-    temporary = path.with_suffix('.tmp')
-    with temporary.open('w') as output:
-        json.dump(value, output, ensure_ascii=False, indent=2)
-        output.flush(); os.fsync(output.fileno())
-    os.replace(temporary, path)
+    """Write private updater JSON atomically, regardless of the host umask."""
+    temporary = None
+    try:
+        # A unique, owner-only file in the same directory prevents exposing
+        # configuration contents before the atomic replacement.
+        with tempfile.NamedTemporaryFile(
+            mode='w', dir=path.parent, prefix=f'.{path.name}.',
+            suffix='.tmp', delete=False,
+        ) as output:
+            temporary = Path(output.name)
+            os.fchmod(output.fileno(), 0o600)
+            json.dump(value, output, ensure_ascii=False, indent=2)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def source_name(name):
