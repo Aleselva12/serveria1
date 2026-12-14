@@ -184,7 +184,7 @@ def remember_tool(
     return json.dumps(result, ensure_ascii=False, indent=2, default=str)
 
 
-@agent_tool('supervisor', capability='recall_memory_tool', actions=('recall_memory',), effect='read', retry='safe', version=2)
+@agent_tool('supervisor', capability='recall_memory_tool', actions=('recall_memory',), effect='read', retry='safe', version=3)
 def recall_memory_tool(
     query: str = "",
     memory_type: str = "",
@@ -192,9 +192,13 @@ def recall_memory_tool(
     contextual: bool = False,
     ref: str = "",
     offset: int = 0,
+    exact_sender: bool = False,
 ) -> str:
-    """Cerca ricordi. Con contextual=true unisce note, schede e episodi. Passa ref e offset per aprire un risultato, un collegamento o una fonte."""
+    """Cerca ricordi. Con exact_sender cerca l’indirizzo completo nelle schede approvate. Con contextual=true unisce note, schede e episodi. Passa ref e offset per aprire un risultato, un collegamento o una fonte."""
     _require_supervisor_permission("recall_memory")
+    if exact_sender:
+        from core.domain.context_memory import sender_cards
+        return json.dumps(sender_cards(query), ensure_ascii=False, default=str)
     if ref or contextual:
         from core.domain.context_memory import open_reference, search
         data = open_reference(ref, offset) if ref else search(query, limit)

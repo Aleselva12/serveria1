@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from core.access import owner_dependency
 from core.domain import automation_drafts as store
+from core.domain import automation_language as language
 from core.domain import automation_memory as archive
 from core.domain import automation_runs as runs
 from core.domain import automation_schedule as schedules
@@ -78,6 +79,22 @@ def list_drafts():
 
 
 # Declared before /{draft_id} routes so "validate" is never read as an id.
+class LanguageRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2400)
+    area: Literal["personal", "business"]
+
+
+@router.post("/propose")
+def propose_draft(body: LanguageRequest, request: Request):
+    if not body.text.strip():
+        raise HTTPException(422, "Descrivi l’automazione.")
+    entries = inventory(request.app.routes)["entries"]
+    try:
+        return language.propose(body.text.strip(), body.area, entries)
+    except RuntimeError as error:
+        raise HTTPException(503, str(error)) from error
+
+
 @router.post("/validate")
 def validate_draft(body: DraftInput, request: Request):
     """Check a graph without saving it. Structural errors return 400, gaps return warnings."""

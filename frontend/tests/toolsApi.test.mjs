@@ -60,3 +60,16 @@ test('run rejection keeps every problem and run responses are validated',async()
   globalThis.fetch=async()=>response({id:'r',draft_id:'d',draft_version:1,mode:'live',status:'exploded',created_at:'x',nodes:{}});
   await assert.rejects(toolsApi.getRun('r'),e=>e.kind==='invalid');
 });
+test('language planning is separate from saving and refuses an enabled trigger',async()=>{
+  let body={question:"A che ora?"};
+  globalThis.fetch=async (url,init)=>{
+    assert.equal(url,'/backend/tools/drafts/propose');
+    assert.deepEqual(JSON.parse(init.body),{text:'Avvisami',area:'business'});
+    return response(body);
+  };
+  assert.deepEqual(await toolsApi.propose("Avvisami","business"),body);
+  body={draft,paths:[["input"]],model:"test"};
+  assert.equal((await toolsApi.propose("Avvisami","business")).draft.title,"Test");
+  body={...body,draft:{...draft,nodes:[{...draft.nodes[0],config:{schedule:{enabled:true,mode:"live"}}}]}};
+  await assert.rejects(toolsApi.propose("Avvisami","business"),/Proposta non valida/);
+});

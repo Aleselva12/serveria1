@@ -296,3 +296,13 @@
 .auto-page .auto-practice .source-button { border: 1px solid var(--ops-border); padding: 10px 14px; border-radius:8px; }
 .auto-page .auto-practice button[aria-pressed=true] { border-color:var(--ops-accent); }
 .practice-flow article:last-child { flex: 1; min-width: 170px; }
+
+.auto-language form { display:grid; gap:14px; justify-items:start; }
+.auto-language label { display:block; width:100%; }
+.auto-language :is(textarea,input:not([type=checkbox]),select) {
+  display:block; width:100%; padding:10px; margin-top:6px; border:1px solid var(--ops-border);
+  border-radius:8px; background:transparent; color:inherit; font:inherit; box-sizing:border-box;
+}
+.auto-language textarea { resize:vertical; }
+.auto-language article { margin-top:16px; }
+.auto-language button { margin:6px 6px 0 0; }

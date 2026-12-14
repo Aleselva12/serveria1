@@ -288,7 +288,24 @@ def generate_quote_pdf(
         return _json({"status": "error", "error": str(error)})
 
 
+@agent_tool('email_quotes_agent', capability='inspect_incoming_mail', actions=('read_email',), effect='read', retry='safe')
+def inspect_incoming_mail(account: str, message_id: str, phrase: str = "") -> dict:
+    """Verifica testo in oggetto o corpo Gmail, restituisce solo esito e indirizzo dichiarato dal mittente."""
+    from email.utils import parseaddr
+
+    from core.domain.mail import detail
+
+    _require_permission("read_email")
+    if account not in ("a", "b") or len(phrase) > 100:
+        raise ValueError("Account o filtro email non valido.")
+    message = detail(account, message_id)
+    needle = phrase.strip().casefold()
+    return {"matches": any(needle in (message.get(k) or "").casefold() for k in ("subject", "body")),
+            "sender": parseaddr(message.get("sender") or "")[1].casefold()}
+
+
 EMAIL_TOOLS = [
+    inspect_incoming_mail,
     search_email_archive,
     get_email_by_id,
     get_daily_emails,

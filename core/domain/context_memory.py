@@ -110,6 +110,28 @@ def search(query, limit=3):
     return compact(rows, budget=policy["chars"], limit=max(1, min(policy["items"], limit)))
 
 
+def sender_cards(address):
+    """Match complete visible addresses only. A From header never proves identity."""
+    address = address.strip().lower()
+    if not re.fullmatch(r"[a-z0-9._%+-]+@[a-z0-9.-]+", address) or len(address) > 254:
+        return {"status": "invalid_sender", "cards": []}
+    boundary = r"[^a-z0-9._%+@-]"
+    pattern = "(^|" + boundary + ")" + re.escape(address) + "($|" + boundary + ")"
+    with db_connection() as conn:
+        conn.execute("SET LOCAL statement_timeout = '500ms'")
+        rows = conn.execute(f"""WITH visible AS (
+            SELECT c.id, v.document FROM memory_cards c JOIN memory_card_versions v
+            ON c.id=v.card_id AND c.current_version=v.version WHERE c.scope=ANY(%s)
+            AND v.document->>'state'='approved' AND {_VALID_NOW})
+            SELECT id, document->>'title' AS title, left(document->>'content',360) AS excerpt
+            FROM visible v WHERE lower(concat_ws(' ',document->>'title',document->>'description',
+                document->>'content')) ~ %s AND NOT EXISTS (
+                SELECT 1 FROM visible other CROSS JOIN LATERAL jsonb_array_elements(other.document->'relations') e
+                WHERE e->>'kind'='supersedes' AND e->>'target_id'=v.id::text)
+            ORDER BY id LIMIT 3""", (scopes(), pattern)).fetchall()
+    return {"status": "matches" if rows else "no_visible_match", "cards": rows}
+
+
 def open_reference(ref, offset=0):
     """Resolve a current card, semantic note or attributed chat source on demand."""
     kind, _, identifier = ref.partition(":")
