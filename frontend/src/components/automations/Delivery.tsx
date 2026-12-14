@@ -7,14 +7,15 @@ const states:Record<string,string> = {
   inbox:"Solo in Cora", legacy:"Esito storico non verificato", expired:"Scaduta", partial:"Invio parziale"
 };
 
-export function Device({value,change}:{value:unknown;change:(id:string)=>void}){
+export function Device({value,change,inbox}:{inbox?:boolean;value:unknown;change:(id:string)=>void}){
   const [data,set] = useState<Dispatch>();
   const [failed,error] = useState(false);
   useEffect(()=>{void toolsApi.deliveries().then(set).catch(()=>error(true));},[]);
   const id=String(value??"");
   return <label>Dispositivo<select value={id} onChange={e=>change(e.target.value)}>
     <option value="">Tutti i dispositivi registrati</option>
-    {id && !data?.devices.some(d=>d.id===id) && <option value={id}>Dispositivo non rilevato · {id.slice(-6)}</option>}
+    {inbox && <option value="inbox">Solo in Cora</option>}
+    {id && id!=="inbox" && !data?.devices.some(d=>d.id===id) && <option value={id}>Dispositivo non rilevato · {id.slice(-6)}</option>}
     {data?.devices.map(d=><option key={d.id} value={d.id}>{d.label} · {d.id.slice(-6)}</option>)}
   </select>{failed?"Elenco non disponibile":data && !data.devices.length?"Attiva le notifiche sul dispositivo per ricevere le push.":""}</label>;
 }

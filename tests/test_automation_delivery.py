@@ -118,4 +118,3 @@ class Dispatch(unittest.TestCase):
             reminders.deliver_due(now+timedelta(hours=2))
             self.assertEqual(status(missing)["push_state"],"expired")
             self.assertIsNone(status(missing)["pushed_at"])
-

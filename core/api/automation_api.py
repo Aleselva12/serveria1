@@ -159,4 +159,4 @@ def deliveries():
             LEFT JOIN push_subscriptions s ON s.id=COALESCE(a.device_id,n.push_target)
             ORDER BY n.created_at DESC,s.label LIMIT 200""").fetchall()
     return {"devices": devices, "items": items, "timezone": str(schedules.timezone()),
-            "nightly": "%02d:%02d" % nightly_time(), "active": runs.runner_active()}
+            "nightly": "{:02d}:{:02d}".format(*nightly_time()), "active": runs.runner_active()}

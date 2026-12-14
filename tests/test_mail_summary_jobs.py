@@ -44,11 +44,14 @@ class MailSummaryJobsTest(unittest.TestCase):
             immediate.assert_not_called()
             jobs._write(jobs._latest_path(), {"summary":"Manuale"})
             self.assertEqual(jobs.latest()["morning"]["summary"], "Notte")
+            jobs.set_morning_target("inbox")
+            self.assertEqual(jobs.latest()["target"], "inbox")
             jobs.queue_morning(start.replace(hour=7,minute=59))
             queue.assert_not_called()
             jobs.queue_morning(start.replace(hour=8,minute=0))
             jobs.queue_morning(start.replace(hour=8,minute=2))
             queue.assert_called_once()
+            self.assertTrue(queue.call_args.kwargs["inbox_only"])
             self.assertNotIn("Notte",str(queue.call_args))
 
     def test_failure_keeps_only_error_class(self):

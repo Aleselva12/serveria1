@@ -1,6 +1,7 @@
 """Owner-only Mail API; deliberately no send, modify or scheduling endpoint."""
 import json
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
@@ -74,6 +75,15 @@ def summary(body: Summary):
 @router.get("/summary/latest")
 def summary_latest():
     return mail_summary_jobs.latest()
+
+
+class MorningDestination(BaseModel):
+    target: Literal["all", "inbox"] | UUID
+
+
+@router.post("/summary/destination")
+def set_destination(body: MorningDestination):
+    return safe(mail_summary_jobs.set_morning_target, str(body.target))
 
 
 @router.get("/automation-template")

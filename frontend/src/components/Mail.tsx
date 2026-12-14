@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { mailRequest, type Listing, type Message, type Scope, type Selection } from "../services/mailApi";
+import { Device } from "./automations/Delivery";
 import "./Mail.css";
 type SummaryJob = { status: string; selection: Selection; scope: Scope; trigger: string; summary: string | null; notice?: string; coverage?: string; queued_at?: string; started_at?: string; finished_at?: string | null; summarized_count?: number; message_count?: number; errors?: string[] };
-type SummaryState = { morning?: (SummaryJob & {day:string;delivery_at:string}) | null; accepted?: boolean; job: SummaryJob | null; pending: SummaryJob | null; nightly: { time: string; timezone: string } };
+type SummaryState = { target?:string; morning?: (SummaryJob & {day:string;delivery_at:string}) | null; accepted?: boolean; job: SummaryJob | null; pending: SummaryJob | null; nightly: { time: string; timezone: string } };
 const scopeLabel: Record<string,string> = { inbox: "Posta in arrivo", unread: "Non lette", yesterday: "Ricevute ieri" };
 const selectionLabel: Record<string,string> = { a: "Account A", b: "Account B", all: "Tutti gli account" };
 const when = (iso?: string | null) => iso ? new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome" }) : "";
@@ -20,6 +21,18 @@ export default function Mail() {
  const [listing, setListing] = useState<Listing | null>(null);
  const [detail, setDetail] = useState<Message | null>(null);
  const [summary, setSummary] = useState<SummaryState | null>(null);
+ const [target, setTarget] = useState<string>();
+ const [saving,setSaving] = useState(false);
+ const [savedTarget,confirmTarget] = useState(false);
+ async function saveTarget(){
+   if(!target) return;
+   setSaving(true);
+   try {
+     const next=await mailRequest<{target:string}>("/summary/destination",{target});
+     setSummary(s=>s && {...s,target:next.target});
+     setTarget(undefined);confirmTarget(true);
+   }catch(e){showError(e);}finally{setSaving(false);}
+ }
  const [error, setError] = useState("");
  const [busy, setBusy] = useState(false);
  const generation = useRef(0), detailGeneration = useRef(0);
@@ -85,6 +98,14 @@ export default function Mail() {
   </aside><div className="mail-reader">
   <p role="status">{busy?"Operazione in corso…":""}</p>{error&&<p role="alert">{error}</p>}
   {Object.entries(listing?.errors||{}).map(([a,e])=><p role="alert" key={a}>Account {a.toUpperCase()}: {e}</p>)}
+  {summary && <details className="mail-summary"><summary>Avviso delle 08:00 · ora di Roma</summary>
+    <p>La scelta vale dalla prossima notifica ancora da preparare.</p>
+    <fieldset disabled={saving}>
+      <Device inbox value={(target??summary.target)==="all"?"":target??summary.target} change={v=>{setTarget(v||"all");confirmTarget(false);}}/>
+      <button disabled={!target} onClick={()=>void saveTarget()}>Salva destinazione</button>
+      {savedTarget && <span role="status"> Destinazione aggiornata</span>}
+    </fieldset>
+  </details>}
   {summary?.morning && <details className="mail-summary" open={summary.job?.trigger!=="nightly"}>
     <summary>Riepilogo del mattino · {when(summary.morning.delivery_at)} · entrambi gli account</summary>
     <p>{summaryText(summary.morning)}</p>

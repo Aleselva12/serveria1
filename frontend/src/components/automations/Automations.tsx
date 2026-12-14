@@ -249,6 +249,10 @@ function Editor() {
 
   async function execute(mode: "dry_run" | "live") {
     setConfirmLive(false);
+    if (mode==="dry_run" && (dirty || !current.id) && schedule?.enabled && schedule.mode==="live") {
+      setNotice("La prova salverebbe anche un avvio automatico reale. Disattiva la pianificazione o seleziona Prova a vuoto prima di procedere.");
+      return;
+    }
     const values = input;
     const target = dirty || !current.id ? await save() : current;
     if (!target?.id || !target.version) return;

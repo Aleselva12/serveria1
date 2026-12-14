@@ -95,6 +95,20 @@ def morning():
     return _read(_directory() / "morning.json")
 
 
+def morning_target():
+    path = _directory() / "delivery.json"
+    if not path.exists():
+        return "all"
+    # Fail closed if saved preferences are unreadable.
+    value = (_read(path) or {}).get("target")
+    return value if isinstance(value, str) and value else "inbox"
+
+
+def set_morning_target(target):
+    _write(_directory() / "delivery.json", {"target": target})
+    return {"target": target}
+
+
 def queue_morning(now):
     """Retry the handoff independently of the model, including after a restart."""
     from core.domain.automation_reminders import schedule
@@ -107,8 +121,10 @@ def queue_morning(now):
         return
     titles = {"ready": "Cora · Riepilogo email pronto", "empty": "Cora · Nessuna email ieri",
               "partial": "Cora · Riepilogo email incompleto"}
+    destination = morning_target()
     notification_id = schedule({"id": "mail-" + item["day"]}, "digest",
         titles.get(item["status"], "Cora · Riepilogo email non disponibile"), due,
+        target=destination if destination not in ("all", "inbox") else None, inbox_only=destination == "inbox",
         kind="digest", url="/#mail", key="cora:morning:"+item["day"], lifetime=14400)
     with _LOCK:
         current = morning()
@@ -121,7 +137,7 @@ def latest():
     with _LOCK:
         job = _read(_latest_path())
         pending = dict(_PENDING) if _PENDING else None
-    return {"job": job, "morning": morning(), "pending": pending, "nightly": {"time": f"{hour:02d}:{minute:02d}", "timezone": "Europe/Rome",
+    return {"job": job, "target": morning_target(), "morning": morning(), "pending": pending, "nightly": {"time": f"{hour:02d}:{minute:02d}", "timezone": "Europe/Rome",
                                                         "selection": "all", "scope": "yesterday"}}
 
 

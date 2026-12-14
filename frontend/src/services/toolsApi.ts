@@ -7,7 +7,7 @@ import type { AutomationDraft, AutomationRun, DraftSummary, RunSummary, ToolDefi
 export class RunRejectedError extends ApiError {
   constructor(message: string, public readonly problems: string[]) { super(message, "http", 422); }
 }
-type ScheduledAutomation = { draft_id: string; title: string; time: string; mode: "dry_run" | "live" };
+type ScheduledAutomation = { event?:string|null; draft_id: string; title: string; time: string; mode: "dry_run" | "live" };
 
 const runStatuses = ["queued", "running", "waiting_approval", "succeeded", "failed", "rejected", "cancelled", "interrupted"];
 function runSummaryValid(r: RunSummary) {

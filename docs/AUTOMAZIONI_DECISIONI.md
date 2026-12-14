@@ -15,7 +15,13 @@
 - Aprire sulla raccolta, con ricerca e gruppi richiudibili. Evitare di mostrare catalogo, impostazioni, log e mappa contemporaneamente. Nuova automazione da frase come accesso principale accanto a editor e ricette. Mostrare una bozza simulabile prima di attivarla. Stesse regole per i permessi dell'editor.
 - Sistema separato con backup, verifiche e manutenzione memoria. Evidenziare le funzioni protette e il motivo del blocco. Distinguere stato configurato, stato osservato e ultima riuscita.
 - Una frase per blocco, verbo e oggetto. Titolo completo e impostazioni nell'ispettore. Testare duplicati di ID, doppio clic, punti di connessione, layout con rami paralleli, zoom, riapertura di bozze, cambio tra versioni storiche e schermi piccoli. Non cancellare nodi omonimi validi.
-- Mostrare nella scheda della singola automazione priorità, recupero, orari, risorse, scadenza, tentativi e possibilità di sospensione. Separare esito del lavoro, consegna per dispositivo e lettura. Dare un nome modificabile a ogni installazione e mostrare il fuso del server anche quando il telefono è all'estero.
+- Mostrare nella scheda della singola automazione priorità, recupero, orari, risorse, scadenza, tentativi e possibilità di sospensione. Separare esito del lavoro, consegna per dispositivo e lettura. Il nome è modificabile in Impostazioni → Notifiche. Mostrare il fuso del server anche quando il telefono è all'estero.
 - Dal registro aprire l'esatta versione eseguita, con confronto e ripresa controllata. Per i futuri eventi generali usare identificativo persistente, origine, deduplicazione e limiti alle catene. Nessun ciclo di automazioni attivato da sé.
 - Per la memoria creare proposte con fonte, identificativo esecuzione, data, ambito, conflitti, revisione e revoca. Non promuovere in automatico conclusioni di un modello a fatti confermati. Nessun effetto reale in simulazione.
 - Gli esercizi sono simulazioni locali. Successivamente prevedere anche prove sul vero editor in area isolata, incluse condizioni, orari e scelta del dispositivo. Tenere separati esercizi e flussi attivabili.
+
+## Rifiniture emerse durante la verifica
+
+- Mail → Avviso delle 08:00 permette di scegliere tutti i dispositivi, uno solo o la sola casella di Cora. La scelta vale per gli avvisi del mattino ancora da creare. Riepiloghi manuali e calendario mantengono le proprie regole.
+- Il pulsante Prova non deve salvare implicitamente una nuova pianificazione dal vivo. Durante la prova si avvisa se la bozza con modifiche è in modalità live automatica.
+- Il riquadro Routine in Home indica l’evento al posto di un orario fittizio. L’editor evita nuovi ingressi duplicati e impedisce di collegare due volte gli stessi punti.
