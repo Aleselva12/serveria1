@@ -23,6 +23,7 @@ def server_history(before: datetime | None = None):
 
 @router.get("/{run_id}")
 def server_run(run_id: UUID):
+    from core.operation_samples import evidence
     from core.runtime import runtime
 
     try:
@@ -44,13 +45,18 @@ def server_run(run_id: UUID):
             metrics = dict(active.timings)
     config = metrics.get("configuration") or {}
     traces = read(run_id=str(run_id), limit=300)
-    steps = [{"at": event["timestamp"], **{k: event["payload"].get(k)
-              for k in ("kind","name","status","error_type","error_detail")}}
+    steps = [{"at": event["timestamp"], "span": event.get("span_id"), **{k: event["payload"].get(k)
+              for k in ("kind","name","status","duration_ms","error_type","error_detail")}}
              for event in traces["events"] if event["type"] == "trace.span"
              and event["payload"].get("kind") in {"model", "node", "tool"}]
-    return {"status": run["status"], "reason": run.get("stop_reason"), "error": run["error_type"],
+    observations = list(metrics.get("observations", []))
+    history = [r["data"] for r in samples]
+    return {"observations": observations, "observationsPartial": metrics.get("observations_partial", False),
+            "evidence": evidence(observations, history, run["finished_at"]),
+            "decisions": metrics.get("recall_decisions", []), "queueMs": metrics.get("queue_ms"),
+            "status": run["status"], "reason": run.get("stop_reason"), "error": run["error_type"],
             "started": run["created_at"], "finished": run["finished_at"],
             "configured": config.get("model"), "machine": config.get("inference_machine"),
             "calls": metrics.get("model_calls", []), "budget": metrics.get("memory_budget"), "steps": steps, "partial": traces["truncated"],
-            "visible": spans, "history": [r["data"] for r in samples]}
+            "visible": spans, "history": history}
 

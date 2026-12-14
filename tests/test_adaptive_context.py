@@ -65,3 +65,31 @@ class AdaptiveContextTests(unittest.TestCase):
         self.assertIn('reasoning_content',call.additional_kwargs)
         self.assertEqual(result[-1],messages[-1])
         self.assertTrue(_valid_exchange(result))
+
+
+class RecallFitTests(unittest.TestCase):
+    def test_fit_whole_records_and_protect_request(self):
+        import json
+
+        from core.runtime import Run, current_run
+
+        run = Run("test")
+        token = current_run.set(run)
+        try:
+            rows = [{"ref":str(i), "text":"è"*200} for i in range(3)]
+            block = "Dati\n" + json.dumps(rows)
+            messages = [SystemMessage("istruzioni"), HumanMessage("domanda")]
+            cost = sum(map(message_cost, messages)) + 128 + 1024
+            for extra, count in [(1500,3), (420,1), (10,0)]:
+                result = fit_messages(messages, reserve=128, context_limit=cost+extra,
+                                      output_reserve=1024, recall_block=block)
+                self.assertEqual(result[-1], messages[-1])
+                decision = run.timings["recall_decisions"][-1]
+                self.assertEqual(decision["included"], count)
+                self.assertLessEqual(decision["used"], extra)
+                if count:
+                    self.assertEqual(json.loads(result[1].content.split("\n")[1]), rows[:count])
+                else:
+                    self.assertEqual(result, messages)
+        finally:
+            current_run.reset(token)

@@ -3,7 +3,7 @@ import { api } from "../services/api";
 import "./server-register.css";
 
 type Sample = {
-  at: string; ramPercent: number; cpuPercent: number; cpuC: number | null;
+  at: string; ramFreeMiB?:number; ramTotalMiB?:number; ramPercent: number; cpuPercent: number; cpuC: number | null;
   networkUp: boolean; ollama: boolean; ollamaError?: string; checked?: string;
   devices: {label:string; freeMiB:number|null; totalMiB:number|null; percent:number|null; temperatureC:number|null}[];
   models: {name:string; placement:string; context:number|null; vram:number|null}[];
@@ -15,7 +15,12 @@ export type ServerLog = {
   configured?:string; machine?:string; reason?:string; error?:string; partial?:boolean;
   budget?:{items:number; chars:number; reason:string};
   visible?:{at:string; role:string; text:string; truncated:boolean; earlierOmitted?:boolean}[];
-  steps?:{at:string; name:string; status:string; error_type?:string; error_detail?:string}[];
+  decisions?:{window:number; prompt:number; output:number; space:number; tokens:number; promptTps:number|null; samples:number; target:number; used:number; included:number; candidates:number; constraint:string}[];
+  queueMs?:number;
+  evidence?:{ageSeconds?:number; cpuMs?:number; rssMiB?:number; oomKills?:number};
+  observationsPartial?:boolean;
+  observations?:{at:string; span?:string; kind:string; status:string; rssMiB?:number; ramFreeMiB?:number; cpuMs:number; oomKills?:number}[];
+  steps?:{span?:string; duration_ms?:number; at:string; name:string; status:string; error_type?:string; error_detail?:string}[];
 };
 const time = (at:string)=>new Date(at).toLocaleString("it-IT");
 const placement:Record<string,string> = {gpu:"GPU",ram:"RAM",mixed:"RAM + GPU",unknown:"non rilevato"};
@@ -23,7 +28,7 @@ const gib = (n:number|null)=>n == null ? "?" : (n/1024).toFixed(1);
 function SampleView({s}:{s:Sample}) {
   return <div className="sr-data">
     <strong>{time(s.at)}</strong>
-    <div>CPU {s.cpuPercent}% · {s.cpuC ?? "—"} °C · RAM {s.ramPercent}%</div>
+    <div>CPU {s.cpuPercent}% · {s.cpuC ?? "—"} °C · RAM {s.ramPercent}% {s.ramFreeMiB!=null && s.ramTotalMiB!=null && `· disponibili ${gib(s.ramFreeMiB)} di ${gib(s.ramTotalMiB)} GiB`}</div>
     <div>Interfaccia di rete {s.networkUp?"attiva":"non rilevata"} · Ollama {s.ollama?"raggiungibile":s.ollamaError || "non raggiungibile"}</div>
     {s.devices.map((d,i)=><div key={i}>GPU {i+1} · {d.label} · {d.percent ?? "—"}% · {d.temperatureC ?? "—"} °C · {gib(d.freeMiB)} / {gib(d.totalMiB)} GiB liberi</div>)}
     {!s.devices.length && <div>Inventario GPU non disponibile</div>}
@@ -71,8 +76,21 @@ export default function ServerRegister({runId}:{runId?:string}) {
         {!!data.calls?.length && <details><summary>Chiamate ai modelli · ultime {data.calls.length}</summary>
           {data.calls.map((c,i)=><div key={i}>{time(c.at)} · {c.role} · {c.model || "—"} · {c.machine || "—"} · {placement[c.placement]} {c.sampleAt && "(campione "+time(c.sampleAt)+")"}</div>)}</details>}
         {data.budget && <p>Recupero memoria · massimo {data.budget.items} ricordi e {data.budget.chars} caratteri · {data.budget.reason}</p>}
+        {!!data.decisions?.length && <details><summary>Contesto inviato al Supervisor · ultime {data.decisions.length} valutazioni</summary>
+          {data.decisions.map((d,i)=><p key={i}>
+            {d.included} ricordi su {d.candidates} · stima di {d.used} token aggiunti su {d.tokens} disponibili.
+            {" "}Finestra {d.window} − prompt e strumenti {d.prompt} − riserva risposta {d.output} = {d.space} liberi.
+            {" "}{d.promptTps!=null ? d.promptTps+" token/s in lettura su "+d.samples+" misure" : "Velocità non calibrata"}.
+            {" "}{d.target ? "Obiettivo lettura "+d.target+" s" : "Tempo libero"}{d.constraint==="time" && " · limite ridotto per il tempo previsto"}.
+          </p>)}</details>}
+        {data.finished && data.status && ["failed","timed_out","interrupted"].includes(data.status) &&
+          <p>Le misure sono indizi, non dimostrano la causa. {data.evidence?.ageSeconds!=null ? "Ultimo campione server "+data.evidence.ageSeconds+" s prima della chiusura registrata." : "Nessun campione server nell’intervallo."}</p>}
+        {!!data.observations?.length && <details><summary>Misure all’avvio e all’arresto · {data.observations.length}{data.observationsPartial?" (parziali)":""}</summary>
+          <p>Coda {data.queueMs ?? "—"} ms · variazioni tra le osservazioni estreme del processo API, incluse altre attività concorrenti. CPU {data.evidence?.cpuMs ?? "—"} ms · RAM residente {data.evidence?.rssMiB ?? "—"} MiB · arresti per memoria esaurita nel gruppo API {data.evidence?.oomKills ?? "—"}.</p>
+          {data.observations.map((o,i)=><div key={i}>{new Date(o.at).toISOString().slice(11,23)} UTC · {(o.span && steps.find(x=>x.span===o.span)?.name) || o.kind} · {o.status} · CPU cumulativa {o.cpuMs} ms · RAM API {o.rssMiB ?? "—"} MiB · RAM disponibile {o.ramFreeMiB ?? "—"} MiB · OOM cumulativi {o.oomKills ?? "—"}</div>)}
+        </details>}
         <details><summary>Passaggi tecnici · {steps.length}{data.partial?" (parziali)":""}</summary>
-          {steps.map((x,i)=><div key={i}>{time(x.at)} · {x.name} · {x.status} {x.error_type}</div>)}</details>
+          {steps.map((x,i)=><div key={i}>{time(x.at)} · {x.name} · {x.status} {x.duration_ms!=null && x.duration_ms+" ms"} {x.error_type}</div>)}</details>
         {data.visible?.map((v,i)=><details key={i}><summary>Ragionamento visibile · {v.role} · {time(v.at)}</summary>
           {(v.truncated||v.earlierOmitted)&&<p>Estratto parziale</p>}<pre>{v.text}</pre></details>)}
       </div>}

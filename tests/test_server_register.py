@@ -56,6 +56,8 @@ class ArchiveTests(unittest.TestCase):
             self.assertTrue(run.done.wait(10))
             data = server_run(run.id)
             self.assertEqual(data["error"],"ValueError")
+            self.assertEqual([x["status"] for x in data["observations"]], ["running", "failed"])
+            self.assertIn("cpuMs", data["evidence"])
             self.assertEqual([s["text"] for s in data["visible"]],["Prova visibile","Secondo testo"])
             self.assertNotIn("Prova visibile",str(run.timings))
             with database.db_connection() as conn:

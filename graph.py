@@ -36,6 +36,7 @@ class CoraState(MessagesState):
     manual_tools: list[str] | None
     system_prompt: str
     memory_context: str
+    recall_block: str
     context_pages: list[str]
     selected_tool_names: list[str]
 
@@ -68,7 +69,7 @@ def _latest_user_text(messages) -> str:
     return ""
 
 
-def _runtime_system_prompt(messages, request_text=None, manual_tools=None) -> tuple[str, str, list[str], list[str]]:
+def _runtime_system_prompt(messages, request_text=None, manual_tools=None, *, recall_blocks=None) -> tuple[str, str, list[str], list[str]]:
     """Assemble only task-relevant context; owner/memory data is loaded on call."""
     user_text = routing_text(request_text if request_text is not None else _latest_user_text(messages), messages)
     from core.domain.library_routing import library_intent
@@ -123,7 +124,10 @@ def _runtime_system_prompt(messages, request_text=None, manual_tools=None) -> tu
             if run:
                 run.timings["memory_ms"] = round((time.perf_counter()-started)*1000, 2)
             if block:
-                preloaded_context = (preloaded_context + "\n" + block).strip()
+                if recall_blocks is not None and os.getenv("CORA_ADAPTIVE_MEMORY", "1") != "0":
+                    recall_blocks.append(block)
+                else:
+                    preloaded_context = (preloaded_context + "\n" + block).strip()
                 preload_providers.append("context_memory")
     if run:
         from core.domain.consultations import record
@@ -160,7 +164,8 @@ def _runtime_system_prompt(messages, request_text=None, manual_tools=None) -> tu
 
 def prepare_turn(state: CoraState):
     started = time.perf_counter()
-    prompt, memory_context, context_pages, tool_names = _runtime_system_prompt(state["messages"], state.get("request_text"), state.get("manual_tools"))
+    blocks = []
+    prompt, memory_context, context_pages, tool_names = _runtime_system_prompt(state["messages"], state.get("request_text"), state.get("manual_tools"), recall_blocks=blocks)
     # Explicitly named Library documents are discovered before the LLM call.
     # This is a read-only, permission-checked preflight; manual tool selection wins.
     from core.domain.library_preflight import preload as library_preload
@@ -169,7 +174,7 @@ def prepare_turn(state: CoraState):
         memory_context = (memory_context + "\n\n" + preflight) if memory_context else preflight
     run = current_run.get()
     if run: run.timings["prompt_ms"] = round((time.perf_counter()-started)*1000,2)
-    return {"system_prompt": prompt + "\n" + response_instruction(state.get("response_length", "medium")), "memory_context":memory_context, "context_pages":context_pages, "selected_tool_names":tool_names}
+    return {"system_prompt": prompt + "\n" + response_instruction(state.get("response_length", "medium")), "memory_context":memory_context, "recall_block":next(iter(blocks), ""), "context_pages":context_pages, "selected_tool_names":tool_names}
 
 
 def _tool_name(call) -> str:
@@ -222,7 +227,7 @@ def call_model(state: CoraState):
     # In production model_with_tools is None and only selected schemas are bound.
     if model_with_tools is not None:
         response = model_with_tools.invoke(
-            fit_messages(messages_for_llm, tools=selected_tools if selected_tools else None, reserve=128)
+            fit_messages(messages_for_llm, recall_block=state.get("recall_block"), tools=selected_tools if selected_tools else None, reserve=128)
         )
     else:
         from core.model_profiles import ModelToolsUnsupported, profile_for
@@ -236,7 +241,7 @@ def call_model(state: CoraState):
         model = get_chat_model("supervisor", temperature=0.0, model_profile=profile)
         if selected_tools:
             model = model.bind_tools(selected_tools)
-        response = model.invoke(fit_messages(messages_for_llm, tools=selected_tools or None,
+        response = model.invoke(fit_messages(messages_for_llm, recall_block=state.get("recall_block"), tools=selected_tools or None,
                                             reserve=128, context_limit=profile['context_tokens']))
     if not response.content and not getattr(response, 'tool_calls', None):
         from core.model_profiles import ModelEmptyResponse
