@@ -28,6 +28,7 @@ def sample():
     temp, gpu = hardware_metrics()
     ram = psutil.virtual_memory()
     data = {"at": datetime.now(UTC).isoformat(), "ramPercent": ram.percent,
+            "ramFreeMiB": ram.available // 2**20, "ramTotalMiB": ram.total // 2**20,
             "cpuPercent": psutil.cpu_percent(), "cpuC": temp,
             "networkUp": any(s.isup for name, s in psutil.net_if_stats().items() if name not in ("lo", "lo0")),
             "devices": gpu.get("devices", []) if gpu else [], "models": [], "ollama": False}
@@ -75,12 +76,13 @@ def budget(config, data):
         return base
     if free < 1024:
         return {"items": 2, "chars": 1100, "reason": "low_vram"}
-    if free >= 32768 and ctx >= 16384:
-        return {"items": 7, "chars": 3800, "reason": "large"}
-    if free >= 16384:
-        return {"items": 5, "chars": 2700, "reason": "expanded"}
-    if free >= 8192:
-        return {"items": 4, "chars": 2100, "reason": "room"}
+    # Free device memory is a capacity signal, not space allocated to the KV cache.
+    size = model.get("size")
+    footprint = size / 2**20 if type(size) is int and size > 0 else 0
+    units = min(4, free / (8192 + footprint / 4), (ctx - 4096) / 3072)
+    if units > 0:
+        return {"items": 3 + int(units), "chars": 1600 + int(550 * units),
+                "reason": "gpu", "freeMiB": int(free), "modelMiB": int(footprint) or None}
     return base
 
 

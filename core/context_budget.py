@@ -110,7 +110,7 @@ def model_context_limit(model):
     value = getattr(bound, 'num_ctx', None)
     return value if isinstance(value, int) and value > 0 else None
 
-def fit_messages(messages, reserve=2048, tools=None, output_reserve=None, context_limit=None):
+def fit_messages(messages, reserve=2048, tools=None, output_reserve=None, context_limit=None, recall_block=None):
     """Select complete user turns. Never discard current intent to keep tool output.
 
     System instructions and the latest user turn are mandatory. Retrieved data and
@@ -167,6 +167,29 @@ def fit_messages(messages, reserve=2048, tools=None, output_reserve=None, contex
         retained_groups += 1
     from core.runtime import current_run
     run = current_run.get()
+    if recall_block:
+        from core.recall_capacity import allowance
+        from core.server_samples import latest
+
+        config = run.timings.get("configuration", {}) if run else {}
+        decision = allowance(config, latest(), context_limit or limit_tokens(), used + reserve, output_tokens)
+        header, _, raw = recall_block.partition("\n")
+        rows = json.loads(raw)
+        included = 0
+        # Preserve source identifiers and warnings, never send a partial JSON object.
+        for n in range(len(rows), 0, -1):
+            body = header + "\n" + json.dumps(rows[:n], ensure_ascii=False)
+            candidate = HumanMessage(content=body, name="persistent_memories")
+            cost = message_cost(candidate)
+            if cost <= decision["tokens"]:
+                retained_optional.append(candidate)
+                used += cost
+                included = n
+                break
+        if run:
+            decision.update(included=included, candidates=len(rows), used=cost if included else 0)
+            run.timings.setdefault("recall_decisions", []).append(decision)
+            del run.timings["recall_decisions"][:-16]
     if run:
         from core.infra.event_bus import bus
         run.timings.update(context_estimated_tokens=used,context_input_budget=budget,

@@ -59,6 +59,7 @@ class ExecutionTrace(BaseCallbackHandler):
         from core.runtime import current_run
         self.runtime_run = current_run.get()
         self.id = self.runtime_run.id if self.runtime_run else str(uuid.uuid4())
+        self.rate_keys = {}
         self.model_roles = {}
         self.model_started = {}
         self.model_first_token = {}
@@ -79,6 +80,9 @@ class ExecutionTrace(BaseCallbackHandler):
         if self.runtime_run: self.runtime_run.check()
         with self.lock:
             self.started[str(run_id)] = (time.perf_counter(), kind, name)
+        if self.runtime_run and kind in {"model", "tool"}:
+            from core.operation_samples import boundary
+            boundary(self.runtime_run, kind, "running", run_id)
         self.event(kind, "running", run_id, parent_run_id, name)
 
     def end(self, run_id, parent_run_id, error=None):
@@ -87,6 +91,9 @@ class ExecutionTrace(BaseCallbackHandler):
         if entry:
             start, kind, name = entry
             if self.runtime_run:
+                if kind in {"model", "tool"}:
+                    from core.operation_samples import boundary
+                    boundary(self.runtime_run, kind, "error" if error else "completed", run_id)
                 self.runtime_run.timings.setdefault(kind + "_ms", 0)
                 self.runtime_run.timings[kind + "_ms"] += round((time.perf_counter()-start)*1000,2)
             self.event(kind, "error" if error else "completed", run_id, parent_run_id,
@@ -109,6 +116,9 @@ class ExecutionTrace(BaseCallbackHandler):
             machine = metadata.get("cora_machine")
             observed = next((m for m in (sample or {}).get("models", []) if machine == "local"
                              and m["name"].removesuffix(":latest") == str(model).removesuffix(":latest")), None)
+            if observed and role == "supervisor":
+                from core.recall_capacity import signature
+                self.rate_keys[str(run_id)] = signature({"inference_machine": machine, "model": model}, sample)
             calls = self.runtime_run.timings.setdefault("model_calls", [])
             calls.append({"role": role, "model": model, "machine": machine,
                           "at": datetime.now(UTC).isoformat(), "sampleAt": sample["at"] if observed else None,
@@ -136,6 +146,8 @@ class ExecutionTrace(BaseCallbackHandler):
                     meta = getattr(getattr(generation, "message", None), "response_metadata", {})
                     usage.update({k:v for k,v in meta.items() if k in {"prompt_eval_count", "eval_count", "load_duration", "prompt_eval_duration", "eval_duration", "total_duration"}
                                   and isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and v>=0})
+            from core.recall_capacity import observe
+            observe(self.rate_keys.pop(str(run_id), None), usage)
             duration = (time.perf_counter()-started)*1000 if started is not None else None
             self.runtime_run.timings.setdefault("models", []).append({"role": role,"span_id":str(run_id),
                 "duration_ms":duration,"first_token_ms":(first-started)*1000 if first is not None and started is not None else None,**usage})
@@ -162,6 +174,7 @@ class ExecutionTrace(BaseCallbackHandler):
         self.end(run_id, parent_run_id, error)
 
     def on_llm_error(self,error,*,run_id,parent_run_id=None,**kwargs):
+        self.rate_keys.pop(str(run_id), None)
         role = self.model_roles.pop(str(run_id),'unknown')
         started = self.model_started.pop(str(run_id),None)
         first = self.model_first_token.pop(str(run_id),None)

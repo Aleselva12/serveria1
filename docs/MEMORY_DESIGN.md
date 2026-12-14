@@ -188,15 +188,48 @@ ricerca dei ricordi e non include ragionamenti che il provider non espone.
 I backup del database contengono anche queste tabelle e seguono la propria
 politica di conservazione. Eseguire il normale backup prima di aggiornare.
 
-Il budget dei ricordi è fissato al primo richiamo del turno. Senza campione
-recente, con worker remoto o modello non osservato si usano tre estratti e
-1600 caratteri. Si riduce sotto pressione e cresce fino a sette estratti
-e 3800 caratteri per un modello interamente su GPU con contesto già allocato
-sufficiente e VRAM libera. La somma della memoria libera è una stima prudenziale
-per la selezione degli estratti. Non modifica num_ctx, non sposta il modello e
-non certifica che Ollama ripartisca l'inferenza su tutte le GPU. Il filtro di
-pertinenza e il budget finale del modello continuano ad avere precedenza.
-CORA_ADAPTIVE_MEMORY=0 mantiene il budget base.
+### Contesto adattivo del Supervisor
+
+Al primo recupero la base è 3 estratti e 1600 caratteri, anche con worker
+remoto o senza misure. Con modello su GPU e finestra di almeno 8192 token
+si aggiungono fino a 4 estratti e 2200 caratteri. Le unità aggiuntive sono
+il minimo fra 4, VRAM libera in MiB / (8192 + impronta del modello in MiB / 4)
+e (finestra − 4096) / 3072. Si arrotonda per difetto il numero di estratti.
+Con RAM occupata al 90% o più il limite locale è 1, con meno di 1 GiB di
+VRAM libera su GPU non satura è 2. Sono euristiche, da tarare sulla macchina.
+La somma della VRAM è solo un indizio di capacità. Il gestore lascia invariati
+num_ctx e distribuzione dei pesi.
+
+A ogni chiamata vengono prima contati istruzioni, schemi strumenti, contesto
+esplicito, cronologia mantenuta e turno corrente (P, stima conservativa).
+La finestra W è limitata dal profilo e, quando disponibile, da Ollama.
+Si riserva R per la risposta (1024 token se illimitata). Per i ricordi automatici
+restano max(0, min(W − R − P, T × V − P)) token stimati. Si usa il prefisso
+più lungo di risultati pertinenti che entra intero, inclusi riferimenti e avvisi.
+Le letture esplicite restano disponibili. Il recupero preliminare può avvenire
+anche se alla fine nessun estratto entra nel prompt.
+
+V è la mediana dei token/s in lettura delle ultime 9 osservazioni valide
+del Supervisor locale entro 30 minuti (minimo 3, almeno 64 token, tempi
+Ollama in ns). La chiave include modello, dimensione, collocazione, finestra
+e inventario GPU. La cache si azzera al riavvio. Prima della calibrazione
+o con CORA_PROMPT_TARGET_SECONDS=0 si usa il solo vincolo di spazio.
+T predefinito 15 s riguarda il prefill, esclusi coda, caricamento, generazione
+e strumenti. La cache di Ollama può influenzare la stima. Il tempo non è
+garantito. CORA_ADAPTIVE_MEMORY=0 mantiene il percorso base.
+Il registro mostra le ultime 16 decisioni dei turni con candidati.
+
+### Misure per operazioni brevi
+
+All'avvio e alla chiusura di esecuzioni, modelli e tool tracciati si leggono
+tempo CPU e RSS dell'API, RAM disponibile e, se presente, oom_kill del cgroup v2.
+Sono osservazioni condivise con altri lavori, non misure esclusive del singolo
+tool. Nessuna scansione di tutti i processi Debian. CORA_OPERATION_SAMPLES=0
+disabilita questa raccolta. I metadati seguono la conservazione del run
+(prima misura e ultime 65). Un arresto improvviso può perdere le misure non
+ancora salvate. Il pannello mostra la distanza dall'ultimo campione server
+disponibile alla chiusura registrata, che può coincidere col recupero dopo
+riavvio. Un incremento OOM è un segnale da verificare, non identifica la vittima.
 
 Prove ripetibili con python -m unittest tests.test_server_register tests.test_memory_benchmark.
 I test con PostgreSQL richiedono il database temporaneo dedicato della CI.

@@ -53,6 +53,8 @@ class Run:
         with self.lock:
             if status not in TRANSITIONS.get(self.status, set()):
                 raise ValueError(f"Invalid run transition {self.status} -> {status}")
+            from core.operation_samples import boundary
+            boundary(self, "run", status)
             if self.durable:
                 from core.infra.run_lifecycle import transition_run
                 try:
