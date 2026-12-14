@@ -184,14 +184,21 @@ def remember_tool(
     return json.dumps(result, ensure_ascii=False, indent=2, default=str)
 
 
-@agent_tool('supervisor', capability='recall_memory_tool', actions=('recall_memory',), effect='read', retry='safe')
+@agent_tool('supervisor', capability='recall_memory_tool', actions=('recall_memory',), effect='read', retry='safe', version=2)
 def recall_memory_tool(
     query: str = "",
     memory_type: str = "",
     limit: int = 10,
+    contextual: bool = False,
+    ref: str = "",
+    offset: int = 0,
 ) -> str:
-    """Cerca nella memoria persistente locale di Cora."""
+    """Cerca ricordi. Con contextual=true unisce note, schede e episodi. Passa ref e offset per aprire un risultato, un collegamento o una fonte."""
     _require_supervisor_permission("recall_memory")
+    if ref or contextual:
+        from core.domain.context_memory import open_reference, search
+        data = open_reference(ref, offset) if ref else search(query, limit)
+        return json.dumps(data, ensure_ascii=False, default=str)
     results = search_memories(
         query=query,
         memory_type=memory_type,

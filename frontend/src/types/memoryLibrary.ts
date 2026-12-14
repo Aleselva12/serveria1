@@ -24,6 +24,11 @@ export type EvidenceRun = {
   id: string; target: string; kind: string; status: string; created_at: string;
 };
 export type RunEvidence = {
+  timeline?: { at: string; id: string; kind: string }[];
+  derived?: {
+    request: string | null; answer: string | null;
+    operations: { capability: string; status: string; event: string; effect: string }[];
+  };
   run_id: string;
   report: Omit<EvidenceRun, "id"> & {
     finished_at: string | null;

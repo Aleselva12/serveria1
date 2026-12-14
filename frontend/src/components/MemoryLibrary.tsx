@@ -109,6 +109,9 @@ export default function MemoryLibrary() {
     const page = await api.memoryEvidence(id, after);
     setEvidence(previous => ({
       ...page,
+      timeline: after && previous?.run_id === page.run_id
+        ? [...new Map([...(previous.timeline ?? []), ...(page.timeline ?? [])].map(t => [t.id, t])).values()]
+          .sort((a,b) => Date.parse(a.at) - Date.parse(b.at)) : page.timeline,
       events: after && previous?.run_id === page.run_id ? [...previous.events, ...page.events] : page.events,
     }));
     setRunId(id);
@@ -332,6 +335,22 @@ export default function MemoryLibrary() {
             <p style={{ whiteSpace: "pre-wrap" }}>{evidence.report.episode.summary}</p>
           </details>}
           <button onClick={() => startDraft(evidence.run_id)}>Crea una scheda da questa fonte</button>
+          {evidence.derived && <section>
+            <h4>Registro rielaborato</h4>
+            <p><strong>Richiesta</strong> {evidence.derived.request || "Non attribuita"}</p>
+            <p><strong>Risposta registrata</strong> {evidence.derived.answer || "Non disponibile"}</p>
+            <p>La risposta non conferma l’esecuzione delle operazioni. Esiti nella pagina di eventi corrente</p>
+            {evidence.derived.operations.map(op => <p key={op.event}>{op.capability} · {op.status}</p>)}
+            {!evidence.derived.operations.length && <p>Nessun esito registrato in questa pagina.</p>}
+          </section>}
+          {evidence.timeline && <details>
+            <summary>Registro letterale · {evidence.timeline.length} elementi caricati</summary>
+            {evidence.timeline.map(t => <details key={t.id}>
+              <summary>{new Date(t.at).toLocaleString("it-IT")} · {t.kind}</summary>
+              <pre style={{whiteSpace: "pre-wrap"}}>{evidence.messages.find(m => m.id === t.id)?.content ??
+                JSON.stringify(evidence.events.find(e => e.id === t.id), null, 2)}</pre>
+            </details>)}
+          </details>}
           <h4>Messaggi dell’esecuzione</h4>
           {evidence.messages.map(message => <details key={message.id}>
             <summary>{message.role === "user" ? "Richiesta" : "Risposta"} · {new Date(message.created_at).toLocaleString("it-IT")}</summary>

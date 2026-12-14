@@ -58,14 +58,14 @@ def embed_text(text: str, *, timeout: float | None = None, cached: bool = False)
     return None, EMBEDDING_MODEL
 
 
-def embed_batch(texts: list[str]) -> list[list[float] | None]:
+def embed_batch(texts: list[str], *, timeout: float | None = None) -> list[list[float] | None]:
     """One bounded idle request; invalid batches are marked failed, never misaligned."""
     if not texts or not EMBEDDING_MODEL: return [None] * len(texts)
     request = Request(f"{get_ollama_base_url().rstrip('/')}/api/embed",
         data=json.dumps({"model": EMBEDDING_MODEL, "input": texts}, ensure_ascii=False).encode(),
         headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with urlopen(request, timeout=EMBEDDING_TIMEOUT_SECONDS) as response:
+        with urlopen(request, timeout=timeout if timeout is not None else EMBEDDING_TIMEOUT_SECONDS) as response:
             vectors = json.loads(response.read().decode())["embeddings"]
         if len(vectors) != len(texts): raise ValueError("Invalid batch size")
         return [[float(x) for x in vector] for vector in vectors]
