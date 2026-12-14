@@ -21,19 +21,19 @@ import re
 import tempfile
 import threading
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from core.domain import automation_drafts as drafts
 from core.domain import automation_runs as runs
 
 TICK_SECONDS = 30
-CATCH_UP = timedelta(minutes=10)
 ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
 TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 _LOCK = threading.RLock()
 _STOP = threading.Event()
 _THREAD = None
+_DELIVERY = None
 
 
 def timezone():
@@ -53,6 +53,11 @@ def schedule_problems(config):
     problems = []
     if not isinstance(raw.get("time"), str) or not TIME.match(raw["time"]):
         problems.append("orario della pianificazione non valido (usa HH:MM).")
+    minutes = raw.get("catchup", 10)
+    if type(minutes) is not int or not 1 <= minutes <= 720:
+        problems.append("recupero consentito da 1 a 720 minuti.")
+    if raw.get("event") not in (None, "", "mail.ready", "mail.problem"):
+        problems.append("evento non riconosciuto.")
     days = raw.get("days", ALL_DAYS)
     if not isinstance(days, list) or not days or any(isinstance(d, bool) or d not in ALL_DAYS for d in days):
         problems.append("giorni della pianificazione non validi.")
@@ -74,24 +79,49 @@ def schedule_of(draft):
     if not isinstance(raw, dict) or raw.get("enabled") is not True or schedule_problems(config):
         return None
     hour, minute = (int(part) for part in raw["time"].split(":"))
-    return {"hour": hour, "minute": minute, "days": sorted(set(raw.get("days", ALL_DAYS))),
+    return {"event": raw.get("event"), "since": draft.get("updated_at"),
+            "catchup": raw.get("catchup", 10), "hour": hour, "minute": minute, "days": sorted(set(raw.get("days", ALL_DAYS))),
             "mode": raw.get("mode", "dry_run"), "input": dict(config.get("input") or {})}
 
 
 def due_slot(schedule, now):
     """Slot key ("YYYY-MM-DD HH:MM") if ``now`` (aware, local) is inside the start window."""
-    start = now.replace(hour=schedule["hour"], minute=schedule["minute"], second=0, microsecond=0)
-    if start > now:
-        start -= timedelta(days=1)
-    if start.weekday() not in schedule["days"] or not start <= now < start + CATCH_UP:
+    if schedule.get("event"):
+        from core.domain.mail_summary_jobs import morning
+        item = morning()
+        if not item:
+            return None
+        stamp = datetime.fromisoformat(item["finished_at"])
+        success = item["status"] in ("ready", "empty")
+        if success != (schedule["event"] == "mail.ready"):
+            return None
+        if schedule["since"] and stamp < datetime.fromisoformat(schedule["since"]):
+            return None
+        if stamp.astimezone(now.tzinfo).weekday() not in schedule["days"]:
+            return None
+        if 0 <= now.timestamp()-stamp.timestamp() < schedule["catchup"]*60:
+            return schedule["event"] + ":" + item["day"]
         return None
-    return start.strftime("%Y-%m-%d %H:%M")
+    for offset in (0, -1):
+        day = now + timedelta(days=offset)
+        start = _wall_time(schedule, day)
+        if day.weekday() in schedule["days"] and 0 <= now.timestamp()-start.timestamp() < schedule.get("catchup",10)*60:
+            return day.strftime("%Y-%m-%d ") + f"{schedule['hour']:02d}:{schedule['minute']:02d}"
+    return None
+
+
+def _wall_time(schedule, day):
+    # First occurrence in autumn. Shift a nonexistent spring hour by the DST gap.
+    candidate = day.replace(hour=schedule["hour"], minute=schedule["minute"], second=0, microsecond=0, fold=0)
+    return candidate.astimezone(UTC).astimezone(day.tzinfo)
 
 
 def next_start(schedule, now):
+    if schedule.get("event"):
+        return None
     for offset in range(8):
-        day = (now + timedelta(days=offset)).replace(hour=schedule["hour"], minute=schedule["minute"], second=0, microsecond=0)
-        if day.weekday() in schedule["days"] and day > now:
+        day = _wall_time(schedule, now + timedelta(days=offset))
+        if day.weekday() in schedule["days"] and day.timestamp() > now.timestamp():
             return day
     return None
 
@@ -136,6 +166,7 @@ def tick(now=None, *, bindings=None, create=None, draft_root=None, run_root=None
     outcomes = {}
     with _LOCK:
         state = read_state(run_root)
+        active = runs.active_drafts(run_root)
         for row in drafts.list_drafts(draft_root):
             try:
                 draft = drafts.get_draft(row["id"], draft_root)
@@ -153,7 +184,7 @@ def tick(now=None, *, bindings=None, create=None, draft_root=None, run_root=None
                     existing = runs.get_run(reserved_id, run_root) if reserved_id else None
                 except FileNotFoundError:
                     existing = None
-                if existing and existing["draft_id"] == draft["id"] and existing["origin"] == "schedule":
+                if existing and existing["draft_id"] == draft["id"] and existing["origin"] in ("schedule", "event"):
                     entry = {"slot": entry["slot"], "outcome": "queued", "run_id": reserved_id}
                 elif (existing is not None or not reserved_id or entry["slot"] != slot
                       or entry.get("version") != draft["version"]):
@@ -165,7 +196,7 @@ def tick(now=None, *, bindings=None, create=None, draft_root=None, run_root=None
                     reserved_id = None
             if not slot or (entry.get("slot") == slot and not reserved_id):
                 continue
-            if any(r["status"] in runs.ACTIVE for r in runs.list_runs(draft["id"], run_root, limit=5)):
+            if draft["id"] in active:
                 entry = {"slot": slot, "outcome": "skipped", "error": "Un'esecuzione precedente non è ancora terminata."}
             else:
                 # Record the slot first: a failure is reported once, never retried in a loop.
@@ -176,7 +207,7 @@ def tick(now=None, *, bindings=None, create=None, draft_root=None, run_root=None
                 try:
                     run = create(draft["id"], draft["version"], schedule["mode"], schedule["input"],
                                  bindings if bindings is not None else _bindings(), root=run_root, draft_root=draft_root,
-                                 origin="schedule", reserved_id=reserved_id)
+                                 origin="event" if schedule.get("event") else "schedule", reserved_id=reserved_id)
                     entry = {"slot": slot, "outcome": "queued", "run_id": run["id"]}
                 except runs.RunRejected as error:
                     entry = {"slot": slot, "outcome": "rejected", "error": "; ".join(error.problems) or str(error)}
@@ -203,13 +234,12 @@ def overview(now=None, draft_root=None, run_root=None):
             continue
         upcoming = next_start(schedule, now)
         rows.append({"draft_id": row["id"], "title": row["title"], "mode": schedule["mode"],
-                     "time": f"{schedule['hour']:02d}:{schedule['minute']:02d}", "days": schedule["days"],
+                     "event": schedule.get("event"), "time": f"{schedule['hour']:02d}:{schedule['minute']:02d}", "days": schedule["days"],
                      "next_start": upcoming.isoformat() if upcoming else None, "last": state.get(row["id"])})
     return rows
 
 
 def _loop():
-    from core.domain.automation_reminders import deliver_due
     from core.infra.logging import report_swallowed_error
 
     while not _STOP.is_set():
@@ -218,8 +248,21 @@ def _loop():
                 tick()
         except Exception as error:
             report_swallowed_error("automation_schedule_tick", error, component="automation_scheduler")
+        _STOP.wait(TICK_SECONDS)
+
+
+def _delivery_loop():
+    from core.domain.automation_reminders import deliver_due
+    from core.domain.mail_summary_jobs import queue_morning
+    from core.infra.logging import report_swallowed_error
+
+    while not _STOP.is_set():
         try:
-            deliver_due(datetime.now(timezone()))
+            queue_morning(datetime.now(UTC))
+        except Exception as error:
+            report_swallowed_error("morning_delivery", error, component="automation_scheduler")
+        try:
+            deliver_due(datetime.now(UTC))
         except Exception as error:
             report_swallowed_error("automation_reminders_push", error, component="automation_scheduler")
         _STOP.wait(TICK_SECONDS)
@@ -227,15 +270,19 @@ def _loop():
 
 def start():
     """Runs only in the process that owns the automation runner lock."""
-    global _THREAD
+    global _THREAD, _DELIVERY
     if _THREAD and _THREAD.is_alive() or not runs.runner_active():
         return
     _STOP.clear()
     _THREAD = threading.Thread(target=_loop, daemon=True, name="cora-automation-schedule")
     _THREAD.start()
+    _DELIVERY = threading.Thread(target=_delivery_loop, daemon=True, name="cora-deliveries")
+    _DELIVERY.start()
 
 
 def stop():
     _STOP.set()
     if _THREAD:
         _THREAD.join(timeout=2)
+    if _DELIVERY:
+        _DELIVERY.join(timeout=2)

@@ -18,7 +18,7 @@ export type CanvasData = {
 };
 export type CanvasNode = { id: string; type?: string; position: { x: number; y: number }; data: CanvasData };
 export type CanvasEdge = { id: string; source: string; target: string; label?: unknown; type?: string; animated?: boolean; className?: string };
-export type Schedule = { enabled: boolean; time: string; days: number[]; mode: "dry_run" | "live" };
+export type Schedule = { event?:string; catchup?:number; enabled: boolean; time: string; days: number[]; mode: "dry_run" | "live" };
 
 export const EFFECTS: Record<Effect, { label: string; hint: string }> = {
   read: { label: "Legge", hint: "Guarda soltanto, non cambia nulla: sicuro da provare." },
@@ -72,7 +72,7 @@ function subtitleFor(kind: Kind, tool: CatalogTool | undefined, config: Record<s
     return op ? `${String(config.left ?? "?")} ${op.label}${op.unary ? "" : " " + String(config.right ?? "?")}` : "Regola da completare";
   }
   if (kind === "reminder") return `Notifica alle ${String(config.time ?? "07:30")}`;
-  if (kind === "output") return "Raccoglie i risultati";
+  if (kind === "output") return config.destination==="push"?"Avviso sul dispositivo":config.destination==="inbox"?"Avviso in Cora":"Raccoglie i risultati";
   if (!tool) return "Scegli cosa deve fare";
   return tool.hint;
 }
@@ -156,17 +156,18 @@ export function scheduleOf(config: Record<string, unknown> | undefined): Schedul
   if (!raw || typeof raw !== "object") return null;
   const time = typeof raw.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.time) ? raw.time : "08:00";
   const days = Array.isArray(raw.days) ? [...new Set(raw.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [0, 1, 2, 3, 4, 5, 6];
-  return { enabled: raw.enabled === true, time, days: days.length ? days : [0, 1, 2, 3, 4, 5, 6], mode: raw.mode === "live" ? "live" : "dry_run" };
+  return { ...(raw.event ? {event:raw.event} : {}), ...(raw.catchup ? {catchup:raw.catchup} : {}), enabled: raw.enabled === true, time, days: days.length ? days : [0, 1, 2, 3, 4, 5, 6], mode: raw.mode === "live" ? "live" : "dry_run" };
 }
 
 export function describeSchedule(s: Schedule) {
   const when = s.days.length === 7 ? "Ogni giorno" : s.days.join() === "0,1,2,3,4" ? "Giorni feriali" : s.days.map(d => DAYS[d]).join(", ");
+  if(s.event) return (s.event==="mail.ready"?"Riepilogo pronto":"Problema riepilogo")+" · "+when;
   return `${when} alle ${s.time}`;
 }
 
 /** Next local start time of an enabled schedule; days count from Monday = 0. */
 export function nextRun(s: Schedule | null, now = new Date()): Date | null {
-  if (!s?.enabled) return null;
+  if (!s?.enabled || s.event) return null;
   const [h, m] = s.time.split(":").map(Number);
   for (let offset = 0; offset < 8; offset++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, h, m, 0, 0);

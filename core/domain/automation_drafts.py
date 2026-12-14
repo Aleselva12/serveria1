@@ -160,7 +160,11 @@ def list_drafts(root=None):
     with LOCK:
         for path in root.glob("*.json"):
             data = get_draft(path.stem, root)
-            rows.append({key: data[key] for key in ("id", "title", "version", "updated_at", "status")})
+            info = next((n["config"] for n in data["nodes"] if n["kind"] == "trigger"), {})
+            rows.append({**{key: data[key] for key in ("id", "title", "version", "updated_at", "status")},
+                         "area": "business" if info.get("area") == "business" else "personal",
+                         "level": info["level"] if info.get("level") in ("assisted", "agent", "rules") else None,
+                         "tools": [n.get("tool_id") for n in data["nodes"] if n["kind"] == "tool"]})
     return sorted(rows, key=lambda row: row["updated_at"], reverse=True)
 
 
@@ -217,4 +221,7 @@ def duplicate_draft(ident, root=None, tool_ids=None, tool_schemas=None):
         source = get_draft(ident, root)
         clone = {key: source[key] for key in ("title", "description", "nodes", "edges")}
         clone["title"] = ("Copia di " + source["title"])[:120]
+        for node in clone["nodes"]:
+            if node["kind"] == "trigger" and isinstance(node["config"].get("schedule"), dict):
+                node["config"]["schedule"]["enabled"] = False
         return save_draft(clone, root=root, tool_ids=tool_ids, tool_schemas=tool_schemas)

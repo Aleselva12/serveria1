@@ -80,7 +80,7 @@ def get_run(run_id, root=None):
 
 
 SUMMARY_KEYS = ("id", "draft_id", "draft_version", "title", "mode", "status",
-                "created_at", "started_at", "finished_at", "error", "origin")
+                "created_at", "started_at", "finished_at", "error", "origin", "priority", "recoveries")
 # path -> ((mtime_ns, size), summary). The runner, the scheduler and the UI look at
 # every run several times a minute: only files changed since the last look are
 # parsed again (a year of daily runs took ~56 ms per full read on the server).
@@ -117,6 +117,11 @@ def _summaries(root=None):
     return sorted(rows, key=lambda row: row["created_at"], reverse=True)
 
 
+def active_drafts(root=None):
+    with _LOCK:
+        return {r["draft_id"] for r in _summaries(root) if r["status"] in ACTIVE}
+
+
 def list_runs(draft_id, root=None, limit=50):
     with _LOCK:
         return [dict(run) for run in _summaries(root) if run["draft_id"] == draft_id][:limit]
@@ -147,7 +152,7 @@ def create_run(draft_id, version, mode, run_input, bindings, root=None, draft_ro
     """``origin`` is "manual" (the owner pressed start) or "schedule" (the draft's schedule)."""
     if mode not in {"dry_run", "live"}:
         raise ValueError("Modalità non valida.")
-    if origin not in {"manual", "schedule"}:
+    if origin not in {"manual", "schedule", "event"}:
         raise ValueError("Origine dell’esecuzione non valida.")
     if not isinstance(run_input, dict) or len(json.dumps(run_input, ensure_ascii=False, default=str)) > 65536:
         raise ValueError("Valori di avvio non validi o troppo grandi.")
@@ -162,7 +167,11 @@ def create_run(draft_id, version, mode, run_input, bindings, root=None, draft_ro
     problems += [f"Manca il valore di avvio «{name}»." for name in missing]
     if problems:
         raise RunRejected("Il flusso non può essere eseguito.", problems)
-    record = {"id": reserved_id or str(uuid.uuid4()), "draft_id": draft_id, "draft_version": version, "title": draft["title"],
+    trigger = next((node["config"] for node in graph["nodes"] if node["kind"] == "trigger"), {})
+    priority = trigger.get("priority", "normal")
+    if priority not in ("low", "normal", "high"):
+        raise RunRejected("Priorità non valida.")
+    record = {"priority": priority, "id": reserved_id or str(uuid.uuid4()), "draft_id": draft_id, "draft_version": version, "title": draft["title"],
               "mode": mode, "origin": origin, "status": "queued", "input": run_input, "created_at": engine.now(), "started_at": None,
               "finished_at": None, "error": None, "active_seconds": 0.0,
               # Graph and tool bindings are frozen at start: a resumed run executes what the owner launched.
@@ -286,7 +295,7 @@ def process(run, root=None, execute=_execute, decide=approval_decision):
 def _next_queued(root=None):
     with _LOCK:
         queued = [run for run in _summaries(root) if run["status"] == "queued"]
-    return dict(min(queued, key=lambda run: run["created_at"])) if queued else None
+    return dict(min(queued, key=lambda run: ({"high": 0, "normal": 1, "low": 2}.get(run.get("priority"), 1), run["created_at"]))) if queued else None
 
 
 def _loop():
@@ -323,6 +332,13 @@ def recover_interrupted(root=None):
             if row["status"] != "running":
                 continue
             run = get_run(row["id"], root)
+            # Resume only replay-safe runs, once. Never rerun an uncertain live tool call.
+            if (not run.get("recoveries") and (run["mode"] == "dry_run" or not run["bindings"])
+                    and any(n["kind"] == "trigger" and n["config"].get("recover") is True
+                            for n in run["graph"]["nodes"])):
+                run.update(status="queued", recoveries=1)
+                _write(run, root)
+                continue
             for state in run["nodes"].values():
                 if state["status"] == "running" or (state["status"] == "pending" and state.get("started_at")):
                     state.update(status="failed", error="interrotto dal riavvio: controlla in Attività l’esito prima di ripetere.")

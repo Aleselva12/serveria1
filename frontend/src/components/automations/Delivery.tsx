@@ -1,0 +1,48 @@
+import { useEffect, useState } from "react";
+import { toolsApi, type Dispatch } from "../../services/toolsApi";
+
+const states:Record<string,string> = {
+  pending:"Programmata", waiting:"In attesa di un dispositivo", sending:"Invio in corso",
+  retry:"Nuovo tentativo previsto", accepted:"Accettata dal servizio push", failed:"Invio fallito",
+  inbox:"Solo in Cora", legacy:"Esito storico non verificato", expired:"Scaduta", partial:"Invio parziale"
+};
+
+export function Device({value,change,inbox}:{inbox?:boolean;value:unknown;change:(id:string)=>void}){
+  const [data,set] = useState<Dispatch>();
+  const [failed,error] = useState(false);
+  useEffect(()=>{void toolsApi.deliveries().then(set).catch(()=>error(true));},[]);
+  const id=String(value??"");
+  return <label>Dispositivo<select value={id} onChange={e=>change(e.target.value)}>
+    <option value="">Tutti i dispositivi registrati</option>
+    {inbox && <option value="inbox">Solo in Cora</option>}
+    {id && id!=="inbox" && !data?.devices.some(d=>d.id===id) && <option value={id}>Dispositivo non rilevato · {id.slice(-6)}</option>}
+    {data?.devices.map(d=><option key={d.id} value={d.id}>{d.label} · {d.id.slice(-6)}</option>)}
+  </select>{failed?"Elenco non disponibile":data && !data.devices.length?"Attiva le notifiche sul dispositivo per ricevere le push.":""}</label>;
+}
+
+export function Delivery(){
+  const [data,set] = useState<Dispatch>();
+  const [failed,error] = useState(false);
+  useEffect(()=>{
+    let live=true;
+    const load=()=>toolsApi.deliveries().then(d=>{if(live){set(d);error(false);}}).catch(()=>{if(live)error(true);});
+    void load();
+    const timer=setInterval(load,30000);
+    return ()=>{live=false;clearInterval(timer);};
+  },[]);
+  return <section className="auto-content auto-practice">
+    <h2>Sistema · sola lettura</h2>
+    {failed && <p role="alert">Dati non aggiornati. Verifica la connessione.</p>}
+    {data && <>
+      <p>Esecutore {data.active?"attivo":"non attivo in questo processo"} · {data.timezone} · {data.devices.length} dispositivi registrati</p>
+      <article>Mail · preparazione dalle {data.nightly}, avviso dalle 08:00 (Roma). Nessun testo delle email sulla schermata di blocco.</article>
+      <h3>Consegne recenti e programmate</h3>
+      <p>“Accettata” conferma il passaggio al servizio push. Il dispositivo potrebbe essere offline.</p>
+      {!data.items.length && <p>Nessuna consegna registrata.</p>}
+      {data.items.map(r=><article key={r.id+(r.device||"")}>
+        <strong>{r.title}</strong>{new Date(r.created_at).toLocaleString("it-IT")} · {r.label ? r.label+" "+r.device?.slice(-6) : "Cora"}
+        <p>{r.dismissed_at?"Archiviata · ":""}{states[r.push_state==="expired" && r.state!=="accepted"?"expired":r.state || r.push_state]} {r.attempts ? "· tentativi "+r.attempts : ""}</p>
+      </article>)}
+    </>}
+  </section>;
+}

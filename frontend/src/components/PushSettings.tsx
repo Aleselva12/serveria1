@@ -14,6 +14,14 @@ export default function PushSettings({ deviceLabel = "Dispositivo" }: { deviceLa
     permission: typeof Notification === "undefined" ? "unsupported" : Notification.permission,
     subscribed: false,
   });
+  const [label, setLabel] = useState(()=>localStorage.getItem("cora.push.label") || deviceLabel);
+  function register() {
+    const name=label.trim() || deviceLabel;
+    return enablePushNotifications(name).then(next=>{
+      localStorage.setItem("cora.push.label",name);
+      return next;
+    });
+  }
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -43,16 +51,18 @@ export default function PushSettings({ deviceLabel = "Dispositivo" }: { deviceLa
       {!state.supported
         ? "Le notifiche push richiedono l'app installata (PWA) e aperta tramite HTTPS."
         : state.subscribed
-          ? "Questo dispositivo è registrato: riceve i promemoria del calendario e gli avvisi di Cora anche quando Cora non è aperta. Dalle 23 alle 7 gli avvisi arrivano in un unico riepilogo del mattino."
+          ? "Questo dispositivo è registrato: riceve i promemoria del calendario e gli avvisi di Cora anche quando Cora non è aperta. Gli avvisi di salute notturni vengono raggruppati. I promemoria delle automazioni rispettano i propri orari."
           : state.permission === "denied"
             ? "Notifiche bloccate nelle impostazioni del dispositivo o del browser."
             : "Registra questo dispositivo per ricevere i promemoria del calendario e gli avvisi di Cora."}
     </p>
     {message && <p role="status">{message}</p>}
+    {state.supported && <label>Nome per le automazioni <input value={label} maxLength={80} onChange={event=>setLabel(event.target.value)} placeholder="Es. iPhone Alessandro"/></label>}
     <div className="push-settings-actions">
+      {state.subscribed && <button className="solid-button" disabled={busy || !label.trim()} onClick={()=>void act(register,"Nome del dispositivo aggiornato.")}>Salva nome</button>}
       {!state.subscribed ? (
         <button className="solid-button" disabled={busy || !state.supported || state.permission === "denied"}
-          onClick={() => void act(() => enablePushNotifications(deviceLabel), "Notifiche attivate su questo dispositivo.")}>
+          onClick={() => void act(register, "Notifiche attivate su questo dispositivo.")}>
           {busy ? "Attivazione…" : "Attiva notifiche su questo dispositivo"}
         </button>
       ) : (

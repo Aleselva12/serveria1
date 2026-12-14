@@ -34,6 +34,26 @@ class MailSummaryJobsTest(unittest.TestCase):
         self.assertIsNotNone(stored["finished_at"])
         notify.assert_called_once()
 
+    def test_night_is_separate_and_dispatches_once_after_eight(self):
+        start = datetime(2026,12,15,3,5,tzinfo=mail.ROME)
+        with (patch.object(jobs, "_now",return_value=start),
+              patch.object(mail,"summarize",return_value={"status":"ready","summary":"Notte","errors":{}}),
+              patch.object(jobs,"_notify") as immediate,
+              patch("core.domain.automation_reminders.schedule",return_value="saved") as queue):
+            jobs.run_job({"selection":"all","scope":"yesterday","trigger":"nightly"})
+            immediate.assert_not_called()
+            jobs._write(jobs._latest_path(), {"summary":"Manuale"})
+            self.assertEqual(jobs.latest()["morning"]["summary"], "Notte")
+            jobs.set_morning_target("inbox")
+            self.assertEqual(jobs.latest()["target"], "inbox")
+            jobs.queue_morning(start.replace(hour=7,minute=59))
+            queue.assert_not_called()
+            jobs.queue_morning(start.replace(hour=8,minute=0))
+            jobs.queue_morning(start.replace(hour=8,minute=2))
+            queue.assert_called_once()
+            self.assertTrue(queue.call_args.kwargs["inbox_only"])
+            self.assertNotIn("Notte",str(queue.call_args))
+
     def test_failure_keeps_only_error_class(self):
         with patch.object(mail, "summarize", side_effect=RuntimeError("secret token xyz")):
             record = jobs.run_job({"selection": "all", "scope": "inbox", "trigger": "manual"})
