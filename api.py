@@ -27,6 +27,7 @@ from core.api.orchestration_api import router as orchestration_router
 from core.api.permissions_api import router as permissions_router
 from core.api.roadmap_classifier_api import router as roadmap_classifier_router
 from core.api.runtime_api import router as runtime_router
+from core.api.server_register import router as server_register_router
 from core.api.system_api import router as system_router
 from core.auth import AuthMiddleware
 from core.auth import router as auth_router
@@ -118,6 +119,9 @@ async def lifespan(app):
         from core.domain import automation_schedule
         cleanup.callback(automation_schedule.stop)
         automation_schedule.start()
+        from core import server_samples
+        cleanup.callback(server_samples.stop)
+        server_samples.start()
         yield
 
 
@@ -157,6 +161,7 @@ app.include_router(programmer_router)
 app.include_router(system_router)
 app.include_router(conversations_router)
 app.include_router(memory_router)
+app.include_router(server_register_router)
 
 app.add_middleware(
     CORSMiddleware,

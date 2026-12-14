@@ -102,6 +102,18 @@ class ExecutionTrace(BaseCallbackHandler):
         self.model_started[str(run_id)] = time.perf_counter()
         if self.runtime_run:
             from core.infra.event_bus import bus
+            metadata = kwargs.get("metadata") or {}
+            from core.server_samples import latest
+            sample = latest()
+            model = metadata.get("cora_model")
+            machine = metadata.get("cora_machine")
+            observed = next((m for m in (sample or {}).get("models", []) if machine == "local"
+                             and m["name"].removesuffix(":latest") == str(model).removesuffix(":latest")), None)
+            calls = self.runtime_run.timings.setdefault("model_calls", [])
+            calls.append({"role": role, "model": model, "machine": machine,
+                          "at": datetime.now(UTC).isoformat(), "sampleAt": sample["at"] if observed else None,
+                          "placement": observed["placement"] if observed else "unknown"})
+            del calls[:-32]
             self.runtime_run.agents[role] = "running"
             bus.publish("agent.state", role, run_id=self.id, thread_id=self.thread_id, payload={"status": "running"})
         self.start("model", role, run_id, parent_run_id)

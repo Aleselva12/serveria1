@@ -1,3 +1,4 @@
+import ServerRegister from "./ServerRegister";
 import { useEffect, useMemo, useState } from 'react';
 import type { RunSnapshot, CapabilityOperation } from '../services/runtimeApi';
 import { buildEvidence, terminalRun, friendlyName, stepExplanation, layoutEvidence, type TraceEvent, type EvidenceStep } from './activityEvidence';
@@ -57,6 +58,8 @@ export default function ActivityExplorer(props:Props) {
       <div className="ae-progress"><small>EVIDENZE CARICATE</small><div className="ae-progress-blocks">{Array.from({length:14},(_,i)=><i key={i} className={i<Math.round(14*completed/Math.max(1,steps.length))?'filled':''}/>)}</div><span>{completed} / {steps.length} passaggi conclusi · {issues} segnali da verificare</span></div>
       <div className="ae-controls"><button aria-pressed={props.live} onClick={()=>props.onLive(!props.live)}>{props.live?'● Live':'Live in pausa'}</button><button title="Aggiorna dati" onClick={props.onRefresh} disabled={props.loading}>↻</button></div>
     </header>
+    <ServerRegister />
+    {selectedId && <ServerRegister key={selectedId} runId={selectedId} />}
     <div className="ae-layout">
       <aside className="ae-history" aria-label="Storico esecuzioni"><div className="ae-panel-heading"><h3>RICHIESTE E PASSAGGI</h3><span>•••</span></div><label className="ae-search"><span className="sr-only">Cerca per ID, destinazione o stato</span><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Cerca un’esecuzione…"/></label>
         <div className="ae-categories" role="group" aria-label="Filtra passaggi">{[['all','Tutti'],['models','Modelli'],['tools','Strumenti'],['events','Eventi']].map(([id,name])=><button key={id} aria-pressed={category===id} onClick={()=>setCategory(id)}>{name}</button>)}</div>

@@ -1,3 +1,4 @@
+import ServerRegister from "./ServerRegister";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, api } from "../services/api";
@@ -179,6 +180,7 @@ export default function MemoryLibrary() {
   return (
     <section className="memory-card memory-library" aria-busy={busy}>
       <h2>Biblioteca e registro delle esecuzioni</h2>
+      <ServerRegister />
       {error && <div role="alert" className="connection-error">{error}</div>}
       {notice && <p role="status">{notice}</p>}
       <fieldset disabled={busy}>
@@ -326,6 +328,7 @@ export default function MemoryLibrary() {
         </details>
         {evidence && <article>
           <h3>Resoconto {evidence.report.kind} · {evidence.report.target}</h3>
+          <ServerRegister key={evidence.run_id} runId={evidence.run_id} />
           <p>Stato registrato: {evidence.report.status}
             {evidence.report.error_type ? " · " + evidence.report.error_type : ""}</p>
           <p>{new Date(evidence.report.created_at).toLocaleString("it-IT")}

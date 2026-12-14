@@ -161,3 +161,45 @@ richiede il database usa e getta configurato in CI. Controllare in Architettura 
 durata della selezione, il tempo di ricerca e la differenza tra ricerca omessa,
 vuota, non disponibile o con candidati. La presenza di candidati non dimostra che
 il modello abbia citato la fonte giusta.
+
+## Registro tecnico e recupero adattivo
+
+Attività e Biblioteca mostrano lo stesso pannello. Il pannello generale legge
+l'ultimo campione e fino a 60 rilevazioni precedenti all'orario scelto.
+Per singola esecuzione la finestra parte 30 secondi prima della richiesta.
+Le misure precedenti sono contrassegnate. Il pannello mostra stato, motivo di
+arresto, tipo di errore e ultimi passaggi presenti nelle tracce diagnostiche.
+L'ultimo passaggio osservato da solo non prova la causa di un'interruzione.
+
+Il processo in background attende 10 secondi tra i campioni. I controlli
+dei servizi configurati e di Docker, se accessibile, vengono aggiornati circa
+ogni minuto. L'interfaccia di rete è quella visibile dall'API. Nessuna sonda
+Internet esterna. La collocazione è una stima dai byte totali e in VRAM
+restituiti da Ollama locale. Una chiamata su worker remoto non eredita la
+misura del server. I processi molto brevi possono sfuggire al campionamento.
+Le schede NVIDIA richiedono nvidia-smi e l'aggiornamento del componente host.
+
+La migrazione 0015 crea due tabelle private. Il campionatore elimina i dati
+più vecchi di sette giorni. A fine esecuzione si conservano fino a quattro
+blocchi del testo già visibile del modello, al massimo 24000 caratteri per
+blocco. Un arresto improvviso può impedire il salvataggio. La cancellazione
+della chat elimina i blocchi collegati. Il registro tecnico non alimenta la
+ricerca dei ricordi e non include ragionamenti che il provider non espone.
+I backup del database contengono anche queste tabelle e seguono la propria
+politica di conservazione. Eseguire il normale backup prima di aggiornare.
+
+Il budget dei ricordi è fissato al primo richiamo del turno. Senza campione
+recente, con worker remoto o modello non osservato si usano tre estratti e
+1600 caratteri. Si riduce sotto pressione e cresce fino a sette estratti
+e 3800 caratteri per un modello interamente su GPU con contesto già allocato
+sufficiente e VRAM libera. La somma della memoria libera è una stima prudenziale
+per la selezione degli estratti. Non modifica num_ctx, non sposta il modello e
+non certifica che Ollama ripartisca l'inferenza su tutte le GPU. Il filtro di
+pertinenza e il budget finale del modello continuano ad avere precedenza.
+CORA_ADAPTIVE_MEMORY=0 mantiene il budget base.
+
+Prove ripetibili con python -m unittest tests.test_server_register tests.test_memory_benchmark.
+I test con PostgreSQL richiedono il database temporaneo dedicato della CI.
+Il campione di 50 richieste valuta il percorso testuale, senza embedding o
+generazione. Il tempo misurato comprende selezione e recupero, senza inferenza.
+Le simulazioni hardware cambiano soltanto i segnali disponibili al gestore.

@@ -47,7 +47,7 @@ def _nvidia_metric():
         return None
     try:
         result = subprocess.run(
-            [executable, "--query-gpu=name,utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"],
+            [executable, "--query-gpu=name,utilization.gpu,temperature.gpu,memory.total,memory.free", "--format=csv,noheader,nounits"],
             capture_output=True,
             text=True,
             timeout=2,
@@ -55,16 +55,23 @@ def _nvidia_metric():
         )
     except (OSError, UnicodeError, subprocess.SubprocessError):
         return None
+    devices = []
     for row in result.stdout.splitlines():
-        fields = row.rsplit(",", 2)
+        fields = row.rsplit(",", 4)
+        capacity = {}
+        if len(fields) == 5:
+            capacity = {"totalMiB": _number(fields[3]), "freeMiB": _number(fields[4])}
+            fields = fields[:3]
         if len(fields) != 3:
             continue
         label, usage, temp = (field.strip() for field in fields)
         percent, temperature = _number(usage), _number(temp)
         if percent is not None and not 0 <= percent <= 100:
             percent = None
-        if percent is not None or temperature is not None:
-            return {"label": label or "GPU NVIDIA", "percent": percent, "temperatureC": temperature}
+        if capacity or percent is not None or temperature is not None:
+            devices.append({"label": label or "GPU NVIDIA", "percent": percent, "temperatureC": temperature, **capacity})
+    if devices:
+        return {**devices[0], "devices": devices} if "totalMiB" in devices[0] else devices[0]
     return None
 
 

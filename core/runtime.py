@@ -40,6 +40,7 @@ class Run:
     output: str = ""
     output_span: object = None
     thinking: str = ""
+    display_spans: list = field(default_factory=list)
     thinking_span: str = ""
     thinking_truncated: bool = False
     timeout: float = field(default_factory=lambda: run_timeout())
@@ -188,6 +189,13 @@ class Runtime:
                     from psycopg.types.json import Jsonb
                     with db_connection() as conn:
                         conn.execute("UPDATE working_memory SET state=state || %s WHERE thread_id=ANY(%s)", (Jsonb({"status": run.status}), [run.thread_id, *run.component_threads]))
+                    if run.durable and run.display_spans:
+                        with db_connection() as conn:
+                            conn.execute("""INSERT INTO visible_model_output(run_id,conversation_id,spans)
+                                SELECT r.id,c.id,%s FROM runtime_runs r
+                                LEFT JOIN conversations c ON c.id::text=r.thread_id
+                                WHERE r.id=%s AND (r.kind<>'chat' OR c.id IS NOT NULL)
+                                ON CONFLICT DO NOTHING""", (Jsonb(run.display_spans),run.id))
             except Exception as error:
                 from core.infra.logging import report_swallowed_error
                 report_swallowed_error("working_memory_status", error, component="runtime")
@@ -246,7 +254,7 @@ runtime = Runtime()
 
 
 def publish_thinking(run, role, span, text):
-    """Bounded display buffer only: never limits model generation or stores chat history."""
+    """Only output already shown to the owner. Never include it in chat history."""
     if not isinstance(text, str) or not text:
         return
     with run.lock:
@@ -255,10 +263,16 @@ def publish_thinking(run, role, span, text):
             run.thinking = ""
             run.thinking_truncated = False
             bus.publish("thinking.reset", role, run_id=run.id, thread_id=run.thread_id)
+        if not run.display_spans or span != run.display_spans[-1]["span"]:
+            run.display_spans.append({"span": str(span), "role": role, "at": datetime.now(UTC).isoformat()})
+            if len(run.display_spans) > 4:
+                run.display_spans.pop(0)
+                run.display_spans[0]["earlierOmitted"] = True
         run.timings.setdefault("first_thinking_ms", round((time.monotonic()-run.created)*1000, 2))
         run.timings["last_model_chunk_ms"] = round((time.monotonic()-run.created)*1000, 2)
         run.thinking_truncated = run.thinking_truncated or len(run.thinking) + len(text) > 24000
         run.thinking = (run.thinking + text)[-24000:]
+        run.display_spans[-1].update(text=run.thinking, truncated=run.thinking_truncated)
         bus.publish("thinking.delta", role, run_id=run.id, thread_id=run.thread_id,
                     payload={"text": text[-24000:], "truncated": run.thinking_truncated})
 
