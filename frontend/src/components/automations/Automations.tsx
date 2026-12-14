@@ -23,12 +23,13 @@ import {
   uniqueId, type CanvasData, type CatalogTool, type Effect, type Kind, type Schedule,
 } from "./model";
 import { Delivery, Device } from "./Delivery";
+import LanguageDraft from "./LanguageDraft";
 import Practice from "./Practice";
 import LiveServer from "./LiveServer";
 import { AREAS, paramLabel, type Area } from "./toolGuide";
 
 type FlowNodeT = Node<CanvasData, "cora">;
-type Tab = "personal" | "business" | "system" | "practice" | "editor" | "runs" | "tools" | "live";
+type Tab = "language" | "personal" | "business" | "system" | "practice" | "editor" | "runs" | "tools" | "live";
 type Current = { id?: string; version?: number; title: string; description: string };
 const ACTIVE = new Set(["queued", "running", "waiting_approval"]);
 
@@ -398,6 +399,7 @@ function Editor() {
       </div>
 
       <nav className="auto-tabs" aria-label="Raccolte">
+        <button type="button" className="source-button" aria-pressed={tab==="language"} onClick={()=>setTab("language")}><Sparkles size={15}/> Descrivi un’automazione</button>
         {([["personal","Personali"],["business","Aziendali"],["system","Sistema"],["practice","Esercizi"]] as const).map(([id,label])=>
           <button type="button" className="source-button" aria-pressed={tab===id} key={id} onClick={()=>setTab(id)}>{label}</button>)}
         <button type="button" className="source-button" onClick={()=>setTab("editor")}>Editor</button>
@@ -412,8 +414,17 @@ function Editor() {
         })}
       </section>}
       {tab==="system" && <Delivery/>}
+      <div hidden={tab!=="language"}>
+        <LanguageDraft disabled={running || busy} accept={draft=>{
+          if(dirty && !window.confirm("Ci sono modifiche non salvate. Sostituirle con la proposta?")) return false;
+          setCurrent({title:draft.title,description:""});
+          show(draft); setDirty(true); setRuns([]); setWarnings([]); setInput({}); setTab("editor");
+          setNotice("Proposta aperta. Salva la bozza quando sei pronto. L’avvio automatico resta disattivato.");
+          return true;
+        }}/>
+      </div>
       {tab==="practice" && <Practice/>}
-      {!(["personal","business","system","practice"] as Tab[]).includes(tab) && <>
+      {!(["language","personal","business","system","practice"] as Tab[]).includes(tab) && <>
       <div className="auto-flowbar">
         <div>
           <input aria-label="Nome del flusso" value={current.title} maxLength={120} onChange={e => { setCurrent(c => ({ ...c, title: e.target.value })); setDirty(true); }} />

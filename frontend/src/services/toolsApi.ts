@@ -28,9 +28,9 @@ function flowValid(data: ToolFlow) {
     data.edges.every(e => e && typeof e.id === "string" && typeof e.source === "string" &&
       typeof e.target === "string" && typeof e.label === "string");
 }
-async function request(path: string, token = "", init: RequestInit = {}) {
+async function request(path: string, token = "", init: RequestInit = {}, timeout = 15000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const headers = new Headers(init.headers);
     headers.set("Accept", "application/json");
@@ -58,7 +58,7 @@ async function request(path: string, token = "", init: RequestInit = {}) {
     return await response.json();
   } catch (e) {
     if (e instanceof ApiError) throw e;
-    throw new ApiError(controller.signal.aborted ? "Tempo scaduto: esito non confermato. Ricarica le bozze prima di ritentare." : "Backend non raggiungibile.", "offline");
+    throw new ApiError(controller.signal.aborted ? path==="/tools/drafts/propose" ? "Tempo scaduto. Nessuna bozza salvata." : "Tempo scaduto: esito non confermato. Ricarica le bozze prima di ritentare." : "Backend non raggiungibile.", "offline");
   } finally { clearTimeout(timer); }
 }
 export type Dispatch = {
@@ -68,7 +68,18 @@ export type Dispatch = {
   items:{id:string;ref:string;title:string;created_at:string;push_state:string;dismissed_at?:string;
     attempts?:number;state?:string;label?:string;device?:string}[];
 };
+export type Proposal = {question:string} | {draft:AutomationDraft;paths:string[][];model:string};
 export const toolsApi = {
+  async propose(text:string,area:"personal"|"business"):Promise<Proposal>{
+    const d=await request("/tools/drafts/propose","",{method:"POST",body:JSON.stringify({text,area})},200000);
+    if(typeof d?.question==="string" && d.question.trim()) return {question:d.question};
+    if(!flowValid(d?.draft) || typeof d.draft.title!=="string" || d.draft.id || d.draft.version ||
+      !Array.isArray(d.paths) || !d.paths.length || !d.paths.every((path:unknown)=>Array.isArray(path) && path.every(id=>typeof id==="string")) ||
+      d.draft.nodes.some((node:ToolFlow["nodes"][number])=>node.kind==="trigger" && node.config.schedule &&
+        ((node.config.schedule as {enabled:boolean}).enabled!==false || (node.config.schedule as {mode:string}).mode!=="dry_run")))
+      throw new ApiError("Proposta non valida o già attiva.","invalid");
+    return {draft:{...d.draft,status:"draft"},paths:d.paths,model:d.model};
+  },
   async deliveries(): Promise<Dispatch> { return request("/tools/schedules/deliveries"); },
   async definition(id: string): Promise<ToolDefinition> {
     const d = await request("/tools/definition?tool_id=" + encodeURIComponent(id));

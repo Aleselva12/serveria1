@@ -59,6 +59,22 @@ class MemoryLibraryPostgresTests(unittest.TestCase):
             conn.execute("DELETE FROM memory_cards WHERE scope = ANY(%s)",
                          ([self.root, self.project, self.other],))
 
+    def test_sender_matches_complete_visible_addresses_only(self):
+        from core.domain.context_memory import sender_cards
+
+        email = f"cliente+{uuid4()}@example.invalid"
+        for scope, slug, content, state in (
+            (self.project, "match", f"Contatto <{email.upper()}>", "approved"),
+            (self.project, "other", "x" + email, "approved"),
+            (self.project, "draft", email, "draft"),
+            (self.other, "private", email, "approved"),
+        ):
+            library.save_card(card(scope, slug, content=content, state=state))
+        with patch.dict(os.environ, CORA_MEMORY_SCOPE=self.project):
+            self.assertEqual(len(sender_cards(email)["cards"]), 1)
+            self.assertEqual(sender_cards("")["status"], "invalid_sender")
+            self.assertEqual(sender_cards("absent-" + email)["status"], "no_visible_match")
+
     def test_revision_scope_links_and_export(self):
         parent = library.save_card(card(self.root, "shared"))
         unrelated = library.save_card(card(self.other, "shared"))

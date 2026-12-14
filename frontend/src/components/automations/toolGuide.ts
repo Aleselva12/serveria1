@@ -16,6 +16,7 @@ const G: Record<string, Guide> = {
   // Mail
   get_daily_emails: { title: "Mail di un giorno", hint: "Le mail ricevute in una data (vuoto = oggi)", area: "Mail", essential: true },
   search_email_archive: { title: "Cerca nelle mail", hint: "Trova mail per mittente, oggetto o parole", area: "Mail", essential: true },
+  inspect_incoming_mail: { title: "Filtra email", hint: "Verifica il testo e recupera il mittente senza riportare il corpo", area: "Mail" },
   get_email_by_id: { title: "Apri una mail", hint: "Legge una mail precisa dal suo identificativo", area: "Mail" },
   save_email_draft: { title: "Prepara una bozza di mail", hint: "Salva una bozza in Gmail, non la invia mai", area: "Mail", essential: true },
   generate_quote_pdf: { title: "Crea un preventivo PDF", hint: "Genera un preventivo con righe e prezzi", area: "Mail" },

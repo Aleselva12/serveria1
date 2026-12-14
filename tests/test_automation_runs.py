@@ -321,6 +321,15 @@ class RunApiTests(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
+    def test_language_preview_is_owner_only_and_does_not_save(self):
+        path = "/tools/drafts/propose"
+        body = {"area": "personal", "text": "Ogni giorno alle 18 ricordami «Fine lavoro»"}
+        self.assertEqual(self.client.post(path, json=body).status_code, 401)
+        result = self.client.post(path, json=body, headers=self.headers)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["paths"], [["start", "result"]])
+        self.assertEqual(len(drafts.list_drafts()), 1)
+
     def test_archive_and_decisions_require_owner(self):
         path = "/tools/runs/" + self.saved["id"]
         self.assertEqual(self.client.get("/tools/runs/archive/list").status_code, 401)

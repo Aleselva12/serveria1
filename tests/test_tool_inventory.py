@@ -58,6 +58,30 @@ class InventoryTest(unittest.TestCase):
             self.assertNotIn('actor',c['input_schema']['properties'])
             self.assertNotIn('user_approved',c['input_schema']['properties'])
 
+    def test_planner_with_registry_and_mock_mail(self):
+        from types import SimpleNamespace
+
+        from core.domain import automation_language as language
+        from core.governance import find_capability
+
+        entries = module.inventory()["entries"]
+        content = '{"avvio":"mail.received","account":"a","cliente":true,"filtro_mail":"preventivo","risultato":"push","testo":"Verifica"}'
+        with patch("core.models.get_chat_model") as get_model:
+            get_model.return_value.model_copy.return_value = get_model.return_value
+            get_model.return_value.model = "test"
+            get_model.return_value.invoke.return_value = SimpleNamespace(content=content)
+            result = language.propose("Avvertimi delle richieste di preventivo", "business", entries)
+            self.assertIn("draft", result, result.get("question"))
+            self.assertEqual(len(result["paths"]), 2)
+        _, executable = find_capability("email_quotes_agent.inspect_incoming_mail")
+        with patch("email_agent.email_tools._require_permission") as permission, patch(
+            "core.domain.mail.detail", return_value={"sender": "Nome <Client@example.org>", "body": "PREVENTIVO riservato"}
+        ) as detail:
+            result = executable["fn"]("b", "abc", "preventivo")
+            self.assertEqual(result, {"sender": "client@example.org", "matches": True})
+            permission.assert_called_once_with("read_email")
+            detail.assert_called_once_with("b", "abc")
+
     def test_missing_source_is_reported_not_marked_implemented(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = module.inventory(root=Path(tmp))
