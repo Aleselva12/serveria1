@@ -193,6 +193,10 @@ def save_draft(data, ident=None, expected_version=None, root=None, tool_ids=None
     with LOCK:
         version = 1
         if ident:
+            for node in record["nodes"]:
+                rule = node["config"].get("schedule")
+                if node["kind"]=="trigger" and isinstance(rule,dict) and rule.get("event") in ("flow.succeeded","flow.failed") and rule.get("source")==ident:
+                    raise ValueError("Un flusso non può dipendere dal proprio esito.")
             previous = get_draft(ident, root)
             if expected_version != previous["version"]:
                 raise VersionConflict("La bozza è cambiata. Ricaricala prima di salvare.")

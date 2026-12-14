@@ -62,6 +62,7 @@ async function request(path: string, token = "", init: RequestInit = {}) {
   } finally { clearTimeout(timer); }
 }
 export type Dispatch = {
+  schedules?: {draft_id:string;title:string;event?:string;last?:{outcome:string;reason?:string;error?:string}}[];
   devices: {id:string; label:string}[]; active:boolean; timezone:string; nightly:string;
   items:{id:string;ref:string;title:string;created_at:string;push_state:string;dismissed_at?:string;
     attempts?:number;state?:string;label?:string;device?:string}[];
