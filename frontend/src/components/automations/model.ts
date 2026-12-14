@@ -81,7 +81,7 @@ function subtitleFor(kind: Kind, tool: CatalogTool | undefined, config: Record<s
     return op ? `${String(config.left ?? "?")} ${op.label}${op.unary ? "" : " " + String(config.right ?? "?")}` : "Regola da completare";
   }
   if (kind === "reminder") return `Notifica alle ${String(config.time ?? "07:30")}`;
-  if (kind === "output") return config.destination==="push"?"Avviso sul dispositivo":config.destination==="inbox"?"Avviso in Cora":"Raccoglie i risultati";
+  if (kind === "output") return config.destination==="memory"?"Proposta di memoria":config.destination==="push"?"Avviso sul dispositivo":config.destination==="inbox"?"Avviso in Cora":"Raccoglie i risultati";
   if (!tool) return "Scegli cosa deve fare";
   return tool.hint;
 }

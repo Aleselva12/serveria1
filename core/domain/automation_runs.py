@@ -89,7 +89,16 @@ _INDEX: dict[str, tuple[tuple[int, int], dict]] = {}
 
 
 def summary(run):
-    return {key: run.get(key) for key in SUMMARY_KEYS}
+    row = {key: run.get(key) for key in SUMMARY_KEYS}
+    if run.get("mode") == "live" and run.get("status") == "succeeded":
+        row["proposals"] = [key for key, node in run.get("nodes", {}).items()
+                            if node.get("proposal") and node["status"] == "done" and node["kind"] == "output"]
+    return row
+
+
+def archive_rows():
+    with _LOCK:
+        return [dict(row) for row in _summaries()]
 
 
 def _summaries(root=None):

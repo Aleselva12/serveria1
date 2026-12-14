@@ -1,12 +1,14 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from core.access import owner_dependency
 from core.domain import automation_drafts as store
+from core.domain import automation_memory as archive
 from core.domain import automation_runs as runs
 from core.domain import automation_schedule as schedules
+from core.domain.memory import MemoryConflict
 from core.tool_inventory import inventory
 
 router = APIRouter(
@@ -45,10 +47,12 @@ def _run(fn):
         return fn()
     except runs.RunRejected as error:
         raise HTTPException(422, {"message": str(error), "problems": error.problems}) from error
+    except MemoryConflict as error:
+        raise HTTPException(409, str(error)) from error
     except store.VersionConflict as error:
         raise HTTPException(409, str(error)) from error
     except FileNotFoundError as error:
-        raise HTTPException(404, "Bozza non trovata.") from error
+        raise HTTPException(404, "Bozza o esecuzione non trovata.") from error
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     except OSError as error:
@@ -125,6 +129,28 @@ def start_run(draft_id: str, body: RunInput, request: Request):
 @router.get("/{draft_id}/runs")
 def list_runs(draft_id: str):
     return _run(lambda: (store.get_draft(draft_id), runs.list_runs(draft_id))[1])
+
+
+class ReviewInput(BaseModel):
+    node: str = Field(min_length=1, max_length=80)
+    fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    action: Literal["approve", "reject"]
+
+
+@runs_router.get("/archive/list")
+def archive_list(view: Literal["all", "runtime", "automation", "pending"] = "all",
+                 offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=100)] = 20):
+    return archive.timeline(view, offset, limit)
+
+
+@runs_router.get("/{run_id}/evidence")
+def automation_evidence(run_id: str):
+    return _run(lambda: archive.evidence(run_id))
+
+
+@runs_router.post("/{run_id}/review")
+def review_proposal(run_id: str, body: ReviewInput):
+    return _run(lambda: archive.review(run_id, body.node, body.fingerprint, body.action == "approve"))
 
 
 @runs_router.get("/{run_id}")

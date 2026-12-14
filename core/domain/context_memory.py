@@ -126,7 +126,17 @@ def open_reference(ref, offset=0):
                 doc = row.pop("document")
                 row.update(title=doc["title"], assertion=doc["assertion"], text=doc["content"],
                            links=[(r["kind"], "card:"+r["target_id"]) for r in doc.get("relations", [])],
-                           sources=["run:"+s for s in doc.get("source_runs", [])])
+                           sources=["run:"+s for s in doc.get("source_runs", [])]
+                           + (["automation:"+str(uid)] if doc.get("source_automation") else []))
+        elif kind == "automation":
+            # Never forward a raw graph, inputs or sibling proposals to the model.
+            row = conn.execute(f"""SELECT r.run_id, r.decided_at, c.scope, v.version,
+                    v.document->>'description' AS provenance, v.document->>'content' AS text,
+                    v.document->>'assertion' AS assertion
+                FROM automation_memory_reviews r JOIN memory_cards c ON c.id=r.card_id
+                JOIN memory_card_versions v ON v.card_id=c.id AND v.version=c.current_version
+                WHERE r.card_id=%s AND c.scope=ANY(%s) AND v.document->>'state'='approved'
+                  AND {_VALID_NOW} ORDER BY r.decided_at DESC, c.id LIMIT 1""", (uid, scopes())).fetchone()
         elif kind == "memory":
             row = conn.execute("""SELECT key AS title,version,assertion,content AS text,source FROM memories
                 WHERE id=%s AND (expires_at IS NULL OR expires_at>now())""", (uid,)).fetchone()

@@ -51,3 +51,14 @@ Decisioni per il frontend dedicato
 - Affiancare allo storico la provenienza navigabile e il motivo del mancato avvio. Mostrare separatamente ultimo controllo della fonte, ultima occorrenza, attesa in coda e limite residuo.
 - Suggerire dati disponibili in base alla fonte con un selettore tipizzato, senza chiedere di scrivere riferimenti a mano. Simulare eventi con esempi locali.
 - Mostrare il rischio di reazioni indirette tra flussi e servizi e prevedere una pausa rapida. Non consentire la promozione automatica di risultati IA a memoria approvata.
+
+## Cronologia e memoria
+
+In Attività e Gestione Memoria apri **Cronologia e proposte di memoria**. Il filtro unisce esecuzioni degli agenti e automazioni per data di creazione, con pagine di 20. Il registro letterale legge la copia del flusso salvata all'avvio e gli stati registrati nei nodi. È uno storico per esecuzione, non una registrazione di ogni transizione. Le consegne mostrano lo stato disponibile al momento della lettura, anche per avvisi condivisi. Il resoconto rielaborato è una proiezione deterministica di esito, risultati, conteggi, errori e consegne. Nessuna chiamata a un modello e nessuna deduzione sul motivo di un errore sconosciuto.
+
+Nel nodo Risultato scegli **Proponi una memoria**, scegli esplicitamente personale o aziendale e indica un testo breve con campi puntuali, ad esempio “Colore preferito per il telo {{input.colore}}”. Evita dati sensibili. La proposta viene conservata nello storico. Solo un flusso reale riuscito con nodo eseguito entra in **Proposte da verificare**. Apri la fonte, controlla il contenuto e scegli Approva e salva o Scarta. Un testo sbagliato va scartato e corretto all'origine.
+
+- La decisione riguarda un singolo nodo di una singola esecuzione. La migrazione 0018 registra la decisione e collega la scheda nella stessa transazione. Prima del rilascio salvare PostgreSQL e il volume di stato delle automazioni insieme.
+- Una scheda approvata nasce come deduzione. Testi uguali dopo normalizzazione di maiuscole e spazi condividono la chiave automatica nell'ambito. In caso di conflitto controllare la scheda già presente e scartare il duplicato. Nessuna fusione semantica. Archiviare la scheda in Gestione Memoria per toglierla dal recupero. Il rifiuto lascia intatto lo storico.
+- Il supervisore vede soltanto schede valide nell'ambito configurato da CORA_MEMORY_SCOPE e nei suoi antenati. Con global non vede le schede personale o aziendale. La fonte automatica per gli agenti espone solo il testo corrente approvato e la provenienza. Il registro completo resta al proprietario.
+- Per la revisione grafica mantenere separati esito, consegna e lettura. Mostrare una sola riga per esecuzione, titolo corto, badge per proposte aperte e dettagli su richiesta. Aggiungere nel pannello del nodo una scelta guidata dei campi, con anteprima e confronto fra proposta e schede simili. Evitare di mostrare contenuti in Home o nelle notifiche.

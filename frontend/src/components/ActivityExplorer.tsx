@@ -1,3 +1,4 @@
+import AutomationRegister from "./AutomationRegister";
 import ServerRegister from "./ServerRegister";
 import { useEffect, useMemo, useState } from 'react';
 import type { RunSnapshot, CapabilityOperation } from '../services/runtimeApi';
@@ -58,6 +59,7 @@ export default function ActivityExplorer(props:Props) {
       <div className="ae-progress"><small>EVIDENZE CARICATE</small><div className="ae-progress-blocks">{Array.from({length:14},(_,i)=><i key={i} className={i<Math.round(14*completed/Math.max(1,steps.length))?'filled':''}/>)}</div><span>{completed} / {steps.length} passaggi conclusi · {issues} segnali da verificare</span></div>
       <div className="ae-controls"><button aria-pressed={props.live} onClick={()=>props.onLive(!props.live)}>{props.live?'● Live':'Live in pausa'}</button><button title="Aggiorna dati" onClick={props.onRefresh} disabled={props.loading}>↻</button></div>
     </header>
+    <AutomationRegister onRuntime={onSelect} />
     <ServerRegister />
     {selectedId && <ServerRegister key={selectedId} runId={selectedId} />}
     <div className="ae-layout">

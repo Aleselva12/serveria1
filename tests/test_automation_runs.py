@@ -321,6 +321,18 @@ class RunApiTests(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
+    def test_archive_and_decisions_require_owner(self):
+        path = "/tools/runs/" + self.saved["id"]
+        self.assertEqual(self.client.get("/tools/runs/archive/list").status_code, 401)
+        self.assertEqual(self.client.get(path + "/evidence").status_code, 401)
+        body = {"action": "approve", "node": "end", "fingerprint": "a" * 64}
+        self.assertEqual(self.client.post(path + "/review", json=body).status_code, 401)
+        self.assertEqual(self.client.post(path + "/review", json=body, headers=self.headers).status_code, 404)
+        with patch("core.domain.automation_memory.timeline", return_value={"items": [], "more": False}) as timeline:
+            response = self.client.get("/tools/runs/archive/list?view=pending", headers=self.headers)
+            self.assertEqual(response.status_code, 200)
+            timeline.assert_called_once_with("pending", 0, 20)
+
     def test_start_list_get_and_cancel(self):
         url = f"/tools/drafts/{self.saved['id']}/runs"
         body = {"version": 1, "mode": "dry_run", "input": {"topic": "x"}}

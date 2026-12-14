@@ -35,6 +35,7 @@ class CardDocument(BaseModel):
     kind: Literal["note", "entity", "fact", "decision", "brief"]
     assertion: Literal["user_statement", "observation", "inference"] = "user_statement"
     state: CardState = "draft"
+    source_automation: UUID | None = None
     source_runs: list[UUID] = Field(default_factory=list, max_length=10)
     relations: list[Relation] = Field(default_factory=list, max_length=20)
     valid_from: datetime | None = None
@@ -46,7 +47,7 @@ class CardDocument(BaseModel):
             raise ValueError("Le date di validità devono includere il fuso orario.")
         if self.valid_from and self.valid_until and self.valid_until <= self.valid_from:
             raise ValueError("La fine della validità deve seguire l'inizio.")
-        if self.assertion != "user_statement" and self.state == "approved" and not self.source_runs:
+        if self.assertion != "user_statement" and self.state == "approved" and not (self.source_runs or self.source_automation):
             raise ValueError("Osservazioni e deduzioni approvate richiedono una fonte.")
         if len(set(self.source_runs)) != len(self.source_runs):
             raise ValueError("Le fonti devono essere univoche.")
@@ -99,8 +100,10 @@ def _validate_references(connection, card_id, scope, document):
             raise ValueError("Una delle esecuzioni indicate come fonte non esiste.")
 
 
-def _save_card(connection, document: CardCreate | CardEdit, card_id: UUID | None = None) -> dict:
+def _save_card(connection, document: CardCreate | CardEdit, card_id: UUID | None = None, *, reviewed=False) -> dict:
     if isinstance(document, CardCreate):
+        if document.source_automation and not reviewed:
+            raise MemoryConflict("Usa la revisione della proposta per collegare una fonte automatica.")
         card_id, scope, version = uuid4(), document.scope, 1
         created = connection.execute(
             """INSERT INTO memory_cards (id, scope, slug, current_version)
@@ -117,13 +120,18 @@ def _save_card(connection, document: CardCreate | CardEdit, card_id: UUID | None
             raise KeyError(card_id)
         if card["current_version"] != document.expected_version:
             raise MemoryConflict("La scheda è cambiata. Riaprila prima di salvare.")
+        previous = connection.execute(_CARD_SELECT + " WHERE c.id = %s", (card_id,)).fetchone()
+        if previous["document"].get("source_automation") != (str(document.source_automation) if document.source_automation else None):
+            raise MemoryConflict("La fonte automatica non può essere cambiata.")
         scope, version = card["scope"], document.expected_version + 1
 
+    if document.source_automation and document.assertion == "user_statement":
+        raise MemoryConflict("Una proposta automatica non è una dichiarazione dell’utente.")
     _validate_references(connection, card_id, scope, document)
     connection.execute(
         "INSERT INTO memory_card_versions (card_id, version, document) VALUES (%s, %s, %s)",
         (card_id, version, Jsonb(document.model_dump(
-            mode="json", exclude={"scope", "slug", "expected_version"},
+            mode="json", exclude={"scope", "slug", "expected_version"} | (set() if document.source_automation else {"source_automation"}),
         ))),
     )
     if version > 1:
