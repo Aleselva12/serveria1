@@ -25,3 +25,29 @@
 - Mail → Avviso delle 08:00 permette di scegliere tutti i dispositivi, uno solo o la sola casella di Cora. La scelta vale per gli avvisi del mattino ancora da creare. Riepiloghi manuali e calendario mantengono le proprie regole.
 - Il pulsante Prova non deve salvare implicitamente una nuova pianificazione dal vivo. Durante la prova si avvisa se la bozza con modifiche è in modalità live automatica.
 - Il riquadro Routine in Home indica l’evento al posto di un orario fittizio. L’editor evita nuovi ingressi duplicati e impedisce di collegare due volte gli stessi punti.
+
+## Eventi e risorse · seconda iterazione
+
+Nel nodo Avvio seleziona Quando e i giorni. La scelta di un evento, di un account o di un flusso di origine riporta la modalità su Prova. Salva e verifica in Storico. L'ora usata per i giorni è quella del server. I due eventi del riepilogo mantengono la regola di un avvio giornaliero. Per le nuove fonti conta ogni singola occorrenza dopo l'ultimo salvataggio, entro il ritardo ammesso.
+
+| Origine | Attivazione | Dati disponibili oltre a input.event.type, id e at |
+|---|---|---|
+| Gmail | Messaggio ancora nella posta in arrivo al controllo | account a/b, message_id. Nessun testo o mittente |
+| Libreria IA | Importazione o caricamento completati dagli endpoint di copia | path relativo. Nessun monitor generale di Nextcloud |
+| Chat | Allegato caricato o richiesta della conversazione conclusa / fallita | Per la richiesta, record_id della conversazione e status |
+| Audio | Registrazione creata o trascrizione conclusa | Per la trascrizione, record_id audio e status |
+| Flussi | Esito reale del flusso selezionato | status. Escluse prove e cancellazioni. Massimo cinque flussi nella catena, nessun ritorno su un antenato |
+| Server | Nuovo avviso di salute, perdita/ripresa Ollama, GPU che torna sotto il 15% con 4 GiB liberi | Per le transizioni servono stato opposto e due conferme consecutive, intervallo massimo 45 secondi |
+
+Esempio per una condizione sul nodo successivo: {{input.event.account}} uguale ad a. I dati sono valori di ingresso, non autorizzazioni. Non inserire stringhe provenienti da documenti in comandi. Le azioni già soggette ad approvazione continuano a seguire le proprie regole. Il pulsante manuale non fabbrica un evento. Per il test con dati reali scegliere avvio automatico in modalità Prova.
+
+Il pianificatore rilegge le fonti ogni 30 secondi e ammette un evento alla volta per bozza. Una bozza occupata non impedisce l'avvio di un'altra. Gli eventi ancora in sospeso scadono alla fine del recupero, anche con arretrato. Un identificativo deterministico lega ogni evento e bozza al file della sua esecuzione. Conservare questi file, anche nel ripristino. Le verifiche sui cicli riguardano il concatenamento esplicito, non reazioni indirette a servizi esterni.
+
+Il controllo Gmail è separato e si attiva solo con flussi abilitati, anche in prova. In Sistema è visibile l’ora e l’esito dell’ultimo controllo di ogni account attivo. Il selettore propone almeno dieci minuti di recupero per Gmail. Ogni 60 secondi consulta fino a 5 pagine di 100 identificativi per account e acquisisce le date di massimo 50 nuove mail utili. Non equivale a una sottoscrizione istantanea. Messaggi rimossi prima del controllo, disservizi o picchi oltre la finestra possono far perdere eventi. Il registro temporaneo di Gmail e delle copie Libreria IA viene ripulito ogni ora oltre 24 ore. Gli input già inclusi nello storico seguono la durata delle esecuzioni. Una copia riuscita resta valida anche se la registrazione dell'evento fallisce.
+
+Nei requisiti di partenza si può scegliere runtime inattivo da due minuti, CPU/RAM sotto soglia oppure GPU disponibile con RAM sotto soglia. Le condizioni vengono controllate quando l'esecutore sceglie il prossimo lavoro automatico. I dati hardware devono essere recenti. Il limite di attesa in coda decorre dall'accodamento ed è separato dalla finestra di recupero degli eventi. Nessuna riserva di hardware, cambio macchina o sospensione di lavori già avviati.
+
+Decisioni per il frontend dedicato
+- Affiancare allo storico la provenienza navigabile e il motivo del mancato avvio. Mostrare separatamente ultimo controllo della fonte, ultima occorrenza, attesa in coda e limite residuo.
+- Suggerire dati disponibili in base alla fonte con un selettore tipizzato, senza chiedere di scrivere riferimenti a mano. Simulare eventi con esempi locali.
+- Mostrare il rischio di reazioni indirette tra flussi e servizi e prevedere una pausa rapida. Non consentire la promozione automatica di risultati IA a memoria approvata.

@@ -18,7 +18,7 @@ import { api } from "../../services/api";
 import { RunRejectedError, toolsApi } from "../../services/toolsApi";
 import type { AutomationRun, DraftSummary, RunSummary, ToolEntry } from "../../types/contracts";
 import {
-  DAYS, EFFECTS, KIND_LABEL, OPERATORS, RECIPES, STATUS_LABEL, carriedEdges, catalogFrom, describeSchedule, edgeLabelFor,
+  DAYS, EFFECTS, EVENT_LABELS, KIND_LABEL, OPERATORS, RECIPES, STATUS_LABEL, carriedEdges, catalogFrom, describeSchedule, edgeLabelFor,
   emptyDraft, explainRefs, fromCanvas, inputNames, nextRun, nodeData, overlayRun, recipeDraft, scheduleOf, toCanvas, traceOf,
   uniqueId, type CanvasData, type CatalogTool, type Effect, type Kind, type Schedule,
 } from "./model";
@@ -95,7 +95,8 @@ function Editor() {
   const node = nodes.find(n => n.id === selected);
   const trigger = nodes.find(n => n.data.kind === "trigger");
   const schedule = scheduleOf(trigger?.data.config);
-  const names = useMemo(() => inputNames(nodes), [nodes]);
+  const names = useMemo(() => inputNames(nodes).filter(name=>name!=="event" || !schedule?.event ||
+    ["mail.ready","mail.problem"].includes(schedule.event)), [nodes,schedule?.event]);
   const running = !!run && ACTIVE.has(run.status);
 
   const onNodesChange = useCallback((changes: NodeChangeset<FlowNodeT>) => {
@@ -470,7 +471,7 @@ function Editor() {
               <input className="auto-node-name" aria-label="Nome nodo" value={node.data.label} maxLength={160} onChange={e => updateNode(node.id, { label: e.target.value })} />
               <p>{node.data.kind === "tool" ? (node.data.toolId ? EFFECTS[node.data.effect].hint : "Scegli qui sotto cosa deve fare questo blocco.") : KIND_LABEL[node.data.kind] + " · " + node.data.subtitle}</p>
               <div className="auto-node-tabs">{(["Parametri", "Input", "Output"] as const).map(t => <button className={`source-button ${nodeTab === t ? "selected" : ""}`} onClick={() => setNodeTab(t)} key={t}>{t === "Parametri" ? "Impostazioni" : t === "Input" ? "Cosa entra" : "Cosa esce"}</button>)}</div>
-              {nodeTab === "Parametri" ? <Inspector node={node} catalog={catalog} names={names} upstream={upstream} labels={Object.fromEntries(nodes.map(n => [n.id, n.data.label]))}
+              {nodeTab === "Parametri" ? <Inspector drafts={drafts.filter(d=>d.id!==current.id)} node={node} catalog={catalog} names={names} upstream={upstream} labels={Object.fromEntries(nodes.map(n => [n.id, n.data.label]))}
                 onConfig={c => setConfig(node.id, c)} onTool={id => {
                   const tool = catalog.find(t => t.id === id);
                   updateNode(node.id, { toolId: id || null, label: tool && (node.data.label === KIND_LABEL.tool || !node.data.toolId) ? tool.title : node.data.label });
@@ -519,11 +520,11 @@ function Editor() {
       </>}
 
       {tab === "runs" && <section className="auto-content">
-        <div className="auto-content-head"><h2>Storico</h2><span>{current.id ? "LE ULTIME VOLTE CHE QUESTO FLUSSO È PARTITO" : "SALVA IL FLUSSO PER PROVARLO"}</span></div>
+        <div className="auto-content-head"><h2>Storico</h2><button className="source-button" disabled={!current.id} onClick={()=>{if(current.id)void toolsApi.listRuns(current.id).then(setRuns).catch(e=>setNotice(String(e)));}}>Aggiorna</button><span>{current.id ? "LE ULTIME VOLTE CHE QUESTO FLUSSO È PARTITO" : "SALVA IL FLUSSO PER PROVARLO"}</span></div>
         {runs.length ? <div className="auto-run-table">{runs.map(r => { const I = statusIcon(r.status); return (
           <article key={r.id} className={"status-" + r.status} onClick={() => void openRun(r.id)}>
-            <I size={18} /><strong>{runLabel[r.status]}</strong><span>{r.mode === "live" ? "Esecuzione vera" : "Prova"}{(r as { origin?: string }).origin === "schedule" ? " · programmata" : (r as {origin?:string}).origin==="event"?" · da evento":""}</span>
-            <time>{new Date(r.created_at).toLocaleString("it-IT")}</time><small>{r.error ?? "Apri sulla mappa"}</small>
+            <I size={18} /><strong>{runLabel[r.status]}</strong><span>{r.mode === "live" ? "Esecuzione vera" : "Prova"}{(r as { origin?: string }).origin === "schedule" ? " · programmata" : (r as {origin?:string}).origin==="event"?" · "+(EVENT_LABELS[r.event_type??""]??"da evento"):""}</span>
+            <time>{new Date(r.created_at).toLocaleString("it-IT")}</time><small>{r.error ?? (r.status==="queued" && r.wait_reason ? r.wait_reason : r.recoveries?"Ripresa dopo riavvio":r.chain && r.chain.length>1 ? "Catena · passaggio "+r.chain.length : "Apri sulla mappa")}</small>
           </article>); })}</div>
           : <div className="auto-empty-state"><Activity size={36} /><h3>Questo flusso non è ancora partito.</h3><button className="source-button" onClick={() => setTab("editor")}><ArrowLeft size={14} />Torna al flusso</button></div>}
       </section>}
@@ -569,8 +570,8 @@ function Editor() {
   </div>;
 }
 
-function Inspector({ node, catalog, names, upstream, labels, onConfig, onTool, onField, onRef }: {
-  node: FlowNodeT; catalog: CatalogTool[]; names: string[]; upstream: FlowNodeT[]; labels: Record<string, string>;
+function Inspector({ drafts, node, catalog, names, upstream, labels, onConfig, onTool, onField, onRef }: {
+  drafts: DraftSummary[]; node: FlowNodeT; catalog: CatalogTool[]; names: string[]; upstream: FlowNodeT[]; labels: Record<string, string>;
   onConfig: (c: Record<string, unknown>) => void; onTool: (id: string) => void; onField: (f: string | null) => void; onRef: (r: string) => void;
 }) {
   const config = node.data.config;
@@ -589,17 +590,38 @@ function Inspector({ node, catalog, names, upstream, labels, onConfig, onTool, o
     return <>
       <label className="auto-check"><input type="checkbox" checked={s.enabled} onChange={e => set({ enabled: e.target.checked })} />Avvio automatico</label>
       <div className={s.enabled ? "" : "auto-dim"}>
-        <label>Quando<select value={s.event??""} onChange={e=>set({event:e.target.value})}><option value="">A un orario</option><option value="mail.ready">Riepilogo notturno pronto o vuoto</option><option value="mail.problem">Primo errore o riepilogo parziale della notte</option></select></label>
+        <label>Quando<select value={s.event??""} onChange={e=>set({event:e.target.value,source:undefined,account:undefined,mode:"dry_run",catchup:e.target.value==="mail.received"?Math.max(10,s.catchup??10):s.catchup})}>
+          <option value="">A un orario</option>
+          {Object.entries(EVENT_LABELS).map(([id,title])=><option key={id} value={id}>{title}</option>)}
+        </select></label>
+        {s.event?.startsWith("flow.") && <label>Flusso di origine<select value={s.source??""} onChange={e=>set({source:e.target.value,mode:"dry_run"})}>
+          <option value="">Scegli un flusso salvato</option>
+          {drafts.map(d=><option key={d.id} value={d.id}>{d.title} · {d.id.slice(-5)}</option>)}
+        </select><small>Solo esecuzioni reali. Le prove non attivano altri flussi.</small></label>}
+        {s.event==="mail.received" && <label>Posta in arrivo<select value={s.account??"all"} onChange={e=>set({account:e.target.value,mode:"dry_run"})}>
+          <option value="all">Entrambi gli account</option><option value="a">A · Tessitura Selva</option><option value="b">B · Personale</option>
+        </select><small>Controllo ogni minuto. Il flusso riceve account e ID, senza testo della mail.</small></label>}
+        {s.event && !["mail.ready","mail.problem"].includes(s.event) && <details><summary>Dati dell’evento</summary>
+          <p>Nei parametri puoi usare {"{{input.event.id}}"}, {"{{input.event.type}}"} e {"{{input.event.at}}"}.</p>
+          {s.event==="mail.received" && <p>{"{{input.event.account}} · {{input.event.message_id}}"}</p>}
+          {["audio.completed","chat.completed","chat.failed"].includes(s.event) && <p>{"{{input.event.record_id}}"} · registrazione o conversazione.</p>}
+          {s.event==="library.added" && <p>{"{{input.event.path}}"} · percorso relativo nella Libreria IA.</p>}
+        </details>}
         {!s.event && <label>Orario del server<input type="time" value={s.time} onChange={e => set({ time: e.target.value })} /></label>}
-        <label>Recupero in ritardo<select value={s.catchup??10} onChange={e=>set({catchup:Number(e.target.value)})}>{[1,10,30,60,180,720].map(m=><option value={m} key={m}>{m} min</option>)}</select></label>
+        <label>Recupero in ritardo<select value={s.catchup??10} onChange={e=>set({catchup:Number(e.target.value)})}>{[1,10,30,60,180,720].filter(m=>m>1||s.event!=="mail.received").map(m=><option value={m} key={m}>{m} min</option>)}</select></label>
         <div className="auto-days">{DAYS.map((d, i) => <button key={d} className={`source-button ${s.days.includes(i) ? "on" : ""}`} onClick={() => set({ days: s.days.includes(i) ? s.days.filter(x => x !== i) : [...s.days, i] })}>{d}</button>)}</div>
         <label>Modalità<select value={s.mode} onChange={e => set({ mode: e.target.value as Schedule["mode"] })}><option value="dry_run">Prova a vuoto (sicura)</option><option value="live">Dal vivo</option></select></label>
-        <p className="auto-note">{s.enabled && s.event ? "Un avvio al giorno dopo l’evento." : s.enabled && next ? "Prossimo avvio: " + next.toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Senza pianificazione si avvia solo a mano."}</p>
+        <p className="auto-note">{s.enabled && s.event ? (["mail.ready","mail.problem"].includes(s.event)?"Un avvio al giorno dopo l’evento.":"Un avvio per evento nella finestra di recupero. Cambiare evento riporta il flusso in prova.") : s.enabled && next ? "Prossimo avvio: " + next.toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Senza pianificazione si avvia solo a mano."}</p>
       </div>
       <details><summary>Organizzazione e priorità</summary>
         <label>Raccolta<select value={String(config.area??"personal")} onChange={e=>onConfig({...config,area:e.target.value})}><option value="personal">Personali</option><option value="business">Aziendali</option></select></label>
         <label>Livello<select value={String(config.level??"")} onChange={e=>onConfig({...config,level:e.target.value})}><option value="">Automatico</option><option value="rules">Deterministica</option><option value="assisted">Assistita</option><option value="agent">Agentica</option></select></label>
         <label>Priorità in coda<select value={String(config.priority??"normal")} onChange={e=>onConfig({...config,priority:e.target.value})}><option value="low">Bassa</option><option value="normal">Normale</option><option value="high">Alta</option></select></label>
+        <label>Risorse per gli avvii automatici<select value={String(config.resource??"any")} onChange={e=>onConfig({...config,resource:e.target.value})}>
+          <option value="any">Nessun vincolo</option><option value="idle">Runtime libero da 2 minuti</option>
+          <option value="light">CPU sotto 70% e RAM sotto 85%</option><option value="gpu">GPU sotto 15%, 4 GiB liberi e RAM sotto 85%</option>
+        </select></label>
+        {!!config.resource && config.resource!=="any" && <label>Attesa massima in coda<select value={Number(config.waitMinutes??30)} onChange={e=>onConfig({...config,waitMinutes:Number(e.target.value)})}>{[1,5,15,30,60,180,720].map(m=><option key={m} value={m}>{m} min</option>)}</select></label>}
         <label className="auto-check"><input type="checkbox" checked={config.recover===true} onChange={e=>onConfig({...config,recover:e.target.checked})}/>Riprendi una volta dopo riavvio (solo prove o flussi senza strumenti)</label>
       </details>
       {names.length > 0 && <>

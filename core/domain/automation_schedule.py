@@ -25,6 +25,7 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from core.domain import automation_drafts as drafts
+from core.domain import automation_events as events
 from core.domain import automation_runs as runs
 
 TICK_SECONDS = 30
@@ -34,6 +35,7 @@ _LOCK = threading.RLock()
 _STOP = threading.Event()
 _THREAD = None
 _DELIVERY = None
+_INBOX = None
 
 
 def timezone():
@@ -56,8 +58,17 @@ def schedule_problems(config):
     minutes = raw.get("catchup", 10)
     if type(minutes) is not int or not 1 <= minutes <= 720:
         problems.append("recupero consentito da 1 a 720 minuti.")
-    if raw.get("event") not in (None, "", "mail.ready", "mail.problem"):
+    elif raw.get("event")=="mail.received" and minutes < 2:
+        problems.append("per la posta in arrivo scegli almeno due minuti di recupero.")
+    if raw.get("event") not in (None, "", "mail.ready", "mail.problem", *events.STREAMS):
         problems.append("evento non riconosciuto.")
+    if raw.get("event") in events.CHAINS:
+        try:
+            uuid.UUID(str(raw.get("source")))
+        except ValueError:
+            problems.append("scegli il flusso di origine.")
+    if raw.get("account","all") not in ("a","b","all"):
+        problems.append("account non valido.")
     days = raw.get("days", ALL_DAYS)
     if not isinstance(days, list) or not days or any(isinstance(d, bool) or d not in ALL_DAYS for d in days):
         problems.append("giorni della pianificazione non validi.")
@@ -79,13 +90,17 @@ def schedule_of(draft):
     if not isinstance(raw, dict) or raw.get("enabled") is not True or schedule_problems(config):
         return None
     hour, minute = (int(part) for part in raw["time"].split(":"))
-    return {"event": raw.get("event"), "since": draft.get("updated_at"),
+    if raw.get("event") in events.CHAINS and raw.get("source")==draft.get("id"):
+        return None
+    return {"account":raw.get("account","all"), "source":raw.get("source"), "event": raw.get("event"), "since": draft.get("updated_at"),
             "catchup": raw.get("catchup", 10), "hour": hour, "minute": minute, "days": sorted(set(raw.get("days", ALL_DAYS))),
             "mode": raw.get("mode", "dry_run"), "input": dict(config.get("input") or {})}
 
 
 def due_slot(schedule, now):
     """Slot key ("YYYY-MM-DD HH:MM") if ``now`` (aware, local) is inside the start window."""
+    if schedule.get("event") in events.STREAMS:
+        return None
     if schedule.get("event"):
         from core.domain.mail_summary_jobs import morning
         item = morning()
@@ -164,15 +179,39 @@ def tick(now=None, *, bindings=None, create=None, draft_root=None, run_root=None
     now = now or datetime.now(timezone())
     create = create or runs.create_run
     outcomes = {}
+    cache = {"windows":{}}
+
+    def inventory():
+        if bindings is not None:
+            return bindings
+        if "inventory" not in cache:
+            cache["inventory"] = _bindings()
+        return cache["inventory"]
     with _LOCK:
         state = read_state(run_root)
         active = runs.active_drafts(run_root)
+        plans = []
         for row in drafts.list_drafts(draft_root):
             try:
                 draft = drafts.get_draft(row["id"], draft_root)
             except (OSError, ValueError):
                 continue
             schedule = schedule_of(draft)
+            plans.append((draft,schedule))
+            if schedule and schedule["event"] in events.STREAMS:
+                kind = schedule["event"]
+                cache["windows"][kind] = max(cache["windows"].get(kind,0),schedule["catchup"])
+        for draft,schedule in plans:
+            if schedule and schedule["event"] in events.STREAMS:
+                try:
+                    result = events.dispatch(draft,schedule,now,cache,active,inventory,create,draft_root,run_root)
+                except Exception as error:
+                    result = {"outcome":"failed", "error":type(error).__name__}
+                if not result and state.get(draft["id"],{}).get("outcome") == "waiting":
+                    result = {"outcome":"expired", "error":"Finestra evento terminata o evento non più disponibile."}
+                if result and state.get(draft["id"]) != result:
+                    state[draft["id"]] = outcomes[draft["id"]] = result
+                continue
             slot = schedule and due_slot(schedule, now)
             entry = state.get(draft["id"]) or {}
             # Reconcile a crash on either side of the atomic run write. A completed
@@ -270,7 +309,8 @@ def _delivery_loop():
 
 def start():
     """Runs only in the process that owns the automation runner lock."""
-    global _THREAD, _DELIVERY
+    global _THREAD, _DELIVERY, _INBOX
+    from core.domain.automation_inbox import monitor
     if _THREAD and _THREAD.is_alive() or not runs.runner_active():
         return
     _STOP.clear()
@@ -278,6 +318,8 @@ def start():
     _THREAD.start()
     _DELIVERY = threading.Thread(target=_delivery_loop, daemon=True, name="cora-deliveries")
     _DELIVERY.start()
+    _INBOX = threading.Thread(target=monitor,args=(_STOP,),daemon=True,name="cora-inbox-events")
+    _INBOX.start()
 
 
 def stop():
@@ -286,3 +328,5 @@ def stop():
         _THREAD.join(timeout=2)
     if _DELIVERY:
         _DELIVERY.join(timeout=2)
+    if _INBOX:
+        _INBOX.join(timeout=2)

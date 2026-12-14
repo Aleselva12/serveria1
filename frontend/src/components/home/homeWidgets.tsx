@@ -143,7 +143,7 @@ function Routines({ connected }: HomeWidgetProps) {
             {!data.runner_active && <p className="v2-muted">Esecutore arrestato.</p>}
             {data.schedules.length === 0 ? <p className="v2-muted">Nessuna routine pianificata.</p> : (
               <ul className="home-ops-agenda">{data.schedules.slice(0, 4).map(item =>
-                <li key={item.draft_id}><span>{item.title}</span><small>{item.event==="mail.ready"?"Riepilogo pronto":item.event==="mail.problem"?"Problema mail":item.time}{item.mode === "dry_run" && " · prova"}</small></li>
+                <li key={item.draft_id}><span>{item.title}</span><small>{item.event?"Su evento":item.time}{item.mode === "dry_run" && " · prova"}</small></li>
               )}</ul>
             )}
           </>

@@ -18,7 +18,16 @@ export type CanvasData = {
 };
 export type CanvasNode = { id: string; type?: string; position: { x: number; y: number }; data: CanvasData };
 export type CanvasEdge = { id: string; source: string; target: string; label?: unknown; type?: string; animated?: boolean; className?: string };
-export type Schedule = { event?:string; catchup?:number; enabled: boolean; time: string; days: number[]; mode: "dry_run" | "live" };
+export const EVENT_LABELS: Record<string,string> = {
+  "mail.received":"Nuova email in posta in arrivo", "mail.ready":"Riepilogo pronto", "mail.problem":"Problema riepilogo",
+  "library.added":"Importazione o caricamento in Libreria IA", "attachment.added":"Nuovo allegato in chat",
+  "audio.added":"Nuova registrazione audio", "audio.completed":"Trascrizione completata",
+  "chat.completed":"Richiesta chat completata", "chat.failed":"Richiesta chat fallita o interrotta",
+  "flow.succeeded":"Un altro flusso è riuscito", "flow.failed":"Un altro flusso ha avuto un problema",
+  "server.alert":"Avviso di salute del server", "gpu.available":"GPU tornata disponibile",
+  "ollama.down":"Ollama non più raggiungibile", "ollama.up":"Ollama tornato raggiungibile",
+};
+export type Schedule = { event?:string; account?:string; source?:string; catchup?:number; enabled: boolean; time: string; days: number[]; mode: "dry_run" | "live" };
 
 export const EFFECTS: Record<Effect, { label: string; hint: string }> = {
   read: { label: "Legge", hint: "Guarda soltanto, non cambia nulla: sicuro da provare." },
@@ -156,12 +165,12 @@ export function scheduleOf(config: Record<string, unknown> | undefined): Schedul
   if (!raw || typeof raw !== "object") return null;
   const time = typeof raw.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.time) ? raw.time : "08:00";
   const days = Array.isArray(raw.days) ? [...new Set(raw.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [0, 1, 2, 3, 4, 5, 6];
-  return { ...(raw.event ? {event:raw.event} : {}), ...(raw.catchup ? {catchup:raw.catchup} : {}), enabled: raw.enabled === true, time, days: days.length ? days : [0, 1, 2, 3, 4, 5, 6], mode: raw.mode === "live" ? "live" : "dry_run" };
+  return { ...(raw.source?{source:raw.source}:{}), ...(raw.account?{account:raw.account}:{}), ...(raw.event ? {event:raw.event} : {}), ...(raw.catchup ? {catchup:raw.catchup} : {}), enabled: raw.enabled === true, time, days: days.length ? days : [0, 1, 2, 3, 4, 5, 6], mode: raw.mode === "live" ? "live" : "dry_run" };
 }
 
 export function describeSchedule(s: Schedule) {
   const when = s.days.length === 7 ? "Ogni giorno" : s.days.join() === "0,1,2,3,4" ? "Giorni feriali" : s.days.map(d => DAYS[d]).join(", ");
-  if(s.event) return (s.event==="mail.ready"?"Riepilogo pronto":"Problema riepilogo")+" · "+when;
+  if(s.event) return (EVENT_LABELS[s.event]??s.event)+" · "+when;
   return `${when} alle ${s.time}`;
 }
 

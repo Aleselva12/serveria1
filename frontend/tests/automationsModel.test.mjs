@@ -116,3 +116,13 @@ test('practice is local, with five matching and five conflicting reminders', asy
   assert.equal(rows.filter(row=>row.length===4).length,5);
   assert.equal(rows.filter(row=>row.length===6 && (row[2]!==row[4] || row[3]!==row[5])).length,5);
 });
+
+test('event rules preserve the source and account and display no fictitious time', () => {
+  for (const event of Object.keys(m.EVENT_LABELS)) {
+    const rule=m.scheduleOf({schedule:{enabled:true,event,source:'draft',account:'b',catchup:60,mode:'dry_run'}});
+    assert.equal(rule.source,'draft');
+    assert.equal(rule.account,'b');
+    assert.equal(m.nextRun(rule),null);
+    assert.ok(m.describeSchedule(rule).startsWith(m.EVENT_LABELS[event]));
+  }
+});

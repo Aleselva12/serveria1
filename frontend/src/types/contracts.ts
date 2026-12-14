@@ -41,6 +41,7 @@ export type RunNodeState = {
   approval_id?: string | null; effect?: string;
 };
 export type RunSummary = {
+  event_type?:string; chain?:string[]; wait_reason?:string; expires_at?:string; recoveries?:number;
   id: string; draft_id: string; draft_version: number; title: string; mode: "dry_run" | "live"; status: RunStatus;
   created_at: string; started_at: string | null; finished_at: string | null; error: string | null;
 };

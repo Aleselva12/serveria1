@@ -63,7 +63,10 @@ def copy_document(source: Path, destination: Path, library: Path):
             raise HTTPException(409, 'Esiste già una copia con questo nome.') from None
     finally:
         temporary.unlink(missing_ok=True)
-    return node(library, destination, True)
+    from core.domain.automation_events import library_added
+    result = node(library, destination, True)
+    library_added(result["path"])
+    return result
 
 
 class ImportFile(BaseModel):

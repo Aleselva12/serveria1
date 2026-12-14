@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from core.domain import automation_drafts as drafts
@@ -80,7 +81,7 @@ def get_run(run_id, root=None):
 
 
 SUMMARY_KEYS = ("id", "draft_id", "draft_version", "title", "mode", "status",
-                "created_at", "started_at", "finished_at", "error", "origin", "priority", "recoveries")
+                "created_at", "started_at", "finished_at", "error", "origin", "priority", "recoveries", "chain", "event_type", "resource", "expires_at", "wait_reason")
 # path -> ((mtime_ns, size), summary). The runner, the scheduler and the UI look at
 # every run several times a minute: only files changed since the last look are
 # parsed again (a year of daily runs took ~56 ms per full read on the server).
@@ -117,6 +118,15 @@ def _summaries(root=None):
     return sorted(rows, key=lambda row: row["created_at"], reverse=True)
 
 
+def has_receipt(ident, root):
+    return _path(ident,root).exists()
+
+
+def finished_since(start, root):
+    with _LOCK:
+        return [r for r in _summaries(root) if r["finished_at"] and datetime.fromisoformat(r["finished_at"]) >= start]
+
+
 def active_drafts(root=None):
     with _LOCK:
         return {r["draft_id"] for r in _summaries(root) if r["status"] in ACTIVE}
@@ -148,7 +158,7 @@ class RunRejected(ValueError):
         self.problems = list(problems)
 
 
-def create_run(draft_id, version, mode, run_input, bindings, root=None, draft_root=None, origin="manual", *, reserved_id=None):
+def create_run(draft_id, version, mode, run_input, bindings, root=None, draft_root=None, origin="manual", *, reserved_id=None, chain=None):
     """``origin`` is "manual" (the owner pressed start) or "schedule" (the draft's schedule)."""
     if mode not in {"dry_run", "live"}:
         raise ValueError("Modalità non valida.")
@@ -171,7 +181,16 @@ def create_run(draft_id, version, mode, run_input, bindings, root=None, draft_ro
     priority = trigger.get("priority", "normal")
     if priority not in ("low", "normal", "high"):
         raise RunRejected("Priorità non valida.")
-    record = {"priority": priority, "id": reserved_id or str(uuid.uuid4()), "draft_id": draft_id, "draft_version": version, "title": draft["title"],
+    resource = trigger.get("resource", "any") if origin != "manual" else "any"
+    if resource not in ("any","idle","gpu","light"):
+        raise RunRejected("Requisito risorse non valido.")
+    wait = trigger.get("waitMinutes", 30)
+    if type(wait) is not int or not 1 <= wait <= 720:
+        raise RunRejected("Attesa consentita da 1 a 720 minuti.")
+    record = {"chain": chain or [draft_id], "resource":resource,
+              "expires_at":(datetime.now(UTC)+timedelta(minutes=wait)).isoformat() if resource!="any" else None,
+              "event_type": (trigger.get("schedule") or {}).get("event") if origin=="event" else None,
+              "priority": priority, "id": reserved_id or str(uuid.uuid4()), "draft_id": draft_id, "draft_version": version, "title": draft["title"],
               "mode": mode, "origin": origin, "status": "queued", "input": run_input, "created_at": engine.now(), "started_at": None,
               "finished_at": None, "error": None, "active_seconds": 0.0,
               # Graph and tool bindings are frozen at start: a resumed run executes what the owner launched.
@@ -292,10 +311,48 @@ def process(run, root=None, execute=_execute, decide=approval_decision):
     return run
 
 
+def _wait_reason(resource):
+    if resource == "idle":
+        from core.runtime import runtime
+        if runtime.slot.locked() or time.monotonic()-runtime.last_foreground < 120:
+            return "Attendo due minuti di inattività del runtime."
+        return None
+    from core.server_samples import latest
+    sample = latest()
+    if not sample:
+        return "Misure del server assenti o scadute."
+    if sample.get("ramPercent",100) >= 85:
+        return "RAM occupata almeno all’85%."
+    if resource == "light":
+        return "CPU occupata almeno al 70%." if sample.get("cpuPercent",100) >= 70 else None
+    if not any((d.get("freeMiB") or 0) >= 4096 and isinstance(d.get("percent"),(int,float))
+               and d["percent"] < 15 for d in sample.get("devices",[])):
+        return "Attendo una GPU sotto il 15% con almeno 4 GiB liberi."
+    return None
+
+
 def _next_queued(root=None):
     with _LOCK:
-        queued = [run for run in _summaries(root) if run["status"] == "queued"]
-    return dict(min(queued, key=lambda run: ({"high": 0, "normal": 1, "low": 2}.get(run.get("priority"), 1), run["created_at"]))) if queued else None
+        queued = sorted((r for r in _summaries(root) if r["status"] == "queued"),
+                        key=lambda r: ({"high":0,"normal":1,"low":2}.get(r.get("priority"),1), r["created_at"]))
+        for row in queued:
+            if row.get("resource") in (None,"any"):
+                return dict(row)
+            now = datetime.now(UTC)
+            if now >= datetime.fromisoformat(row["expires_at"]):
+                record = get_run(row["id"],root)
+                record.update(status="failed",finished_at=now.isoformat(),
+                              error="Attesa massima in coda superata. " + (row.get("wait_reason") or ""))
+                _write(record,root)
+                continue
+            reason = _wait_reason(row["resource"])
+            if row.get("wait_reason") != reason:
+                record = get_run(row["id"],root)
+                record["wait_reason"] = reason
+                _write(record,root)
+            if reason is None:
+                return dict(row)
+    return None
 
 
 def _loop():

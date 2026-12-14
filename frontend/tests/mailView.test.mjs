@@ -27,7 +27,7 @@ const compile = code => {
 const deviceId="12345678-4321-4321-a123-123456789012";
 globalThis.__deliveries=async()=>({devices:[{id:deviceId,label:"Telefono test"}]});
 const devices=await readFile(new URL("../src/components/automations/Delivery.tsx",import.meta.url),"utf8");
-const deviceUrl=compile(devices.replace(/import \{ toolsApi[^;]+;/,"const toolsApi={deliveries:globalThis.__deliveries};"));
+const deviceUrl=compile(devices.replace('import { EVENT_LABELS } from "./model";','const EVENT_LABELS={};').replace(/import \{ toolsApi[^;]+;/,"const toolsApi={deliveries:globalThis.__deliveries};"));
 let source=await readFile(new URL("../src/components/Mail.tsx",import.meta.url),"utf8");
 source=source.replace(/import \{ mailRequest[^;]+;/,"const mailRequest=globalThis.__mailRequest;").replace('import "./Mail.css";',"");
 source=source.replace('"./automations/Delivery"',JSON.stringify(deviceUrl));

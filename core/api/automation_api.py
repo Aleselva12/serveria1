@@ -146,6 +146,7 @@ def list_schedules():
 @schedules_router.get("/deliveries")
 def deliveries():
     """Only public device names, timestamps and status. No push endpoints or keys."""
+    from core.domain.automation_inbox import health
     from core.domain.mail_summary_jobs import nightly_time
     from core.infra.database import db_connection
 
@@ -158,5 +159,5 @@ def deliveries():
             LEFT JOIN automation_push_attempts a ON a.notification_id=n.id
             LEFT JOIN push_subscriptions s ON s.id=COALESCE(a.device_id,n.push_target)
             ORDER BY n.created_at DESC,s.label LIMIT 200""").fetchall()
-    return {"devices": devices, "items": items, "timezone": str(schedules.timezone()),
+    return {"inbox":health(), "schedules": schedules.overview(), "devices": devices, "items": items, "timezone": str(schedules.timezone()),
             "nightly": "{:02d}:{:02d}".format(*nightly_time()), "active": runs.runner_active()}

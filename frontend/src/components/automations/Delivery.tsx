@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { EVENT_LABELS } from "./model";
 import { toolsApi, type Dispatch } from "../../services/toolsApi";
 
 const states:Record<string,string> = {
-  pending:"Programmata", waiting:"In attesa di un dispositivo", sending:"Invio in corso",
+  queued:"Messa in coda", rejected:"Avvio rifiutato", skipped:"Saltato", starting:"In avvio", pending:"Programmata", waiting:"In attesa di un dispositivo", sending:"Invio in corso",
   retry:"Nuovo tentativo previsto", accepted:"Accettata dal servizio push", failed:"Invio fallito",
   inbox:"Solo in Cora", legacy:"Esito storico non verificato", expired:"Scaduta", partial:"Invio parziale"
 };
@@ -36,6 +37,16 @@ export function Delivery(){
     {data && <>
       <p>Esecutore {data.active?"attivo":"non attivo in questo processo"} · {data.timezone} · {data.devices.length} dispositivi registrati</p>
       <article>Mail · preparazione dalle {data.nightly}, avviso dalle 08:00 (Roma). Nessun testo delle email sulla schermata di blocco.</article>
+      {Object.entries(data.inbox??{}).map(([account,check])=><p key={account}>
+        Posta in arrivo · account {account.toUpperCase()} · {check.ok?"controllo riuscito":"controllo fallito, verifica l’account nella pagina Mail"} · {new Date(check.at).toLocaleString("it-IT")}
+      </p>)}
+      <details><summary>Flussi ad evento · ultimo tentativo di avvio</summary>
+        {!data.schedules?.some(s=>s.event) && <p>Nessun flusso ad evento attivo.</p>}
+        {data.schedules?.filter(s=>s.event).map(s=><article key={s.draft_id}>
+          <strong>{s.title} · {EVENT_LABELS[s.event??""]}</strong>
+          {s.last?.reason || s.last?.error || (s.last ? states[s.last.outcome] || s.last.outcome : "In attesa del primo evento")}
+        </article>)}
+      </details>
       <h3>Consegne recenti e programmate</h3>
       <p>“Accettata” conferma il passaggio al servizio push. Il dispositivo potrebbe essere offline.</p>
       {!data.items.length && <p>Nessuna consegna registrata.</p>}
