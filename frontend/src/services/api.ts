@@ -383,6 +383,9 @@ export const api = {
   memoryInventory(branch: string) {
     return request<MemoryInventory>("/memory/inventory/" + encodeURIComponent(branch));
   },
+  serverLog(runId?:string) {
+    return request<import("../components/ServerRegister").ServerLog>("/memory/server" + (runId ? "/" + encodeURIComponent(runId) : ""), {cache:"no-store"});
+  },
   memoryEvidenceRuns() {
     return request<EvidenceRun[]>("/memory/evidence/runs");
   },

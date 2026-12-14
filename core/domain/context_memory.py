@@ -105,7 +105,9 @@ def search(query, limit=3):
           OR (similarity>=0.72 AND similarity<=1.00001) OR (%(recent)s AND priority=0)
         ORDER BY (%(recent)s AND priority=0) DESC, CASE WHEN %(recent)s THEN at END DESC, hits DESC, priority DESC, similarity DESC, at DESC,ref
         LIMIT 12""", params).fetchall()
-    return compact(rows, limit=max(1, min(3, limit)))
+    from core.server_samples import current_budget
+    policy = current_budget()
+    return compact(rows, budget=policy["chars"], limit=max(1, min(policy["items"], limit)))
 
 
 def open_reference(ref, offset=0):
@@ -152,11 +154,12 @@ def preload(text):
     from core.governance import CapabilityExecutionError
     from core.infra.run_lifecycle import RunCancelled
     from core.runtime_context import RunTimedOut, ensure_runtime_active
+    from core.server_samples import current_budget
     from tools import recall_memory_tool
 
     ensure_runtime_active()
     try:
-        raw = recall_memory_tool.invoke({"query": text[:600], "contextual": True, "limit": 3})
+        raw = recall_memory_tool.invoke({"query": text[:600], "contextual": True, "limit": current_budget()["items"]})
         items = json.loads(raw)
     except CapabilityExecutionError as exc:
         if exc.code == "RunCancelled":
