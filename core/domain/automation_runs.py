@@ -143,7 +143,7 @@ class RunRejected(ValueError):
         self.problems = list(problems)
 
 
-def create_run(draft_id, version, mode, run_input, bindings, root=None, draft_root=None, origin="manual"):
+def create_run(draft_id, version, mode, run_input, bindings, root=None, draft_root=None, origin="manual", *, reserved_id=None):
     """``origin`` is "manual" (the owner pressed start) or "schedule" (the draft's schedule)."""
     if mode not in {"dry_run", "live"}:
         raise ValueError("Modalità non valida.")
@@ -162,12 +162,14 @@ def create_run(draft_id, version, mode, run_input, bindings, root=None, draft_ro
     problems += [f"Manca il valore di avvio «{name}»." for name in missing]
     if problems:
         raise RunRejected("Il flusso non può essere eseguito.", problems)
-    record = {"id": str(uuid.uuid4()), "draft_id": draft_id, "draft_version": version, "title": draft["title"],
+    record = {"id": reserved_id or str(uuid.uuid4()), "draft_id": draft_id, "draft_version": version, "title": draft["title"],
               "mode": mode, "origin": origin, "status": "queued", "input": run_input, "created_at": engine.now(), "started_at": None,
               "finished_at": None, "error": None, "active_seconds": 0.0,
               # Graph and tool bindings are frozen at start: a resumed run executes what the owner launched.
               "graph": graph, "bindings": snapshot, "nodes": engine.new_run_nodes(graph)}
     with _LOCK:
+        if reserved_id and _path(reserved_id, root).exists():
+            raise ValueError("Identificativo già utilizzato.")
         _write(record, root)
     _WAKE.set()
     return record

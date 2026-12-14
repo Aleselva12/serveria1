@@ -56,6 +56,42 @@ class BackupTests(unittest.TestCase):
         self.assertFalse((self.engine.root/'data-backup-pending.json').exists())
         self.assertEqual(list((self.root/'backups').glob('*/complete.json')),[])
 
+    def test_services_are_healthy_before_encryption_even_if_it_fails(self):
+        for name in ('compose.json','config.json','current.json','bridge.token'):
+            (self.engine.root/name).write_text('fixture')
+        self.engine.images.return_value={'api':'sha256:api','web':'sha256:web'}
+        destination=self.root/'backups'
+        destination.mkdir(mode=0o700)
+
+        def encrypt(*args, **kwargs):
+            restart=self.engine.compose.call_args
+            self.assertEqual(restart.args[0],'up')
+            self.assertIn('--wait',restart.args)
+            self.assertEqual(restart.kwargs['images'],self.engine.images.return_value)
+            self.assertFalse((self.engine.root/'data-backup-pending.json').exists())
+            raise RuntimeError('encryption failed')
+
+        with (patch.object(backup,'private_root',return_value=destination),
+              patch.object(backup,'audit',return_value={'audit_sha256':'approved'}),
+              patch.object(backup.shutil,'which',return_value='/usr/bin/age'),
+              patch.object(backup.subprocess,'run',side_effect=encrypt),
+              patch.object(backup,'prune') as prune):
+            with self.assertRaisesRegex(RuntimeError,'encryption failed'):
+                backup.create(self.engine,self.settings)
+        prune.assert_not_called()
+        self.assertFalse(list(destination.glob('*/complete.json')))
+        self.assertFalse(list(destination.glob('.staging-*')))
+        self.assertEqual(sum(call.args[0]=='up' for call in self.engine.compose.call_args_list),1)
+
+    def test_abandoned_encryption_does_not_stay_running(self):
+        self.engine.config={'data_backups':{'enabled':True}}
+        path=self.engine.root/'data-backup-status.json'
+        atomic(path,{'status':'running','attempted_at':123})
+        with patch.object(backup,'due',return_value=False):
+            backup.tick(self.engine)
+        self.assertEqual(json.loads(path.read_text())['status'],'failed')
+        self.engine.compose.assert_not_called()
+
     def test_private_root_rejects_backup_inside_git_checkout(self):
         (self.root/'.git').mkdir()
         with self.assertRaisesRegex(ValueError,'checkout Git'):

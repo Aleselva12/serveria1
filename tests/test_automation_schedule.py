@@ -73,6 +73,56 @@ class SchedulerTicks(unittest.TestCase):
         self.assertEqual(self.tick(MONDAY_0803.replace(minute=5)), {}, "same slot never starts twice")
         self.assertEqual(len(runs.list_runs(saved["id"], self.runs)), 1)
 
+    def interrupt(self, after_write=False):
+        saved = drafts.save_draft(flow(ON), root=self.drafts)
+
+        def crash(*args, **kwargs):
+            if after_write:
+                runs.create_run(*args, **kwargs)
+            raise SystemExit()
+
+        with self.assertRaises(SystemExit):
+            schedule.tick(MONDAY_0803, bindings=BINDINGS, create=crash,
+                          draft_root=self.drafts, run_root=self.runs)
+        return saved["id"]
+
+    def test_restart_before_enqueue_recovers_once(self):
+        key = self.interrupt()
+        marker = schedule.read_state(self.runs)[key]
+        self.assertEqual(self.tick()[key]["run_id"], marker["run_id"])
+        self.assertEqual(self.tick(), {})
+        self.assertEqual(len(runs.list_runs(key, self.runs)), 1)
+
+    def test_restart_after_enqueue_preserves_even_a_finished_run(self):
+        key = self.interrupt(after_write=True)
+        run_id = schedule.read_state(self.runs)[key]["run_id"]
+        runs.cancel_run(run_id, root=self.runs)
+        self.assertEqual(self.tick()[key]["run_id"], run_id)
+        self.assertEqual(len(runs.list_runs(key, self.runs)), 1)
+        self.assertEqual(runs.get_run(run_id, self.runs)["status"], "cancelled")
+
+    def test_expired_start_is_reported_without_replay(self):
+        key = self.interrupt()
+        self.assertEqual(self.tick(MONDAY_0803.replace(minute=10))[key]["outcome"], "failed")
+        self.assertEqual(runs.list_runs(key, self.runs), [])
+
+    def test_unknown_or_changed_start_is_not_replayed(self):
+        key = self.interrupt()
+        state = schedule.read_state(self.runs)
+        for marker in ({"version": 999, "run_id": state[key]["run_id"]}, {}):
+            schedule._write_state({key: {"slot": state[key]["slot"], "outcome": "starting", **marker}}, self.runs)
+            self.assertEqual(self.tick()[key]["outcome"], "failed")
+            self.assertEqual(runs.list_runs(key, self.runs), [])
+
+    def test_cross_midnight_uses_previous_weekday_and_original_slot(self):
+        config = {"schedule": {**ON["schedule"], "days": [6], "time": "23:58"}, "input": ON["input"]}
+        key = drafts.save_draft(flow(config), root=self.drafts)["id"]
+        now = MONDAY_0803.replace(hour=0, minute=2)
+        self.assertEqual(self.tick(now)[key]["slot"], "2026-11-22 23:58")
+        self.assertEqual(self.tick(now), {})
+        self.assertIsNone(schedule.due_slot({"hour": 23, "minute": 58, "days": [0]}, now))
+        self.assertIsNone(schedule.due_slot({"hour": 23, "minute": 58, "days": [6]}, now.replace(minute=8)))
+
     def test_rejected_start_is_recorded_once_and_not_retried(self):
         broken = flow({**ON, "input": {}})  # {{input.topic}} has no value
         saved = drafts.save_draft(broken, root=self.drafts)
