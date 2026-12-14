@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { mailRequest, type Listing, type Message, type Scope, type Selection } from "../services/mailApi";
 import "./Mail.css";
 type SummaryJob = { status: string; selection: Selection; scope: Scope; trigger: string; summary: string | null; notice?: string; coverage?: string; queued_at?: string; started_at?: string; finished_at?: string | null; summarized_count?: number; message_count?: number; errors?: string[] };
-type SummaryState = { accepted?: boolean; job: SummaryJob | null; pending: SummaryJob | null; nightly: { time: string; timezone: string } };
+type SummaryState = { morning?: (SummaryJob & {day:string;delivery_at:string}) | null; accepted?: boolean; job: SummaryJob | null; pending: SummaryJob | null; nightly: { time: string; timezone: string } };
 const scopeLabel: Record<string,string> = { inbox: "Posta in arrivo", unread: "Non lette", yesterday: "Ricevute ieri" };
 const selectionLabel: Record<string,string> = { a: "Account A", b: "Account B", all: "Tutti gli account" };
 const when = (iso?: string | null) => iso ? new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome" }) : "";
@@ -85,7 +85,11 @@ export default function Mail() {
   </aside><div className="mail-reader">
   <p role="status">{busy?"Operazione in corso…":""}</p>{error&&<p role="alert">{error}</p>}
   {Object.entries(listing?.errors||{}).map(([a,e])=><p role="alert" key={a}>Account {a.toUpperCase()}: {e}</p>)}
-  {summary&&(summary.job||summary.pending)&&<article className="mail-summary"><h2>Riepilogo IA</h2>
+  {summary?.morning && <details className="mail-summary" open={summary.job?.trigger!=="nightly"}>
+    <summary>Riepilogo del mattino · {when(summary.morning.delivery_at)} · entrambi gli account</summary>
+    <p>{summaryText(summary.morning)}</p>
+  </details>}
+  {summary&&(summary.job||summary.pending)&&(!summary.morning||summary.job?.finished_at!==summary.morning.finished_at||summary.pending)&&<article className="mail-summary"><h2>Riepilogo IA</h2>
    {summary.job&&<><p><small>{selectionLabel[summary.job.selection]||summary.job.selection} · {scopeLabel[summary.job.scope]||summary.job.scope} · {summary.job.trigger==="nightly"?"notturno":"manuale"}{summary.job.finished_at?" · completato "+when(summary.job.finished_at):""}</small></p><p>{summaryText(summary.job)}</p></>}
    {summary.pending&&<p>In coda: {selectionLabel[summary.pending.selection]} · {scopeLabel[summary.pending.scope]}. Parte appena il server è libero.</p>}</article>}
   <div className="mail-columns"><section className="mail-panel" aria-labelledby="mail-messages"><h2 id="mail-messages">Messaggi</h2>{listing&&!listing.messages.length&&<p>Nessun messaggio disponibile nell’ambito selezionato.</p>}

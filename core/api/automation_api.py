@@ -141,3 +141,22 @@ def cancel_run(run_id: str):
 def list_schedules():
     """Scheduled drafts, their next start and the outcome of the last slot."""
     return _run(lambda: {"runner_active": runs.runner_active(), "schedules": schedules.overview()})
+
+
+@schedules_router.get("/deliveries")
+def deliveries():
+    """Only public device names, timestamps and status. No push endpoints or keys."""
+    from core.domain.mail_summary_jobs import nightly_time
+    from core.infra.database import db_connection
+
+    with db_connection() as conn:
+        devices = conn.execute("SELECT id,label FROM push_subscriptions WHERE active ORDER BY updated_at DESC").fetchall()
+        items = conn.execute("""SELECT n.id,n.ref,n.title,n.created_at,n.push_state,n.dismissed_at,
+            a.attempts,a.state,s.label,s.id AS device
+            FROM (SELECT * FROM app_notifications WHERE source='automation'
+                  ORDER BY created_at DESC LIMIT 50) n
+            LEFT JOIN automation_push_attempts a ON a.notification_id=n.id
+            LEFT JOIN push_subscriptions s ON s.id=COALESCE(a.device_id,n.push_target)
+            ORDER BY n.created_at DESC,s.label LIMIT 200""").fetchall()
+    return {"devices": devices, "items": items, "timezone": str(schedules.timezone()),
+            "nightly": "%02d:%02d" % nightly_time(), "active": runs.runner_active()}

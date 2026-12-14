@@ -227,6 +227,14 @@ def preflight(graph, bindings):
                 for name in schema.get("required") or []:
                     if name not in node.get("config", {}):
                         problems.append(f"{label}: manca il parametro obbligatorio «{name}».")
+        if node["kind"] in {"reminder", "output"}:
+            config = node.get("config") or {}
+            target = config.get("device")
+            if target is not None and (not isinstance(target, str) or (target and not re.fullmatch(
+                    r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", target))):
+                problems.append(f"{label}: dispositivo non valido.")
+            if config.get("destination", "run") not in ("run", "inbox", "push"):
+                problems.append(f"{label}: destinazione non valida.")
         if node["kind"] == "reminder":
             from core.domain.automation_schedule import TIME
             config = node["config"]
@@ -322,7 +330,14 @@ def advance(run, graph, bindings, execute, *, should_stop=lambda: False, persist
             elif node["kind"] == "output":
                 values = {labels[e["source"]]: run["nodes"][e["source"]].get("result")
                           for e in incoming.get(node_id, []) if _carries(e, run)}
-                _settle(state, "done" if reach == "real" else "simulated", started, result=values)
+                destination = (node.get("config") or {}).get("destination", "run")
+                if destination in ("inbox", "push") and not dry and reach == "real":
+                    from core.domain.automation_reminders import schedule
+                    state["notification_id"] = schedule(run, node_id, node["label"], datetime.now(UTC),
+                        target=node["config"].get("device"), inbox_only=destination == "inbox",
+                        kind="result", key=f"cora:output:{run['id']}:{node_id}")
+                _settle(state, "simulated" if reach != "real" or (dry and destination != "run") else "done",
+                        started, result=values)
             elif node["kind"] == "reminder":
                 _reminder(node, state, reach, run, dry, started)
             elif node["kind"] == "condition":
@@ -371,13 +386,23 @@ def _reminder(node, state, reach, run, dry, started):
     run_day = datetime.fromisoformat(run["created_at"]).astimezone(local_timezone)
     hour, minute = map(int, node["config"]["time"].split(":"))
     delivery = run_day.replace(hour=hour, minute=minute, second=0, microsecond=0, fold=0)
-    if delivery <= current:
-        raise RunFailure("L’orario del promemoria per questo giorno è già passato.")
+    delivery = delivery.astimezone(UTC).astimezone(local_timezone)
+    if delivery.timestamp() <= current.timestamp():
+        if current.timestamp() - delivery.timestamp() < 60:
+            pass
+        elif node["config"].get("next_day") is True:
+            from datetime import timedelta
+            delivery = (run_day + timedelta(days=1)).replace(hour=hour, minute=minute, second=0, microsecond=0, fold=0)
+            delivery = delivery.astimezone(UTC).astimezone(local_timezone)
+            if delivery.timestamp() <= current.timestamp():
+                raise RunFailure("Anche il promemoria del giorno seguente è scaduto.")
+        else:
+            raise RunFailure("Orario già passato. Scegli il giorno seguente o correggi l’orario.")
     result = {"deliver_at": delivery.isoformat()}
     if dry or reach == "simulated":
         _settle(state, "simulated", started, result=result)
         return
-    result["notification_id"] = automation_reminders.schedule(run, node["id"], node["label"], delivery)
+    result["notification_id"] = automation_reminders.schedule(run, node["id"], node["label"], delivery, target=node["config"].get("device"))
     _settle(state, "done", started, result=result)
 
 

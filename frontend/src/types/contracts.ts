@@ -32,7 +32,7 @@ export type AutomationDraft = ToolFlow & {
   id?: string; title: string; description: string; version?: number;
   updated_at?: string; status: "draft"; warnings?: string[];
 };
-export type DraftSummary = { id: string; title: string; version: number; updated_at: string; status: "draft" };
+export type DraftSummary = { area?:"business"|"personal"; level?:"agent"|"assisted"|"rules"; tools?:string[]; id: string; title: string; version: number; updated_at: string; status: "draft" };
 export type RunStatus = "queued" | "running" | "waiting_approval" | "succeeded" | "failed" | "rejected" | "cancelled" | "interrupted";
 export type RunNodeState = {
   status: "pending" | "done" | "skipped" | "simulated" | "waiting_approval" | "failed" | "rejected" | "cancelled";

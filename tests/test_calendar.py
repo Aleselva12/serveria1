@@ -89,7 +89,7 @@ class CalendarPostgresTests(unittest.TestCase):
             schema=Path("database/schema.sql").read_text()
             conn.execute(schema[schema.index("CREATE TABLE IF NOT EXISTS calendar_events"):])
             conn.execute(Path("database/migrations/0004_push_notifications.sql").read_text())
-            conn.execute("TRUNCATE notification_deliveries,push_subscriptions,calendar_proposals,calendar_event_history,calendar_events")
+            conn.execute("TRUNCATE automation_push_attempts,notification_deliveries,push_subscriptions,calendar_proposals,calendar_event_history,calendar_events")
         app=FastAPI(); app.include_router(router)
         self.env=patch.dict(os.environ,{"CORA_CALENDAR_TOKEN":"owner"}); self.env.start()
         self.client=TestClient(app,headers={"Authorization":"Bearer owner"})

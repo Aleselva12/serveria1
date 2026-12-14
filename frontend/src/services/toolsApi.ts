@@ -19,7 +19,7 @@ function runValid(r: AutomationRun) {
     Object.values(r.nodes).every(n => n && typeof n.status === "string" && typeof n.label === "string");
 }
 
-const kinds = ["trigger", "tool", "condition", "output"];
+const kinds = ["trigger", "tool", "condition", "output", "reminder"];
 function flowValid(data: ToolFlow) {
   return data && Array.isArray(data.nodes) && Array.isArray(data.edges) &&
     data.nodes.every(n => n && typeof n.id === "string" && kinds.includes(n.kind) &&
@@ -61,7 +61,13 @@ async function request(path: string, token = "", init: RequestInit = {}) {
     throw new ApiError(controller.signal.aborted ? "Tempo scaduto: esito non confermato. Ricarica le bozze prima di ritentare." : "Backend non raggiungibile.", "offline");
   } finally { clearTimeout(timer); }
 }
+export type Dispatch = {
+  devices: {id:string; label:string}[]; active:boolean; timezone:string; nightly:string;
+  items:{id:string;ref:string;title:string;created_at:string;push_state:string;dismissed_at?:string;
+    attempts?:number;state?:string;label?:string;device?:string}[];
+};
 export const toolsApi = {
+  async deliveries(): Promise<Dispatch> { return request("/tools/schedules/deliveries"); },
   async definition(id: string): Promise<ToolDefinition> {
     const d = await request("/tools/definition?tool_id=" + encodeURIComponent(id));
     if (!d || d.entry?.id !== id || !contractsValid(d.entry.capabilities) || !Array.isArray(d.parameters) || !flowValid(d.flow) ||

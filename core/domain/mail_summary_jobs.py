@@ -83,12 +83,45 @@ def _read(path):
         return None
 
 
+def _save_morning(record):
+    local = datetime.fromisoformat(record["started_at"]).astimezone(mail.ROME)
+    due = local.replace(hour=8, minute=0, second=0, microsecond=0)
+    with _LOCK:
+        _write(_directory() / "morning.json", {**record, "day": local.date().isoformat(),
+                                               "delivery_at": due.isoformat()})
+
+
+def morning():
+    return _read(_directory() / "morning.json")
+
+
+def queue_morning(now):
+    """Retry the handoff independently of the model, including after a restart."""
+    from core.domain.automation_reminders import schedule
+
+    item = morning()
+    if not item or item.get("notification_id"):
+        return
+    due = datetime.fromisoformat(item["delivery_at"])
+    if now < due:
+        return
+    titles = {"ready": "Cora · Riepilogo email pronto", "empty": "Cora · Nessuna email ieri",
+              "partial": "Cora · Riepilogo email incompleto"}
+    notification_id = schedule({"id": "mail-" + item["day"]}, "digest",
+        titles.get(item["status"], "Cora · Riepilogo email non disponibile"), due,
+        kind="digest", url="/#mail", key="cora:morning:"+item["day"], lifetime=14400)
+    with _LOCK:
+        current = morning()
+        if current and current["finished_at"] == item["finished_at"]:
+            _write(_directory() / "morning.json", {**current, "notification_id": notification_id})
+
+
 def latest():
     hour, minute = nightly_time()
     with _LOCK:
         job = _read(_latest_path())
         pending = dict(_PENDING) if _PENDING else None
-    return {"job": job, "pending": pending, "nightly": {"time": f"{hour:02d}:{minute:02d}", "timezone": "Europe/Rome",
+    return {"job": job, "morning": morning(), "pending": pending, "nightly": {"time": f"{hour:02d}:{minute:02d}", "timezone": "Europe/Rome",
                                                         "selection": "all", "scope": "yesterday"}}
 
 
@@ -130,6 +163,7 @@ def run_job(job):
         _write(_latest_path(), record)
     if job.get("trigger") == "nightly":
         day = datetime.fromisoformat(started).astimezone(mail.ROME).date().isoformat()
+        _save_morning(record)
         previous = _read(_nightly_attempt_path()) or {}
         count = (previous.get("count", 0) if previous.get("day") == day else 0) + 1
         _write(_nightly_attempt_path(), {"day": day, "count": count, "finished_at": record["finished_at"]})
@@ -137,7 +171,7 @@ def run_job(job):
         # the configured 03:00-04:00 Rome window is still open.
         if record["status"] in ("ready", "empty") and not record.get("errors"):
             _write(_nightly_path(), {"day": datetime.fromisoformat(started).astimezone(mail.ROME).date().isoformat()})
-    if record["status"] == "ready" and record.get("summary"):
+    elif record["status"] == "ready" and record.get("summary"):
         _notify(record)
     return record
 
@@ -212,6 +246,8 @@ def _recover_interrupted():
         current.update(status="failed", finished_at=_now().isoformat(),
                        notice="Riepilogo interrotto dal riavvio del server.")
         _write(_latest_path(), current)
+        if current.get("trigger") == "nightly" and current.get("started_at"):
+            _save_morning(current)
 
 
 def _acquire_runner_lock():

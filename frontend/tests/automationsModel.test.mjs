@@ -99,3 +99,11 @@ test('references are explained in plain words', () => {
     'Usa il risultato di «Mail di oggi», il risultato di «Calcolatrice» (campo items › 0)');
   assert.equal(m.explainRefs('testo semplice', {}), '');
 });
+
+test('event schedules preserve catch-up and do not display a fictitious next time', () => {
+  const schedule = m.scheduleOf({schedule:{enabled:true,event:'mail.ready',catchup:60,mode:'live'}});
+  assert.equal(schedule.event,'mail.ready');
+  assert.equal(schedule.catchup,60);
+  assert.equal(m.nextRun(schedule),null);
+  assert.match(m.describeSchedule(schedule),/Riepilogo/);
+});
