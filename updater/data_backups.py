@@ -91,11 +91,11 @@ def create(engine, settings):
     images=engine.images()
     # Persist the exact restart images before stopping anything. On crash tick recovers only services.
     marker=engine.root/'data-backup-pending.json'
-    atomic(marker,{'images':images})
-    try:
-        engine.compose('stop','-t','330','web','api',timeout=400)
-        with tempfile.TemporaryDirectory(prefix='.staging-',dir=root) as temporary:
-            stage=Path(temporary)
+    with tempfile.TemporaryDirectory(prefix='.staging-',dir=root) as temporary:
+        stage=Path(temporary)
+        atomic(marker,{'images':images})
+        try:
+            engine.compose('stop','-t','330','web','api',timeout=400)
             with (stage/'database.dump').open('wb') as output:
                 engine.compose('exec','-T','postgres','sh','-c','exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc',stdout=output)
             with (stage/'database.dump').open('rb') as source:
@@ -112,21 +112,23 @@ def create(engine, settings):
                     if not path.is_absolute() or path.is_symlink() or not path.is_file():
                         raise ValueError('File privato aggiuntivo non regolare.')
                     extra.add(path,arcname=str(index)+'-'+path.name,recursive=False)
-            manifest={'version':2,'created_at':datetime.now(UTC).isoformat(),'images':images,
-                      'audit':evidence,'sha256':{p.name:file_digest(p) for p in stage.iterdir()}}
-            atomic(stage/'manifest.json',manifest)
-            with tempfile.TemporaryFile(dir=root) as archive:
-                with tarfile.open(fileobj=archive,mode='w') as tar:
-                    for path in stage.iterdir(): tar.add(path,arcname=path.name,recursive=False)
-                archive.seek(0)
-                with (folder/'data.tar.age').open('xb') as output:
-                    os.chmod(output.name,0o600)
-                    subprocess.run(['age','--encrypt','--recipient',recipient],stdin=archive,stdout=output,stderr=subprocess.DEVNULL,check=True,timeout=7200)
+        finally:
+            engine.compose('up','-d','--no-build','--pull','never','--wait','--wait-timeout','180','api','web',images=images,timeout=550)
+            marker.unlink(missing_ok=True)
+        # All inputs are now private, independent copies. Resume service before
+        # hashing, packing and encrypting this snapshot.
+        manifest={'version':2,'created_at':datetime.now(UTC).isoformat(),'images':images,
+                  'audit':evidence,'sha256':{p.name:file_digest(p) for p in stage.iterdir()}}
+        atomic(stage/'manifest.json',manifest)
+        with tempfile.TemporaryFile(dir=root) as archive:
+            with tarfile.open(fileobj=archive,mode='w') as tar:
+                for path in stage.iterdir(): tar.add(path,arcname=path.name,recursive=False)
+            archive.seek(0)
+            with (folder/'data.tar.age').open('xb') as output:
+                os.chmod(output.name,0o600)
+                subprocess.run(['age','--encrypt','--recipient',recipient],stdin=archive,stdout=output,stderr=subprocess.DEVNULL,check=True,timeout=7200)
         atomic(folder/'complete.json',{'version':2,'sha256':file_digest(folder/'data.tar.age')})
         verify_encrypted(folder)
-    finally:
-        engine.compose('up','-d','--no-build','--pull','never','--wait','--wait-timeout','180','api','web',images=images,timeout=550)
-        marker.unlink(missing_ok=True)
     # Prune only after success and healthy restart, never updater release/rollback backups.
     prune(root,keep)
     return folder
@@ -169,6 +171,10 @@ def tick(engine):
     if not settings.get('enabled'): return
     status=engine.root/'data-backup-status.json'
     previous=json.loads(status.read_text()) if status.exists() else {}
+    if previous.get('status')=='running':
+        # The previous worker exited after restarting services but before publication.
+        previous.update(status='failed',error='Backup interrotto prima della conferma finale.')
+        atomic(status,previous)
     if not due(settings,previous.get('attempted_at',0)): return
     state={'attempted_at':time.time(),'status':'running'}
     atomic(status,state)
