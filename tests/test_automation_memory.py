@@ -64,6 +64,12 @@ class ProposalTests(unittest.TestCase):
                               WHERE document->>'source_automation'=%s)""", (uid,))
         self.addCleanup(cleanup)
         self.assertEqual(len(archive.timeline("pending", 0, 20)["items"]), 2)
+        newest = archive.timeline("automation", 0, 1)
+        self.assertTrue(newest["more"])
+        self.assertEqual(newest["items"][0]["id"], other)
+        self.assertEqual(archive.timeline("automation", 1, 1)["items"][0]["id"], uid)
+        self.assertNotIn("input", newest["items"][0])
+        self.assertTrue(archive.timeline("all", 0, 1)["more"])
         with self.assertRaises(library.MemoryConflict):
             archive.review(uid, "out", "stale", True)
         digest = archive.evidence(uid)["proposals"][0]["fingerprint"]

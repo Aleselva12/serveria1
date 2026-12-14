@@ -181,8 +181,7 @@ export default function MemoryLibrary() {
   return (
     <section className="memory-card memory-library" aria-busy={busy}>
       <h2>Biblioteca e registro delle esecuzioni</h2>
-      <AutomationRegister onRuntime={onSelect} />
-    <ServerRegister />
+      <ServerRegister />
       {error && <div role="alert" className="connection-error">{error}</div>}
       {notice && <p role="status">{notice}</p>}
       <fieldset disabled={busy}>
