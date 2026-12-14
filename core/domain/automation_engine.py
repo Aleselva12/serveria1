@@ -233,7 +233,13 @@ def preflight(graph, bindings):
             if target is not None and (not isinstance(target, str) or (target and not re.fullmatch(
                     r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", target))):
                 problems.append(f"{label}: dispositivo non valido.")
-            if config.get("destination", "run") not in ("run", "inbox", "push"):
+            if node["kind"] == "output" and config.get("destination") == "memory":
+                template = config.get("memoryText")
+                if config.get("memoryScope") not in ("personale", "aziendale"):
+                    problems.append(f"{label}: scegli l’ambito della memoria.")
+                if not isinstance(template, str) or not 1 <= len(template.strip()) <= 2000:
+                    problems.append(f"{label}: indica il testo da proporre (1–2000 caratteri).")
+            elif config.get("destination", "run") not in ("run", "inbox", "push"):
                 problems.append(f"{label}: destinazione non valida.")
         if node["kind"] == "reminder":
             from core.domain.automation_schedule import TIME
@@ -331,6 +337,19 @@ def advance(run, graph, bindings, execute, *, should_stop=lambda: False, persist
                 values = {labels[e["source"]]: run["nodes"][e["source"]].get("result")
                           for e in incoming.get(node_id, []) if _carries(e, run)}
                 destination = (node.get("config") or {}).get("destination", "run")
+                if destination == "memory" and not dry and reach == "real":
+                    config = node["config"]
+
+                    def scalar(match, labels=labels):
+                        value = _lookup(match.group(1), run, labels)
+                        if not isinstance(value, (str, int, float, bool)):
+                            raise RunFailure("Seleziona un singolo campo per la memoria.")
+                        return str(value)
+
+                    content = REF.sub(scalar, config["memoryText"]).strip()
+                    if not 1 <= len(content) <= 2000 or chr(0) in content:
+                        raise RunFailure("Testo della proposta non valido (1–2000 caratteri).")
+                    state["proposal"] = {"scope": config["memoryScope"], "title": node["label"], "content": content}
                 if destination in ("inbox", "push") and not dry and reach == "real":
                     from core.domain.automation_reminders import schedule
                     state["notification_id"] = schedule(run, node_id, node["label"], datetime.now(UTC),

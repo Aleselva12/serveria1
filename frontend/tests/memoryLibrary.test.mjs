@@ -13,7 +13,7 @@ const source = await readFile(new URL('../src/components/MemoryLibrary.tsx', imp
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
 }).outputText
-  .replace('import ServerRegister from "./ServerRegister";', 'const ServerRegister=()=>null;')
+  .replace('import AutomationRegister from "./AutomationRegister";', 'const AutomationRegister=()=>null;').replace('import ServerRegister from "./ServerRegister";', 'const ServerRegister=()=>null;')
   .replace('from "react"', 'from ' + JSON.stringify(reactUrl))
   .replace('import { ApiError, api } from "../services/api";', 'const api=globalThis.libraryApi; class ApiError extends Error {}');
 

@@ -650,11 +650,25 @@ function Inspector({ drafts, node, catalog, names, upstream, labels, onConfig, o
     <p className="auto-note">Il nome del nodo sarà visibile nella notifica.</p>
   </>;
   if (node.data.kind === "output") return <>
-    <label>Risultato<select value={String(config.destination??"run")} onChange={e=>onConfig({...config,destination:e.target.value})}>
+    <label>Risultato<select value={String(config.destination??"run")} onChange={e=>{
+      const next = {...config, destination:e.target.value} as Record<string, unknown>;
+      if (next.destination !== "memory") { delete next.memoryScope; delete next.memoryText; onField(null); }
+      if (next.destination !== "push") delete next.device;
+      onConfig(next);
+    }}>
       <option value="run">Solo storico</option><option value="inbox">Storico e Notifiche Cora</option><option value="push">Anche sul dispositivo</option>
+      <option value="memory">Proponi una memoria</option>
     </select></label>
     {config.destination==="push" && <Device value={config.device} change={device=>onConfig({...config,device})}/>}
-    <p className="auto-note">I dati rimangono nello storico. L’avviso mostra solo il nome del nodo.</p>
+    {config.destination==="memory" ? <>
+      <label>Ambito<select value={String(config.memoryScope??"")} onChange={e=>onConfig({...config,memoryScope:e.target.value})}>
+        <option value="">Scegli ambito</option><option value="personale">Personale</option><option value="aziendale">Aziendale</option>
+      </select></label>
+      <label>Testo da proporre<textarea maxLength={2000} value={String(config.memoryText??"")} onFocus={()=>onField("memoryText")}
+        placeholder="Il cliente preferisce {{input.colore}}" onChange={e=>onConfig({...config,memoryText:e.target.value})}/></label>
+      {refs}
+      <p className="auto-note">Indica un singolo campo, ad esempio {"{{input.colore}}"}. Dopo l’esecuzione reale, verifica la proposta in Memoria prima di salvarla.</p>
+    </> : <p className="auto-note">I dati rimangono nello storico. L’avviso mostra solo il nome del nodo.</p>}
   </>;
 
   const tool = catalog.find(t => t.id === node.data.toolId);

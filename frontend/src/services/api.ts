@@ -386,6 +386,15 @@ export const api = {
   serverLog(runId?:string, before?:string) {
     return request<import("../components/ServerRegister").ServerLog>("/memory/server" + (runId ? "/" + encodeURIComponent(runId) : before ? "?before="+encodeURIComponent(before) : ""), {cache:"no-store"});
   },
+  archive(view:string, offset:number) {
+    return request<import("../components/AutomationRegister").Page>("/tools/runs/archive/list?" + new URLSearchParams({view, offset:String(offset)}), {cache:"no-store"});
+  },
+  automationEvidence(id:string) {
+    return request<import("../components/AutomationRegister").Evidence>("/tools/runs/"+encodeURIComponent(id)+"/evidence", {cache:"no-store"});
+  },
+  reviewProposal(id:string,node:string,fingerprint:string,action:"approve"|"reject") {
+    return request<{card_id:string|null}>("/tools/runs/"+encodeURIComponent(id)+"/review", {method:"POST",body:JSON.stringify({node,fingerprint,action})});
+  },
   memoryEvidenceRuns() {
     return request<EvidenceRun[]>("/memory/evidence/runs");
   },

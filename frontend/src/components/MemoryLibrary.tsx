@@ -1,3 +1,4 @@
+import AutomationRegister from "./AutomationRegister";
 import ServerRegister from "./ServerRegister";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -180,7 +181,8 @@ export default function MemoryLibrary() {
   return (
     <section className="memory-card memory-library" aria-busy={busy}>
       <h2>Biblioteca e registro delle esecuzioni</h2>
-      <ServerRegister />
+      <AutomationRegister onRuntime={onSelect} />
+    <ServerRegister />
       {error && <div role="alert" className="connection-error">{error}</div>}
       {notice && <p role="status">{notice}</p>}
       <fieldset disabled={busy}>
@@ -245,6 +247,7 @@ export default function MemoryLibrary() {
           <p style={{ whiteSpace: "pre-wrap" }}>{shown.document.content}</p>
           {shown.document.valid_from && <p>Valida dal {new Date(shown.document.valid_from).toLocaleString("it-IT")}</p>}
           {shown.document.valid_until && <p>Valida fino al {new Date(shown.document.valid_until).toLocaleString("it-IT")}</p>}
+          {shown.document.source_automation && <AutomationRegister key={shown.document.source_automation} source={shown.document.source_automation} />}
           {shown.document.source_runs.map(id => <button key={id}
             onClick={() => void perform(() => showEvidence(id))}>Fonte {id}</button>)}
           {shown.document.relations.map(item => <button key={item.kind + item.target_id}
@@ -314,12 +317,13 @@ export default function MemoryLibrary() {
 
       <fieldset disabled={busy}>
         <legend>Registro delle esecuzioni</legend>
+        <AutomationRegister onRuntime={id=>void perform(()=>showEvidence(id))} />
         <form onSubmit={event => { event.preventDefault(); void perform(() => showEvidence(runId.trim())); }}>
           <label>ID esecuzione <input value={runId} onChange={event => setRunId(event.target.value)} required /></label>
           <button type="submit">Apri esecuzione</button>
         </form>
         <details>
-          <summary>Esecuzioni recenti</summary>
+          <summary>Solo agenti recenti</summary>
           {runs.length ? <ul>{runs.map(run => <li key={run.id}>
             <button onClick={() => void perform(() => showEvidence(run.id))}>
               {new Date(run.created_at).toLocaleString("it-IT")} · {run.target} · {run.status}

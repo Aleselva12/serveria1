@@ -7,6 +7,7 @@ export type MemoryDocument = {
   kind: "note" | "entity" | "fact" | "decision" | "brief";
   assertion: "user_statement" | "observation" | "inference";
   state: CardState;
+  source_automation?: string | null;
   source_runs: string[];
   relations: {
     target_id: string;
