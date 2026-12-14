@@ -95,7 +95,8 @@ function Editor() {
   const node = nodes.find(n => n.id === selected);
   const trigger = nodes.find(n => n.data.kind === "trigger");
   const schedule = scheduleOf(trigger?.data.config);
-  const names = useMemo(() => inputNames(nodes), [nodes]);
+  const names = useMemo(() => inputNames(nodes).filter(name=>name!=="event" || !schedule?.event ||
+    ["mail.ready","mail.problem"].includes(schedule.event)), [nodes,schedule?.event]);
   const running = !!run && ACTIVE.has(run.status);
 
   const onNodesChange = useCallback((changes: NodeChangeset<FlowNodeT>) => {
@@ -589,7 +590,7 @@ function Inspector({ drafts, node, catalog, names, upstream, labels, onConfig, o
     return <>
       <label className="auto-check"><input type="checkbox" checked={s.enabled} onChange={e => set({ enabled: e.target.checked })} />Avvio automatico</label>
       <div className={s.enabled ? "" : "auto-dim"}>
-        <label>Quando<select value={s.event??""} onChange={e=>set({event:e.target.value,source:undefined,account:undefined,mode:"dry_run"})}>
+        <label>Quando<select value={s.event??""} onChange={e=>set({event:e.target.value,source:undefined,account:undefined,mode:"dry_run",catchup:e.target.value==="mail.received"?Math.max(10,s.catchup??10):s.catchup})}>
           <option value="">A un orario</option>
           {Object.entries(EVENT_LABELS).map(([id,title])=><option key={id} value={id}>{title}</option>)}
         </select></label>
@@ -603,10 +604,11 @@ function Inspector({ drafts, node, catalog, names, upstream, labels, onConfig, o
         {s.event && !["mail.ready","mail.problem"].includes(s.event) && <details><summary>Dati dell’evento</summary>
           <p>Nei parametri puoi usare {"{{input.event.id}}"}, {"{{input.event.type}}"} e {"{{input.event.at}}"}.</p>
           {s.event==="mail.received" && <p>{"{{input.event.account}} · {{input.event.message_id}}"}</p>}
+          {["audio.completed","chat.completed","chat.failed"].includes(s.event) && <p>{"{{input.event.record_id}}"} · registrazione o conversazione.</p>}
           {s.event==="library.added" && <p>{"{{input.event.path}}"} · percorso relativo nella Libreria IA.</p>}
         </details>}
         {!s.event && <label>Orario del server<input type="time" value={s.time} onChange={e => set({ time: e.target.value })} /></label>}
-        <label>Recupero in ritardo<select value={s.catchup??10} onChange={e=>set({catchup:Number(e.target.value)})}>{[1,10,30,60,180,720].map(m=><option value={m} key={m}>{m} min</option>)}</select></label>
+        <label>Recupero in ritardo<select value={s.catchup??10} onChange={e=>set({catchup:Number(e.target.value)})}>{[1,10,30,60,180,720].filter(m=>m>1||s.event!=="mail.received").map(m=><option value={m} key={m}>{m} min</option>)}</select></label>
         <div className="auto-days">{DAYS.map((d, i) => <button key={d} className={`source-button ${s.days.includes(i) ? "on" : ""}`} onClick={() => set({ days: s.days.includes(i) ? s.days.filter(x => x !== i) : [...s.days, i] })}>{d}</button>)}</div>
         <label>Modalità<select value={s.mode} onChange={e => set({ mode: e.target.value as Schedule["mode"] })}><option value="dry_run">Prova a vuoto (sicura)</option><option value="live">Dal vivo</option></select></label>
         <p className="auto-note">{s.enabled && s.event ? (["mail.ready","mail.problem"].includes(s.event)?"Un avvio al giorno dopo l’evento.":"Un avvio per evento nella finestra di recupero. Cambiare evento riporta il flusso in prova.") : s.enabled && next ? "Prossimo avvio: " + next.toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Senza pianificazione si avvia solo a mano."}</p>

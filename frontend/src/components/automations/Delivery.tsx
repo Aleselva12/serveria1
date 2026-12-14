@@ -37,6 +37,9 @@ export function Delivery(){
     {data && <>
       <p>Esecutore {data.active?"attivo":"non attivo in questo processo"} · {data.timezone} · {data.devices.length} dispositivi registrati</p>
       <article>Mail · preparazione dalle {data.nightly}, avviso dalle 08:00 (Roma). Nessun testo delle email sulla schermata di blocco.</article>
+      {Object.entries(data.inbox??{}).map(([account,check])=><p key={account}>
+        Posta in arrivo · account {account.toUpperCase()} · {check.ok?"controllo riuscito":"controllo fallito, verifica l’account nella pagina Mail"} · {new Date(check.at).toLocaleString("it-IT")}
+      </p>)}
       <details><summary>Flussi ad evento · ultimo tentativo di avvio</summary>
         {!data.schedules?.some(s=>s.event) && <p>Nessun flusso ad evento attivo.</p>}
         {data.schedules?.filter(s=>s.event).map(s=><article key={s.draft_id}>

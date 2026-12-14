@@ -90,7 +90,8 @@ def rows_for(kind, start, now, root):
             return conn.execute("""SELECT event_id AS id,occurred_at AS at,details FROM automation_events
                 WHERE event_type=%s AND occurred_at BETWEEN %s AND %s""",(kind,start,now)).fetchall()
         if kind in ("gpu.available","ollama.up","ollama.down"):
-            rows = conn.execute("""SELECT sampled_at AS at,data FROM server_samples
+            rows = conn.execute("""SELECT sampled_at AS at,
+                jsonb_build_object('devices',data->'devices','ollama',data->'ollama') AS data FROM server_samples
                 WHERE sampled_at BETWEEN %s AND %s ORDER BY sampled_at""",(start-timedelta(seconds=100),now)).fetchall()
             return _changes(rows,kind)
         if kind == "server.alert":

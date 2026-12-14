@@ -4,6 +4,13 @@ from datetime import UTC, datetime, timedelta
 from core.domain import automation_drafts as drafts
 from core.domain import automation_events as events
 
+# Only public status. No account addresses, message IDs or provider responses.
+_health = {}
+
+
+def health():
+    return dict(_health)
+
 
 def subscriptions(now):
     from core.domain.automation_schedule import schedule_of
@@ -61,17 +68,21 @@ def check(account, since):
 
 
 def monitor(stop):
-    from core.infra.logging import report_swallowed_error
-
     from core.infra.database import db_connection
+    from core.infra.logging import report_swallowed_error
 
     cleanup_at = datetime.min.replace(tzinfo=UTC)
     while not stop.is_set():
         try:
-            for account,since in subscriptions(datetime.now(UTC)).items():
+            requested = subscriptions(datetime.now(UTC))
+            for disabled in set(_health) - set(requested):
+                _health.pop(disabled,None)
+            for account,since in requested.items():
                 try:
                     check(account,since)
+                    _health[account] = {"at":datetime.now(UTC).isoformat(),"ok":True}
                 except Exception as error:
+                    _health[account] = {"at":datetime.now(UTC).isoformat(),"ok":False}
                     report_swallowed_error("mail_watch_"+account,error,component="automation_events")
         except Exception as error:
             report_swallowed_error("mail_watch",error,component="automation_events")

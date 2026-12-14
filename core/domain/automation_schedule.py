@@ -58,6 +58,8 @@ def schedule_problems(config):
     minutes = raw.get("catchup", 10)
     if type(minutes) is not int or not 1 <= minutes <= 720:
         problems.append("recupero consentito da 1 a 720 minuti.")
+    elif raw.get("event")=="mail.received" and minutes < 2:
+        problems.append("per la posta in arrivo scegli almeno due minuti di recupero.")
     if raw.get("event") not in (None, "", "mail.ready", "mail.problem", *events.STREAMS):
         problems.append("evento non riconosciuto.")
     if raw.get("event") in events.CHAINS:
