@@ -93,8 +93,7 @@ richiedono una fonte. Le relazioni tipizzate consentono di registrare
 contraddizioni e sostituzioni. L'eventuale risoluzione è un atto editoriale.
 Memorie brevi e decisioni curate sono schede della stessa biblioteca, quindi
 condividono revisione, fonti e selezione per ambito. La memoria semantica esistente
-continua a fornire le proprie ricerche. La biblioteca è consultata ed esportata
-su richiesta e non viene inserita automaticamente nel prompt.
+continua a fornire le proprie ricerche. La consultazione automatica delle schede approvate è descritta nell'aggiornamento di dicembre.
 
 Il pulsante **Esporta schede approvate** produce un JSON per ambito con le
 versioni correnti, valide, le relazioni e i riferimenti alle esecuzioni. È un
@@ -119,5 +118,46 @@ correnti. Gli export di consultazione usano il formato
 
 Gli esiti locali non cambiano i colori della release Debian attiva. Restano da
 integrare il diario periodico, il Custode autonomo, la riconciliazione assistita
-delle contraddizioni, il recupero della biblioteca da parte di T6 e le politiche
+delle contraddizioni, le politiche
 di retention delle evidenze. I pesi gravitazionali restano un'idea.
+
+## 14 dicembre 2026 · Recupero progressivo del Supervisor
+
+Le pagine esplicite restano disponibili. Il Supervisor può riconoscere una domanda su
+decisioni precedenti con regole linguistiche o confrontando la richiesta con esempi
+di intenzioni in Ollama. Gli esempi sono codificati una volta per processo. Se la
+somiglianza è bassa o due aree sono troppo vicine il router si astiene. Le soglie
+iniziali 0,70 e 0,045 richiedono calibrazione su frasi ulteriori e modello installato.
+In assenza di vettori restano regole e ricerca testuale. Nessuna chiamata generativa
+aggiuntiva. Selezione manuale, compresa la lista vuota, prioritaria.
+
+In chat il richiamo automatico passa da recall_memory_tool con contextual=true.
+Una selezione implicita della memoria aggiunge solo la lettura. Il contesto opzionale
+contiene fino a tre estratti e 1600 caratteri JSON. Il modello può aprire ref
+(card, memory, run) e proseguire con offset. Le relazioni e le fonti della scheda
+sono riferimenti da verificare. Una deduzione non diventa un fatto e due dichiarazioni
+in conflitto richiedono confronto. Il recupero non registra nuove decisioni.
+
+CORA_MEMORY_SCOPE seleziona un percorso di schede approvate e in corso di validità,
+ad esempio azienda/progetto, con i suoi antenati e global. Il valore predefinito è
+global. La selezione nell'interfaccia di consultazione non modifica questa impostazione.
+Le note e le chat sono del proprietario singolo. Le chat archiviate sono escluse dal
+recupero fra conversazioni. Non usare questa configurazione come separazione multiutente.
+CORA_SMART_CONTEXT=0 disabilita l'arricchimento automatico. Il richiamo esplicito resta disponibile.
+
+La migrazione 0014 aggiunge l'indice derivato delle schede. Eseguire il normale backup
+prima dell'aggiornamento. Per tornare a codice antecedente alla migrazione serve un
+backup compatibile. Il worker indicizza solo versioni correnti approvate, a riposo,
+dopo i messaggi e le note in attesa. I risultati di versioni precedenti sono ignorati.
+
+Il registro letterale riunisce cronologicamente messaggi della singola esecuzione
+ed eventi della radice già attribuiti. Il resoconto è rigenerato in lettura con
+estratti, stato e ultimo esito per operazione nella pagina. Non inventa dati
+storici mancanti. Non costituisce una registrazione di tutto Debian.
+In chat il riferimento run apre i messaggi attribuiti e fino a otto esiti recenti.
+
+Collaudo locale con python -m unittest tests.test_smart_context. La prova PostgreSQL
+richiede il database usa e getta configurato in CI. Controllare in Architettura la
+durata della selezione, il tempo di ricerca e la differenza tra ricerca omessa,
+vuota, non disponibile o con candidati. La presenza di candidati non dimostra che
+il modello abbia citato la fonte giusta.

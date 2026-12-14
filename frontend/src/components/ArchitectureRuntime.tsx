@@ -11,7 +11,10 @@ export function performanceRows(metrics: Record<string, unknown>, duration: numb
   ms("Primo testo visibile",metrics.first_token_ms);
   ms("Preparazione contesto",metrics.context_ms);
   ms("Preparazione prompt",metrics.prompt_ms);
+  ms("Selezione strumenti",metrics.routing_ms);
   ms("Ricerca memoria",metrics.memory_ms);
+  const memoryStates: Record<string,string> = {found:"Risultati trovati",empty:"Nessun risultato",unavailable:"Non disponibile",skipped:"Non richiesta"};
+  if (typeof metrics.memory_status === "string") rows.push(["Memoria automatica",memoryStates[metrics.memory_status] ?? metrics.memory_status]);
   ms("Chiamate ai modelli",metrics.model_ms);
   ms("Esecuzione tool",metrics.tool_ms);
   ms("Salvataggio risposta",metrics.result_save_ms);

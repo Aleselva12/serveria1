@@ -181,7 +181,10 @@ def run_evidence(
     messages = get_messages(conversation_id, run_id=run_id) if conversation_id else []
     saved_episodes = list_episodes(limit=1, run_id=run_id)
     episode = saved_episodes[0] if saved_episodes else None
+    from core.domain.memory_register import project
+    page = read_domain_events(run_id=str(run_id), after=after, limit=limit)
     return {
+        **project(messages, page["events"], run["status"], episode),
         "run_id": run_id,
         "thread_id": run["thread_id"],
         "report": {
@@ -194,7 +197,7 @@ def run_evidence(
             {field: message[field] for field in ("id", "role", "content", "created_at")}
             for message in messages
         ],
-        **read_domain_events(run_id=str(run_id), after=after, limit=limit),
+        **page,
     }
 
 
