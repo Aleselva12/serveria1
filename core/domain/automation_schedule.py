@@ -20,6 +20,7 @@ import os
 import re
 import tempfile
 import threading
+import uuid
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -78,9 +79,11 @@ def schedule_of(draft):
 
 
 def due_slot(schedule, now):
-    """Slot key ("YYYY-MM-DD HH:MM") if ``now`` (aware, local) is inside today's start window."""
+    """Slot key ("YYYY-MM-DD HH:MM") if ``now`` (aware, local) is inside the start window."""
     start = now.replace(hour=schedule["hour"], minute=schedule["minute"], second=0, microsecond=0)
-    if now.weekday() not in schedule["days"] or not start <= now < start + CATCH_UP:
+    if start > now:
+        start -= timedelta(days=1)
+    if start.weekday() not in schedule["days"] or not start <= now < start + CATCH_UP:
         return None
     return start.strftime("%Y-%m-%d %H:%M")
 
@@ -113,6 +116,8 @@ def _write_state(state, root=None):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(state, stream, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(temp, path)
     finally:
         if os.path.exists(temp):
@@ -139,18 +144,39 @@ def tick(now=None, *, bindings=None, create=None, draft_root=None, run_root=None
             schedule = schedule_of(draft)
             slot = schedule and due_slot(schedule, now)
             entry = state.get(draft["id"]) or {}
-            if not slot or entry.get("slot") == slot:
+            # Reconcile a crash on either side of the atomic run write. A completed
+            # or interrupted run is still evidence that the slot was consumed.
+            reserved_id = None
+            if entry.get("outcome") == "starting":
+                reserved_id = entry.get("run_id")
+                try:
+                    existing = runs.get_run(reserved_id, run_root) if reserved_id else None
+                except FileNotFoundError:
+                    existing = None
+                if existing and existing["draft_id"] == draft["id"] and existing["origin"] == "schedule":
+                    entry = {"slot": entry["slot"], "outcome": "queued", "run_id": reserved_id}
+                elif (existing is not None or not reserved_id or entry["slot"] != slot
+                      or entry.get("version") != draft["version"]):
+                    # Older markers lack an ID. Retrying them could repeat live effects.
+                    entry = {"slot": entry["slot"], "outcome": "failed",
+                             "error": "Avvio interrotto. Verifica le esecuzioni prima di ripetere."}
+                if entry["outcome"] != "starting":
+                    state[draft["id"]] = outcomes[draft["id"]] = entry
+                    reserved_id = None
+            if not slot or (entry.get("slot") == slot and not reserved_id):
                 continue
             if any(r["status"] in runs.ACTIVE for r in runs.list_runs(draft["id"], run_root, limit=5)):
                 entry = {"slot": slot, "outcome": "skipped", "error": "Un'esecuzione precedente non è ancora terminata."}
             else:
                 # Record the slot first: a failure is reported once, never retried in a loop.
-                state[draft["id"]] = {"slot": slot, "outcome": "starting"}
+                reserved_id = reserved_id or str(uuid.uuid4())
+                state[draft["id"]] = {"slot": slot, "outcome": "starting",
+                                      "run_id": reserved_id, "version": draft["version"]}
                 _write_state(state, run_root)
                 try:
                     run = create(draft["id"], draft["version"], schedule["mode"], schedule["input"],
                                  bindings if bindings is not None else _bindings(), root=run_root, draft_root=draft_root,
-                                 origin="schedule")
+                                 origin="schedule", reserved_id=reserved_id)
                     entry = {"slot": slot, "outcome": "queued", "run_id": run["id"]}
                 except runs.RunRejected as error:
                     entry = {"slot": slot, "outcome": "rejected", "error": "; ".join(error.problems) or str(error)}
