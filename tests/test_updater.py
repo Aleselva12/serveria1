@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -12,6 +13,50 @@ import httpx
 
 from updater.engine import CommandFailure, Engine, atomic, safe_diagnostic
 from updater.service import handler
+
+
+@unittest.skipUnless(os.name == "posix", "Requires POSIX file permissions")
+class AtomicPermissionTests(unittest.TestCase):
+    def test_creation_and_replacement_are_private_under_permissive_umask(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            original_umask = os.umask(0o002)
+            try:
+                atomic(path, {"version": 1})
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                path.chmod(0o664)
+                atomic(path, {"version": 2})
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(json.loads(path.read_text()), {"version": 2})
+                self.assertEqual(list(path.parent.iterdir()), [path])
+            finally:
+                os.umask(original_umask)
+
+    def test_temporary_file_is_private_before_serialization(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            original_dump = json.dump
+
+            def check_mode(value, output, **kwargs):
+                self.assertEqual(os.fstat(output.fileno()).st_mode & 0o777, 0o600)
+                return original_dump(value, output, **kwargs)
+
+            original_umask = os.umask(0)
+            try:
+                with patch("updater.engine.json.dump", side_effect=check_mode):
+                    atomic(path, {"secret": "fixture"})
+            finally:
+                os.umask(original_umask)
+
+    def test_failed_serialization_preserves_previous_file_and_cleans_temp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            atomic(path, {"version": 1})
+            with self.assertRaises(TypeError):
+                atomic(path, {"invalid": object()})
+            self.assertEqual(json.loads(path.read_text()), {"version": 1})
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(list(path.parent.iterdir()), [path])
 
 
 @unittest.skipUnless(os.name == "posix" and shutil.which("git"), "Requires Linux host and Git")
@@ -66,8 +111,15 @@ class UpdaterTests(unittest.TestCase):
         def output(command, **kwargs):
             commands.append(command)
             return self.base_commit if command[0]=='git' else '{"services":{}}'
-        with patch('updater.setup.subprocess.check_output',side_effect=output), patch('updater.setup.subprocess.run'):
-            initialize(Path(self.temp.name)/'new-control',project,'HEAD',listen='127.0.0.1',compose_files=['nas.yml','local.yml'])
+        root = Path(self.temp.name)/'new-control'
+        original_umask = os.umask(0o002)
+        try:
+            with patch('updater.setup.subprocess.check_output',side_effect=output), patch('updater.setup.subprocess.run'):
+                initialize(root,project,'HEAD',listen='127.0.0.1',compose_files=['nas.yml','local.yml'])
+        finally:
+            os.umask(original_umask)
+        for name in ('config.json', 'compose.json', 'bridge.token', 'current.json'):
+            self.assertEqual((root/name).stat().st_mode & 0o777, 0o600, name)
         command=next(c for c in commands if c[0]=='docker')
         self.assertEqual([command[i+1] for i,arg in enumerate(command) if arg=='-f'],[str(project/name) for name in ['compose.yml','nas.yml','local.yml']])
 
