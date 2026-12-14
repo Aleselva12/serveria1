@@ -61,14 +61,21 @@ def search(query, limit=3):
     with db_connection() as conn:
         conn.execute("SET LOCAL statement_timeout = '350ms'")
         rows = conn.execute(f"""
-        WITH docs AS (
-          SELECT 'card:'||c.id AS ref, c.scope AS scope, v.version, v.document->>'assertion' AS assertion,
+        WITH active_cards AS (
+          SELECT c.id,c.scope,v.version,v.document,v.created_at
+          FROM memory_cards c JOIN memory_card_versions v ON v.card_id=c.id AND v.version=c.current_version
+          WHERE c.scope=ANY(%(scopes)s) AND v.document->>'state'='approved' AND {_VALID_NOW}
+        ), edges AS (
+          SELECT a.id, e->>'kind' AS kind, e->>'target_id' AS target FROM active_cards a
+          CROSS JOIN LATERAL jsonb_array_elements(a.document->'relations') e
+        ), docs AS (
+          SELECT 'card:'||v.id AS ref, v.scope AS scope, v.version, v.document->>'assertion' AS assertion,
                  v.document->>'title' AS title, v.document->>'content' AS body,
                  v.document->>'description' AS description, v.created_at AS at, {similarity} AS similarity,
                  2 AS priority
-          FROM memory_cards c JOIN memory_card_versions v ON v.card_id=c.id AND v.version=c.current_version
-          LEFT JOIN memory_card_search s ON s.card_id=c.id AND s.version=v.version
-          WHERE c.scope=ANY(%(scopes)s) AND v.document->>'state'='approved' AND {_VALID_NOW}
+          FROM active_cards v
+          LEFT JOIN memory_card_search s ON s.card_id=v.id AND s.version=v.version
+          WHERE NOT EXISTS (SELECT 1 FROM edges WHERE kind='supersedes' AND target=v.id::text)
           UNION ALL
           SELECT 'memory:'||id, NULL, version, assertion, key, content, '', updated_at, {similarity}, 1
           FROM memories WHERE expires_at IS NULL OR expires_at>now()
@@ -91,7 +98,9 @@ def search(query, limit=3):
           SELECT *, (SELECT count(*) FROM unnest(%(words)s::text[]) term WHERE term=ANY(words)) AS hits
           FROM ranked WHERE words @> %(numbers)s::text[]
         )
-        SELECT ref,scope,version,assertion,left(title,100) AS title,left(body,360) AS text,at
+        SELECT ref,scope,version,assertion,left(title,100) AS title,left(body,360) AS text,at,
+          CASE WHEN priority=2 AND EXISTS (SELECT 1 FROM edges WHERE kind='contradicts'
+                AND (ref='card:'||id OR ref='card:'||target)) THEN 'contradiction' END AS warning
         FROM candidates WHERE (hits>=least(2,cardinality(%(words)s::text[])) AND hits>0)
           OR (similarity>=0.72 AND similarity<=1.00001) OR (%(recent)s AND priority=0)
         ORDER BY (%(recent)s AND priority=0) DESC, CASE WHEN %(recent)s THEN at END DESC, hits DESC, priority DESC, similarity DESC, at DESC,ref

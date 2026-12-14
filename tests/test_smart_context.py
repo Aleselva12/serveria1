@@ -34,6 +34,15 @@ class RoutingTests(unittest.TestCase):
         self.assertNotIn("recall_memory_tool", selected_tool_names(pages))
         self.assertEqual(mode, "off")
 
+    def test_domain_collisions(self):
+        with patch("core.intent_router.semantic", return_value=(None, "unavailable")):
+            for text, expected in (("Quanto è grande la memoria RAM?", {"system"}),
+                                   ("Riassumi le email ricevute oggi", {"email"}),
+                                   ("Controlla le mail e gli appuntamenti di oggi", {"email", "calendar"}),
+                                   ("Scrivi un preventivo con le condizioni che avevamo concordato", {"email", "memory"})):
+                pages, _ = enrich(text, resolve_context_pages(text))
+                self.assertEqual({p.id for p in pages}, expected)
+
     def test_skip(self):
         with patch("core.intent_router.semantic") as model:
             self.assertEqual(enrich("ciao", []), ([], "off"))
@@ -89,7 +98,16 @@ class RetrievalTests(unittest.TestCase):
                 self.assertTrue(worker.index_cards())
                 matches = cm.search("listino stabilimento balneare")
                 self.assertEqual(matches[0]["ref"], ref)
-                self.assertLessEqual(len(cm.compact(matches, budget=10)), 0)
+                self.assertEqual(cm.compact(matches, budget=10), [])
+                newer = save_card(card(scope, "price-new", title="Bagno 42", content="Nuova condizione",
+                                       state="approved", relations=[{"kind": "supersedes", "target_id": good["id"]}]))
+                revised = cm.search("Bagno 42")
+                self.assertEqual([r["ref"] for r in revised], ["card:" + str(newer["id"])])
+                save_card(card(scope, "disputed", title="Bagno 42", content="Condizione contestata",
+                               state="approved", relations=[{"kind": "contradicts", "target_id": newer["id"]}]))
+                disputed = cm.search("Bagno 42")
+                self.assertEqual(len(disputed), 2)
+                self.assertTrue(all(r["warning"] == "contradiction" for r in disputed))
             with patch.dict(os.environ, CORA_MEMORY_SCOPE="global"):
                 self.assertEqual(cm.open_reference(ref)["status"], "unavailable")
         finally:

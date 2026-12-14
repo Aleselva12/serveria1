@@ -144,6 +144,15 @@ class MemoryLibraryPostgresTests(unittest.TestCase):
         self.assertEqual([row["content"] for row in evidence["messages"]], ["Richiesta originale"])
         self.assertEqual(evidence["report"]["episode"]["id"], episode["id"])
         self.assertEqual(library.export_cards(self.project), [current])
+        from core.domain.context_memory import open_reference
+        with patch.dict(os.environ, CORA_MEMORY_SCOPE=self.project):
+            found = open_reference("card:" + str(current["id"]))
+            source_text = open_reference(found["sources"][0])["text"]
+            self.assertIn("Richiesta originale", source_text)
+            self.assertNotIn("altro run", source_text)
+            self.assertNotIn("storico", source_text)
+            self.assertEqual(evidence["derived"]["request"], "Richiesta originale")
+            self.assertIn(str(evidence["messages"][0]["id"]), [t["id"] for t in evidence["timeline"]])
 
     def remove_run(self, run_id):
         with database.db_connection() as conn:

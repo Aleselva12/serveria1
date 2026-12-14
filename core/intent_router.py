@@ -77,6 +77,13 @@ def enrich(text, selected):
     if (os.getenv("CORA_SMART_CONTEXT", "1") == "0" or len(clean.split()) < 2
             or "owner_context" in ids):
         return selected, "off"
+    if "email" in ids and "calendar" in ids and not re.search(
+            r"\b(?:calendario|agenda|appuntament[oi]|event[oi]|impegni|incontro|riunione)\b", clean):
+        selected = [p for p in selected if p.id != "calendar"]
+        ids.discard("calendar")
+    if re.search(r"\bmemoria (?:ram|video|gpu|fisica|del server)\b", clean) and not re.search(
+            r"\b(?:avevamo|ricord\w+|concordat\w+|deciso|memorizza)\b", clean):
+        return [p for p in selected if p.id != "memory"], "hardware"
     if "memory" in ids:
         return selected, "explicit"
     if re.search(r"\b(?:ricordi|avevamo|abbiamo deciso|ultima conversazione|ultima chat|"
