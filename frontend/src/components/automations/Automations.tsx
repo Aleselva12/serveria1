@@ -96,8 +96,9 @@ function Editor() {
   const node = nodes.find(n => n.id === selected);
   const trigger = nodes.find(n => n.data.kind === "trigger");
   const schedule = scheduleOf(trigger?.data.config);
-  const names = useMemo(() => inputNames(nodes).filter(name=>name!=="event" || !schedule?.event ||
-    ["mail.ready","mail.problem"].includes(schedule.event)), [nodes,schedule?.event]);
+  const inputs = useMemo(()=>inputNames(nodes),[nodes]);
+  const needsEvent = !!schedule?.event && !["mail.ready","mail.problem"].includes(schedule.event) && inputs.includes("event");
+  const names = inputs.filter(name=>name!=="event" || !needsEvent);
   const running = !!run && ACTIVE.has(run.status);
 
   const onNodesChange = useCallback((changes: NodeChangeset<FlowNodeT>) => {
@@ -119,6 +120,9 @@ function Editor() {
 
   function show(graph: { nodes: Parameters<typeof toCanvas>[0]["nodes"]; edges: Parameters<typeof toCanvas>[0]["edges"] }, tools = catalog) {
     const canvas = toCanvas(graph, tools);
+    const start = graph.nodes.find(n=>n.kind==="trigger");
+    const defaults = (start?.config.input ?? {}) as Record<string, unknown>;
+    setInput(Object.fromEntries(inputNames(canvas.nodes).map(key=>[key,String(defaults[key]??"")])));
     setNodes(canvas.nodes as FlowNodeT[]);
     setEdges(canvas.edges);
     setSelected(canvas.nodes.find(n => n.data.kind === "tool")?.id ?? canvas.nodes[0]?.id ?? "");
@@ -255,7 +259,8 @@ function Editor() {
       setNotice("La prova salverebbe anche un avvio automatico reale. Disattiva la pianificazione o seleziona Prova a vuoto prima di procedere.");
       return;
     }
-    const values = input;
+    if(needsEvent){setNotice("Per provare questo flusso serve l’evento di avvio. Usa la pianificazione in modalità Prova.");return;}
+    const values = Object.fromEntries(names.map(name=>[name,input[name]??""]));
     const target = dirty || !current.id ? await save() : current;
     if (!target?.id || !target.version) return;
     setBusy(true); setProblems([]);
@@ -423,7 +428,7 @@ function Editor() {
           return true;
         }}/>
       </div>
-      {tab==="practice" && <Practice/>}
+      <div hidden={tab!=="practice"}><Practice/></div>
       {!(["language","personal","business","system","practice"] as Tab[]).includes(tab) && <>
       <div className="auto-flowbar">
         <div>
@@ -436,7 +441,7 @@ function Editor() {
           <button className="source-button" title="Elimina flusso" aria-label="Elimina flusso" disabled={!current.id || busy || running} onClick={() => void remove()}><Trash2 size={16} /></button>
           <button className="source-button" title="Salva" aria-label="Salva" disabled={busy} onClick={() => void save()}><Save size={16} /></button>
           <button className={`source-button auto-switch ${schedule?.enabled ? "on" : ""}`} role="switch" aria-checked={!!schedule?.enabled} aria-label="Pianificazione" onClick={toggleSchedule}><i /></button>
-          <span>{schedule?.enabled ? "Parte da solo: " + describeSchedule(schedule).toLowerCase() : "Parte solo a mano"}</span>
+          <span>{schedule?.enabled ? "Parte da solo: " + describeSchedule(schedule).toLowerCase() : needsEvent ? "In attesa di attivazione" : "Parte solo a mano"}</span>
         </div>
       </div>
 
@@ -469,8 +474,8 @@ function Editor() {
               {running
                 ? <button className="source-button auto-execute" onClick={() => void stop()}><Square size={15} />Ferma</button>
                 : <>
-                  <button className="source-button auto-live-run" disabled={busy} onClick={() => setConfirmLive(true)} title="Esegue davvero le azioni"><Zap size={14} />Esegui davvero</button>
-                  <button className="source-button auto-execute" disabled={busy} onClick={() => void execute("dry_run")}>{busy ? <Loader2 size={15} className="spin" /> : <Play size={15} />}Prova</button>
+                  <button className="source-button auto-live-run" disabled={busy || needsEvent} onClick={() => setConfirmLive(true)} title="Esegue davvero le azioni"><Zap size={14} />Esegui davvero</button>
+                  <button className="source-button auto-execute" disabled={busy || needsEvent} onClick={() => void execute("dry_run")}>{busy ? <Loader2 size={15} className="spin" /> : <Play size={15} />}Prova</button>
                 </>}
             </div>
           </div>
@@ -511,9 +516,10 @@ function Editor() {
         <div className="auto-bottom">
           <section>
             <div className="auto-side-label">VALORI PER LA PROVA</div>
+            {needsEvent && <p className="auto-note">Servono i dati dell’evento. Nel nodo Avvio abilita la pianificazione in modalità Prova, salva e attendi l’evento. I nodi di lettura useranno dati reali.</p>}
             {names.length ? <div className="auto-inputs">{names.map(n => <label key={n}>{paramLabel(n)}
               <input value={input[n] ?? ""} onChange={e => setInput(v => ({ ...v, [n]: e.target.value }))} placeholder={"valore di «" + n + "»"} /></label>)}</div>
-              : <p className="auto-note">Questo flusso non ha bisogno di valori iniziali: premi <b>Prova</b>.</p>}
+              : !needsEvent && <p className="auto-note">Questo flusso non ha bisogno di valori iniziali: premi <b>Prova</b>.</p>}
           </section>
           <section>
             <div className="auto-side-label">COSA È SUCCESSO <span>{problems.length ? problems.length + " DA SISTEMARE" : trace.length ? trace.length + " PASSAGGI" : ""}</span></div>

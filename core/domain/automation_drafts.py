@@ -154,18 +154,38 @@ def get_draft(ident, root=None):
         return json.loads(path.read_text(encoding="utf-8"))
 
 
-def list_drafts(root=None):
+def snapshots(root=None):
+    """Skip a damaged file without stopping unrelated schedules or Gmail subscriptions."""
+    from core.infra.logging import report_swallowed_error
+
     root = root or draft_root()
-    rows = []
+    records = []
     with LOCK:
         for path in root.glob("*.json"):
-            data = get_draft(path.stem, root)
-            info = next((n["config"] for n in data["nodes"] if n["kind"] == "trigger"), {})
-            rows.append({**{key: data[key] for key in ("id", "title", "version", "updated_at", "status")},
-                         "area": "business" if info.get("area") == "business" else "personal",
-                         "level": info["level"] if info.get("level") in ("assisted", "agent", "rules") else None,
-                         "tools": [n.get("tool_id") for n in data["nodes"] if n["kind"] == "tool"]})
-    return sorted(rows, key=lambda row: row["updated_at"], reverse=True)
+            try:
+                data = get_draft(path.stem, root)
+                if (data["id"] != path.stem or not isinstance(data["version"], int)
+                        or not isinstance(data["title"], str) or data["status"] != "draft"
+                        or datetime.fromisoformat(data["updated_at"]).tzinfo is None
+                        or not isinstance(data["nodes"], list) or not isinstance(data["edges"], list)
+                        or any(not isinstance(node.get("config"), dict) or node["kind"] not in KINDS
+                               for node in data["nodes"])):
+                    raise ValueError("Bozza non valida")
+                records.append(data)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                report_swallowed_error("automation_draft_read", error, component="automation_drafts")
+    return sorted(records, key=lambda row: row["updated_at"], reverse=True)
+
+
+def list_drafts(root=None):
+    rows = []
+    for data in snapshots(root):
+        info = next((n["config"] for n in data["nodes"] if n["kind"] == "trigger"), {})
+        rows.append({**{key: data[key] for key in ("id", "title", "version", "updated_at", "status")},
+                     "area": "business" if info.get("area") == "business" else "personal",
+                     "level": info["level"] if info.get("level") in ("assisted", "agent", "rules") else None,
+                     "tools": [n.get("tool_id") for n in data["nodes"] if n["kind"] == "tool"]})
+    return rows
 
 
 class VersionConflict(Exception):

@@ -367,6 +367,12 @@ def advance(run, graph, bindings, execute, *, should_stop=lambda: False, persist
             _settle(state, "failed", started, error=str(failure))
             run.update(status="failed", error=f"{node['label']}: {failure}")
             return run
+        except Exception as error:
+            # Service exceptions may contain credentials, paths or private content.
+            message = f"Errore durante il passaggio ({type(error).__name__}). Verifica l’esito prima di ripetere."
+            _settle(state, "failed", started, error=message)
+            run.update(status="failed", error=f"{node['label']}: {message}")
+            return run
         persist(run)
         if state["status"] == "waiting_approval":
             run["status"] = "waiting_approval"
