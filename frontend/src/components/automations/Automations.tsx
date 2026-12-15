@@ -91,6 +91,7 @@ function Editor() {
   const [damaged,setDamaged]=useState<string[]>([]);
   const [snapshot,inspect]=useState<AutomationRun|null>(null);
   const [loadError,setLoadError]=useState("");
+  const [overviewReady,ready]=useState(false);
   const opening=useRef(0);
   const added=useRef({key:"",time:0});
   const loadVersion=useRef(0);
@@ -107,6 +108,7 @@ function Editor() {
   useEffect(()=>{
     function navigate(){
       if(window.location.hash.split("/")[0]!=="#automations")return;
+      setCatalogOpen(false);setConfirmLive(false);
       const next=window.location.hash==="#automations/editor"?"editor":readPage();
       switchTab(next);
       if(next==="personal" || next==="business")setCollection(next);
@@ -124,6 +126,7 @@ function Editor() {
   const [problems, setProblems] = useState<string[]>([]);
   const [run, setRun] = useState<AutomationRun | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
+  const [historyError,setHistoryError]=useState("");
   const [input, setInput] = useState<Record<string, string>>({});
   const [confirmLive, setConfirmLive] = useState(false);
   const [lastField, setLastField] = useState<string | null>(null);
@@ -156,7 +159,7 @@ function Editor() {
 
   function show(graph: { nodes: Parameters<typeof toCanvas>[0]["nodes"]; edges: Parameters<typeof toCanvas>[0]["edges"] }, tools = catalog) {
     const canvas = toCanvas(graph, tools);
-    setNodeTab("Parametri");setLastField(null);inspect(null);setConfirmLive(false);
+    setNodeTab("Parametri");setLastField(null);inspect(null);setConfirmLive(false);setHistoryError("");
     const start = graph.nodes.find(n=>n.kind==="trigger");
     const defaults = (start?.config.input ?? {}) as Record<string, unknown>;
     setInput(Object.fromEntries(inputNames(canvas.nodes).map(key=>[key,String(defaults[key]??"")])));
@@ -172,7 +175,7 @@ function Editor() {
     try{
       const data=await toolsApi.overview();
       if(version===loadVersion.current){
-        setDrafts(data.drafts);setZone(data.timezone);setDamaged(data.damaged);setLoadError("");
+        setDrafts(data.drafts);setZone(data.timezone);setDamaged(data.damaged);setLoadError("");ready(true);
       }
     }catch(error){if(version===loadVersion.current)setLoadError((error as Error).message);}
   }
@@ -188,7 +191,8 @@ function Editor() {
       setCurrent({id:d.id,version:d.version,title:d.title,description:d.description});
       show(d);setDirty(false);setWarnings(d.warnings??[]);setRuns([]);setTab(history?"runs":"editor");
       setNotice("");
-      const rows=await toolsApi.listRuns(id);
+      setHistoryError("");
+      const rows=await toolsApi.listRuns(id).catch(error=>{if(token===opening.current)setHistoryError(error.message);return [];});
       if(token===opening.current)setRuns(rows);
     }catch(e){setNotice((e as Error).message);}
     finally{if(token===opening.current)setBusy(false);}
@@ -243,7 +247,7 @@ function Editor() {
     return ()=>{cancelled=true;opening.current++;if(poll.current)clearTimeout(poll.current);};
   },[]);
   useEffect(()=>{
-    if(tab==="personal" || tab==="business" || tab==="system")void refreshDrafts();
+    if(tab==="personal" || tab==="business" || tab==="system" || !overviewReady)void refreshDrafts();
   },[tab]);
 
   // Run overlay: node states and flowing edges follow the run on screen.
@@ -451,7 +455,8 @@ function Editor() {
       {!!damaged.length && <details className="ac-alert"><summary>Bozze non leggibili · {damaged.length}</summary>
         <p>Le altre continuano a funzionare. Controlla il registro automation_draft_read e la copia di backup prima del recupero.</p>
         {damaged.map(file=><p key={file}>{file}</p>)}</details>}
-      {(tab==="personal" || tab==="business") && <Collection key={tab} list={drafts.filter(d=>(d.area??"personal")===tab)}
+      {!overviewReady && !loadError && (tab==="personal" || tab==="business") && <p className="ac-empty" role="status">Apro la raccolta…</p>}
+      {overviewReady && (tab==="personal" || tab==="business") && <Collection key={tab} list={drafts.filter(d=>(d.area??"personal")===tab)}
         level={levelOf} timezone={zone} labels={runLabel} busy={busy||running||!loaded} refresh={()=>void refreshDrafts()}
         create={newFlow} recipe={i=>openRecipe(i)} language={()=>setTab("language")} open={openDraft} pause={pause}/>}
       <div hidden={tab!=="language"}>
@@ -463,6 +468,7 @@ function Editor() {
           return true;
         }}/>
       </div>
+      {tab==="system" && <Delivery/>}
       <div hidden={tab!=="practice"}><Practice/></div>
       {!(["language","personal","business","system","practice"] as Tab[]).includes(tab) && <>
       <div className="auto-flowbar">
@@ -587,8 +593,8 @@ function Editor() {
           setNotice("Copia storica senza avvio automatico. Controlla i parametri prima di salvarla.");
         }}/>}
       {tab === "runs" && !snapshot && <section className="auto-content">
-        <div className="auto-content-head"><h2>Storico</h2><button className="source-button" disabled={!current.id} onClick={()=>{if(current.id)void toolsApi.listRuns(current.id).then(setRuns).catch(e=>setNotice(String(e)));}}>Aggiorna</button><span>{current.id ? "LE ULTIME VOLTE CHE QUESTO FLUSSO È PARTITO" : "SALVA IL FLUSSO PER PROVARLO"}</span></div>
-        {runs.length ? <div className="auto-run-table">{runs.map(r => { const I = statusIcon(r.status); return (
+        <div className="auto-content-head"><h2>Storico</h2><button className="source-button" disabled={!current.id} onClick={()=>{if(current.id)void toolsApi.listRuns(current.id).then(data=>{setRuns(data);setHistoryError("");}).catch(e=>setHistoryError(String(e)));}}>Aggiorna</button><span>{current.id ? "LE ULTIME VOLTE CHE QUESTO FLUSSO È PARTITO" : "SALVA IL FLUSSO PER PROVARLO"}</span></div>
+        {historyError ? <p role="alert">{historyError}</p> : runs.length ? <div className="auto-run-table">{runs.map(r => { const I = statusIcon(r.status); return (
           <article key={r.id} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter" || e.key===" "){e.preventDefault();void openRun(r.id);}}} className={"status-" + r.status} onClick={() => void openRun(r.id)}>
             <I size={18} /><strong>{runLabel[r.status]}</strong><span>{r.mode === "live" ? "Esecuzione vera" : "Prova"}{(r as { origin?: string }).origin === "schedule" ? " · programmata" : (r as {origin?:string}).origin==="event"?" · "+(EVENT_LABELS[r.event_type??""]??"da evento"):""}</span>
             <time>{serverTime(r.created_at,zone)}</time><small>{r.error ?? (r.status==="queued" && r.wait_reason ? r.wait_reason : r.recoveries?"Ripresa dopo riavvio":r.chain && r.chain.length>1 ? "Catena · passaggio "+r.chain.length : "Apri versione "+r.draft_version)}</small>
@@ -612,7 +618,7 @@ function Editor() {
       {tab === "live" && <LiveServer catalog={catalog} usedTools={nodes.filter(n => n.data.toolId).map(n => n.data.toolId!)} run={run}
         drafts={drafts.length} onAdd={t => addNode("tool", t)} />}
 
-      {notice && <div className="auto-status" role="status">{notice}</div>}
+      {notice && <div className="auto-status" role="status">{notice}<button className="source-button" aria-label="Chiudi messaggio" onClick={()=>setNotice("")}><X size={15}/></button></div>}
     </main>
 
     {catalogOpen && <div className="ops-modal-backdrop" onClick={() => setCatalogOpen(false)}>

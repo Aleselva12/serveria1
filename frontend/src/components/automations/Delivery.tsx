@@ -54,7 +54,7 @@ export function Delivery(){
       {!data.items.length && <p>Nessuna consegna registrata.</p>}
       {data.items.map(r=><article key={r.id+(r.device||"")}>
         <strong>{r.title}</strong>{new Date(r.created_at).toLocaleString("it-IT",{timeZone:data.timezone})} · {r.label ? r.label+" "+r.device?.slice(-6) : "Cora"}
-        <p>{r.dismissed_at?"Archiviata · ":""}{states[r.push_state==="expired" && r.state!=="accepted"?"expired":r.state || r.push_state]} {r.attempts ? "· tentativi "+r.attempts : ""}</p>
+        <p>{r.dismissed_at?"Archiviata · ":""}{states[r.push_state==="expired" && r.state!=="accepted"?"expired":r.state || r.push_state] ?? "Esito sconosciuto"} {r.attempts ? "· tentativi "+r.attempts : ""}</p>
       </article>)}
     </>}
   </section>;
