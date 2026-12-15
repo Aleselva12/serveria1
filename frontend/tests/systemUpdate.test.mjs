@@ -243,3 +243,37 @@ test('release progress follows the updater phase and clears its current marker w
     if (r) await act(async () => r.unmount());
   }
 });
+
+test('component checks wait for the service switch and return on success or failure',async()=>{
+  let r, offline=false;
+  const commit='a'.repeat(40);
+  const state={platform:'server',available:true,active_commit:commit,
+    jobs:[{id:'one',kind:'apply',status:'running',phase:'stopping',commit}],
+    components:{commit,aligned:false,components:[{id:'api',label:'Backend',status:'outdated'}]}};
+  globalThis.__updateFetch=async path=>{
+    if(offline) throw Error('offline');
+    return {ok:true,json:async()=>path.endsWith('/update')?structuredClone(state):{}};
+  };
+  const refresh=async changes=>{
+    Object.assign(state.jobs[0],changes);
+    await act(async()=>button(r,'Verifica stato').props.onClick());
+    return text(r.toJSON());
+  };
+  try{
+    await act(async()=>{r=create(React.createElement(Panel,{standalone:true}));});
+    assert.match(text(r.toJSON()),/Installazione in corso/);
+    const checking=await refresh({phase:'candidate_starting'});
+    assert.match(checking,/Verifica della nuova versione/);
+    assert.doesNotMatch(checking,/non allineati|Non allineato/);
+    offline=true;
+    assert.match(await refresh({}),/Possibile riavvio dei servizi/);
+    offline=false;
+    assert.match(await refresh({status:'failed'}),/Non allineato/);
+    assert.match(await refresh({kind:'rollback',status:'running',phase:'restoring'}),/Ripristino in corso/);
+    assert.match(await refresh({status:'recovery_required'}),/Non allineato/);
+    assert.match(await refresh({kind:'prepare',status:'running',phase:'testing'}),/Non allineato/);
+    assert.match(await refresh({kind:'apply',status:'completed',phase:'completed'}),/Non allineato/);
+    state.components={commit,aligned:true,components:[]};
+    assert.match(await refresh({}),/Componenti allineati al commit installato/);
+  }finally{if(r)await act(async()=>r.unmount());}
+});
