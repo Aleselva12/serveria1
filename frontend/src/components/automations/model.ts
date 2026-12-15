@@ -299,3 +299,59 @@ export function explainRefs(value: unknown, labels: Record<string, string>) {
   });
   return parts.length ? "Usa " + [...new Set(parts)].join(", ") : "";
 }
+
+export function compactTitle(label:string,limit=32){
+  const words=label.trim().replace(/\s+/g," ");
+  if(words.length<=limit)return words;
+  const cut=words.slice(0,limit-1);
+  return (cut.lastIndexOf(" ")>limit/2?cut.slice(0,cut.lastIndexOf(" ")):cut)+"…";
+}
+
+export function linkIssue(nodes:CanvasNode[],edges:CanvasEdge[],source:string,target:string){
+  const from=nodes.find(n=>n.id===source), to=nodes.find(n=>n.id===target);
+  if(!from || !to || from.data.kind==="output" || to.data.kind==="trigger")return "Direzione non valida.";
+  if(edges.some(e=>e.source===source && e.target===target))return "Il collegamento esiste già.";
+  if(from.data.kind==="condition" && !edgeLabelFor("condition",edges,source))return "La condizione ha già i due rami.";
+  const seen=new Set<string>(), stack=[target];
+  while(stack.length){
+    const id=stack.pop()!;
+    if(id===source)return "Questo collegamento creerebbe un ciclo.";
+    if(seen.has(id))continue;
+    seen.add(id);
+    for(const edge of edges)if(edge.source===id)stack.push(edge.target);
+  }
+  return "";
+}
+
+// Longest path assigns a column, stable ordering keeps siblings in distinct rows.
+export function arrange<T extends CanvasNode>(nodes:T[],edges:CanvasEdge[]):T[]{
+  const depth=new Map<string,number>();
+  for(let i=0;i<nodes.length;i++){
+    let changed=false;
+    for(const n of nodes){
+      if(depth.has(n.id))continue;
+      const parents=edges.filter(e=>e.target===n.id).map(e=>e.source);
+      if(parents.every(p=>depth.has(p))){
+        depth.set(n.id,Math.max(0,...parents.map(p=>depth.get(p)!+1)));changed=true;
+      }
+    }
+    if(!changed)break;
+  }
+  if(depth.size!==nodes.length)return nodes;
+  const rows=new Map<number,number>();
+  return nodes.map(n=>{
+    const col=depth.get(n.id)!, row=rows.get(col)??0;
+    rows.set(col,row+1);
+    return {...n,position:{x:40+col*254,y:60+row*154}};
+  });
+}
+
+export function eventFields(event?:string):[string,string][]{
+  if(!event || ["mail.ready","mail.problem"].includes(event))return [];
+  const fields:[string,string][]=[["id","ID evento"],["at","Data e ora"],["type","Tipo"]];
+  if(event==="mail.received") fields.push(["account","Account"],["message_id","ID messaggio"]);
+  if(event==="library.added")fields.push(["path","Percorso"]);
+  if(["audio.completed","chat.completed","chat.failed"].includes(event))fields.push(["record_id","ID origine"],["status","Esito"]);
+  if(event.startsWith("flow."))fields.push(["status","Esito"]);
+  return fields;
+}

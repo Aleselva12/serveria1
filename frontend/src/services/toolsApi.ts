@@ -63,7 +63,7 @@ async function request(path: string, token = "", init: RequestInit = {}, timeout
 }
 export type Dispatch = {
   inbox?:Record<string,{at:string;ok:boolean}>;
-  schedules?: {draft_id:string;title:string;event?:string;last?:{outcome:string;reason?:string;error?:string}}[];
+  schedules?: {draft_id:string;title:string;time:string;event?:string;last?:{outcome:string;reason?:string;error?:string}}[];
   devices: {id:string; label:string}[]; active:boolean; timezone:string; nightly:string;
   items:{id:string;ref:string;title:string;created_at:string;push_state:string;dismissed_at?:string;
     attempts?:number;state?:string;label?:string;device?:string}[];
@@ -98,6 +98,12 @@ export const toolsApi = {
           (item.mode === "dry_run" || item.mode === "live")))
       throw new ApiError("Pianificazioni non valide.", "invalid");
     return data as { runner_active: boolean; schedules: ScheduledAutomation[] };
+  },
+  async overview():Promise<{drafts:DraftSummary[]; timezone:string; damaged:string[]}>{
+    const d=await request("/tools/drafts/overview","",{cache:"no-store"});
+    if(!Array.isArray(d?.drafts) || !Array.isArray(d?.damaged) || typeof d?.timezone!=="string")
+      throw new ApiError("Riepilogo automazioni non disponibile.","invalid");
+    return d;
   },
   async listDrafts(token = ""): Promise<DraftSummary[]> {
     const d = await request("/tools/drafts", token);

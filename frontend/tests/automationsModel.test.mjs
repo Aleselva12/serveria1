@@ -126,3 +126,29 @@ test('event rules preserve the source and account and display no fictitious time
     assert.ok(m.describeSchedule(rule).startsWith(m.EVENT_LABELS[event]));
   }
 });
+
+test('parallel branches keep equal titles and unique positions, no cycles or extra branches',()=>{
+  const graph=m.recipeDraft(m.RECIPES.at(-1),[]);
+  const canvas=m.toCanvas(graph,[]);
+  const split=canvas.nodes.find(n=>n.data.kind==="condition");
+  const branches=canvas.edges.filter(e=>e.source===split.id);
+  assert.equal(branches.length,2);
+  for(const n of canvas.nodes)n.data.label="Omonimo";
+  const sorted=m.arrange(canvas.nodes,canvas.edges);
+  assert.equal(new Set(sorted.map(n=>JSON.stringify(n.position))).size,canvas.nodes.length);
+  assert.equal(sorted.filter(n=>n.data.label==="Omonimo").length,canvas.nodes.length);
+  assert.match(m.linkIssue(sorted,canvas.edges,split.id,branches[0].target),/già/);
+  const extra={...sorted.at(-1),id:"extra"};
+  assert.match(m.linkIssue([...sorted,extra],canvas.edges,split.id,"extra"),/rami/);
+  const before=canvas.edges.find(e=>e.target===split.id).source;
+  assert.match(m.linkIssue(sorted,canvas.edges.filter(e=>e.source!==split.id),split.id,before),/ciclo/);
+  assert.deepEqual(m.fromCanvas(sorted,canvas.edges).edges,graph.edges);
+});
+
+test('titles stay short and event insertion only offers available data',()=>{
+  assert.ok(m.compactTitle("Parole ".repeat(120)).length<=32);
+  assert.equal(m.compactTitle("Avvio"),"Avvio");
+  assert.ok(m.eventFields("mail.received").some(([id])=>id==="message_id"));
+  assert.ok(!m.eventFields("server.alert").some(([id])=>id==="message_id"));
+  assert.deepEqual(m.eventFields("mail.ready"),[]);
+});

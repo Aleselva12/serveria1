@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toolsApi, type Proposal } from "../../services/toolsApi";
 import type { AutomationDraft } from "../../types/contracts";
 import { Device } from "./Delivery";
 import { describeSchedule, scheduleOf } from "./model";
 
-export default function LanguageDraft({accept,disabled}:{accept:(draft:AutomationDraft)=>boolean;disabled:boolean}){
+export default function LanguageDraft({accept,disabled,initialArea}:{initialArea:"personal"|"business";accept:(draft:AutomationDraft)=>boolean;disabled:boolean}){
   const [area,setArea]=useState<"personal"|"business">("personal");
   const [text,change]=useState("");
+  useEffect(()=>{if(!text.trim())setArea(initialArea);},[initialArea,text]);
   const [reply,answer]=useState("");
   const [proposal,set]=useState<Proposal>();
   const [pending,wait]=useState(false);

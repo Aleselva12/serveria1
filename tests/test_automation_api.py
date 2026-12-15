@@ -28,6 +28,27 @@ class DraftApiTests(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
+    def test_collection_summary_is_scoped_and_omits_raw_inputs(self):
+        path = "/tools/drafts/overview"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.body["nodes"][0]["config"] = {"area": "business", "input": {"text": "private value"},
+                                           "schedule": {"enabled": True, "time": "11:00", "mode": "dry_run"}}
+        result = self.client.post("/tools/drafts", json=self.body, headers=self.headers).json()
+        broken = Path(self.tmp.name, "broken.json")
+        broken.write_text("{", encoding="utf-8")
+        with patch("core.api.automation_api.runs.archive_rows", return_value=[
+            dict(draft_id=result["id"], status="failed", error="private error", draft_version=1),
+            dict(draft_id=result["id"], status="succeeded", draft_version=1),
+        ]):
+            response = self.client.get(path, headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("private", response.text)
+        self.assertEqual(response.json()["damaged"], ["broken.json"])
+        row, = response.json()["drafts"]
+        self.assertEqual(row["last_run"]["status"], "failed")
+        self.assertEqual(row["area"], "business")
+        self.assertTrue(row["next_start"])
+
     def test_owner_auth_protects_reads_and_writes(self):
         self.assertEqual(self.client.get("/tools/drafts").status_code, 401)
         self.assertEqual(self.client.post("/tools/drafts", json=self.body).status_code, 401)

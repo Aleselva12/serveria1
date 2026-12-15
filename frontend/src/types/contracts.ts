@@ -32,7 +32,10 @@ export type AutomationDraft = ToolFlow & {
   id?: string; title: string; description: string; version?: number;
   updated_at?: string; status: "draft"; warnings?: string[];
 };
-export type DraftSummary = { area?:"business"|"personal"; level?:"agent"|"assisted"|"rules"; tools?:string[]; id: string; title: string; version: number; updated_at: string; status: "draft" };
+export type DraftSummary = {
+  issues?:number; invalid?:boolean; schedule?:Record<string,unknown>|null; next_start?:string|null; last_start?:string|null;
+  last_run?:Pick<RunSummary,"status"|"created_at"|"mode"|"draft_version">;
+   area?:"business"|"personal"; level?:"agent"|"assisted"|"rules"; tools?:string[]; id: string; title: string; version: number; updated_at: string; status: "draft" };
 export type RunStatus = "queued" | "running" | "waiting_approval" | "succeeded" | "failed" | "rejected" | "cancelled" | "interrupted";
 export type RunNodeState = {
   status: "pending" | "done" | "skipped" | "simulated" | "waiting_approval" | "failed" | "rejected" | "cancelled";
@@ -45,7 +48,7 @@ export type RunSummary = {
   id: string; draft_id: string; draft_version: number; title: string; mode: "dry_run" | "live"; status: RunStatus;
   created_at: string; started_at: string | null; finished_at: string | null; error: string | null;
 };
-export type AutomationRun = RunSummary & { input: Record<string, unknown>; nodes: Record<string, RunNodeState> };
+export type AutomationRun = RunSummary & { graph?:ToolFlow; input: Record<string, unknown>; nodes: Record<string, RunNodeState> };
 export type ServiceStatus = {
   browserUrl?: string;
   id: string;

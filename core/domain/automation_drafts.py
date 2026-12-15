@@ -154,7 +154,7 @@ def get_draft(ident, root=None):
         return json.loads(path.read_text(encoding="utf-8"))
 
 
-def snapshots(root=None):
+def snapshots(root=None, *, damaged=None):
     """Skip a damaged file without stopping unrelated schedules or Gmail subscriptions."""
     from core.infra.logging import report_swallowed_error
 
@@ -173,13 +173,15 @@ def snapshots(root=None):
                     raise ValueError("Bozza non valida")
                 records.append(data)
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                if damaged is not None:
+                    damaged.append(path.name)
                 report_swallowed_error("automation_draft_read", error, component="automation_drafts")
     return sorted(records, key=lambda row: row["updated_at"], reverse=True)
 
 
-def list_drafts(root=None):
+def list_drafts(root=None, *, records=None):
     rows = []
-    for data in snapshots(root):
+    for data in snapshots(root) if records is None else records:
         info = next((n["config"] for n in data["nodes"] if n["kind"] == "trigger"), {})
         rows.append({**{key: data[key] for key in ("id", "title", "version", "updated_at", "status")},
                      "area": "business" if info.get("area") == "business" else "personal",
