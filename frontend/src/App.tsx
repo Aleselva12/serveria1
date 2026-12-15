@@ -1,3 +1,4 @@
+import PageBoundary from "./components/PageBoundary";
 import "@fontsource/work-sans/400.css";
 import "@fontsource/work-sans/500.css";
 import "@fontsource/work-sans/600.css";
@@ -532,6 +533,8 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
               </button>
             </div>
           )}
+          <PageBoundary key={page + "/" + systemTab + "/" + settingsTab}
+            canReload={!sending && !draft && !attachmentBusy && !Object.values(attachmentDrafts).some(items => items.length)}>
           <Suspense fallback={<p className="muted page-loading" role="status">Apertura pagina…</p>}>
           {page === "home" && (
             <Home
@@ -949,6 +952,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
             </section>
           )}
           </Suspense>
+          </PageBoundary>
         </main>
       </div>
       <nav className="mobile-nav" aria-label="Navigazione mobile">

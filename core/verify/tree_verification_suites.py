@@ -709,3 +709,79 @@ SUITES.update({
         ),
     },
 })
+
+SUITES["supervisor_recall_regression"] = {
+    "title": "Supervisor · scelta delle fonti",
+    "component": "cora",
+    "tests": (
+        "tests.test_smart_context.RoutingTests",
+    ),
+    "nodes": ["T6.p2.m1"],
+    "scope": "Parafrasi, esclusione dei ricordi e distinzione fra memoria e RAM con intenti di prova.",
+}
+
+SUITES["prompt_budget_regression"] = {
+    "title": "Supervisor · budget residuo",
+    "component": "cora",
+    "tests": (
+        "tests.test_recall_capacity.CapacityTests",
+    ),
+    "nodes": ["T6.p1.m2"],
+    "scope": "Finestra, riserva, velocità mediana e limiti con segnali hardware simulati.",
+}
+
+SUITES["server_sampling_regression"] = {
+    "title": "Registro · GPU e operazioni brevi",
+    "component": "cora",
+    "tests": (
+        "tests.test_server_register.HardwareTests",
+        "tests.test_recall_capacity.BoundaryTests",
+    ),
+    "nodes": ["R3.1.p1"],
+    "scope": "Inventario e collocazione simulati, limiti dei campioni e indicatori di processo. Inferenza reale esclusa.",
+}
+
+SUITES["automation_language_regression"] = {
+    "title": "Automazioni · dalla frase alla bozza",
+    "component": "cora",
+    "tests": (
+        "tests.test_automation_language.LanguageTests",
+    ),
+    "nodes": ["T13.p1", "T13.p1.m2"],
+    "scope": "Piani, vincoli e proposte con dati sintetici e letture simulate.",
+}
+
+SUITES["automation_events_regression"] = {
+    "title": "Automazioni · eventi e catene",
+    "component": "cora",
+    "tests": (
+        "tests.test_automation_events.EventTests",
+    ),
+    "nodes": ["T13.p3", "T13.p3.m2"],
+    "scope": "Eventi simulati, filtri Gmail, code, cicli e riavvio su archivi temporanei.",
+}
+
+SUITES["automation_recovery_regression"] = {
+    "title": "Automazioni · orari e recupero",
+    "component": "cora",
+    "tests": (
+        "tests.test_automation_delivery.Schedules",
+        "tests.test_automation_integration.Pipeline.test_completed_slot_survives_loss_of_scheduler_index",
+        "tests.test_automation_integration.Pipeline.test_one_unreadable_draft_does_not_stop_others",
+        "tests.test_automation_integration.Pipeline.test_scheduled_inputs_are_frozen_across_edits_and_recovery",
+    ),
+    "nodes": ["T13.p3.m1", "T13.p3"],
+    "scope": "Cambio di ora, ripresa, perdita indice e isolamento delle bozze su file temporanei.",
+}
+
+SUITES["automation_output_regression"] = {
+    "title": "Automazioni · consegne e proposte",
+    "component": "cora",
+    "tests": (
+        "tests.test_automation_integration.Pipeline.test_delivery_exception_identifies_the_node_and_does_not_leak_details",
+        "tests.test_automation_memory.ProposalTests.test_only_live_success_is_reviewable",
+        "tests.test_automation_memory.ProposalTests.test_reject_bulk_and_global",
+    ),
+    "nodes": ["T13.p2"],
+    "scope": "Errore di consegna simulato, limiti delle proposte e revisione. Nessun invio al telefono.",
+}

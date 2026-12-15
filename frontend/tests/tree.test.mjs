@@ -41,7 +41,7 @@ test('V2 notes preserve actual issues, future ideas and provenance without inven
    assert.ok(n.knownIssues===undefined||Array.isArray(n.knownIssues));
  }
 });
-test('T13 separates a recorded run and inbox entry from pending push verification',()=>{
+test('T13 keeps historical uncertainty separate from a later confirmed device test',()=>{
  const nodesById=new Map(nodes.map(node=>[node.id,node]));
  const executor=nodesById.get('T13.p2');
  const trigger=nodesById.get('T13.p3');
@@ -56,6 +56,10 @@ test('T13 separates a recorded run and inbox entry from pending push verificatio
  }
  assert.match(executor.observations[0].text,/inbox.+push.+indeterminato/);
  assert.match(trigger.observations[0].text,/avvio pianificato e conclusione riuscita/);
+ const december=executor.observations.filter(o=>o.observedAt==='2026-12-15');
+ assert.ok(december.some(o=>o.type==='server_record' && o.text.includes('16:46:52')));
+ assert.ok(december.some(o=>o.type==='owner_report' && o.environment==='iPhone'));
+ assert.ok(trigger.observations.some(o=>o.text.includes('16:46:22')));
  assert.equal(automation.timeline.past.at(-1).environment,'Debian di produzione');
 });
 test('the atlas calculates the same exact-node coverage and distinguishes the pilot cases',()=>{
