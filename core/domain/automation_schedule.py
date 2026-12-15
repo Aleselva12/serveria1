@@ -72,7 +72,7 @@ def schedule_problems(config):
     days = raw.get("days", ALL_DAYS)
     if not isinstance(days, list) or not days or any(isinstance(d, bool) or d not in ALL_DAYS for d in days):
         problems.append("giorni della pianificazione non validi.")
-    if raw.get("mode", "dry_run") not in {"dry_run", "live"}:
+    if raw.get("mode", "dry_run") not in ("dry_run", "live"):
         problems.append("modalità della pianificazione non valida.")
     if not isinstance(raw.get("enabled", False), bool):
         problems.append("stato della pianificazione non valido.")
@@ -191,11 +191,7 @@ def tick(now=None, *, bindings=None, create=None, draft_root=None, run_root=None
         state = read_state(run_root)
         active = runs.active_drafts(run_root)
         plans = []
-        for row in drafts.list_drafts(draft_root):
-            try:
-                draft = drafts.get_draft(row["id"], draft_root)
-            except (OSError, ValueError):
-                continue
+        for draft in drafts.snapshots(draft_root):
             schedule = schedule_of(draft)
             plans.append((draft,schedule))
             if schedule and schedule["event"] in events.STREAMS:
@@ -235,22 +231,26 @@ def tick(now=None, *, bindings=None, create=None, draft_root=None, run_root=None
                     reserved_id = None
             if not slot or (entry.get("slot") == slot and not reserved_id):
                 continue
-            if draft["id"] in active:
+            slot_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"cora:slot:{draft['id']}:{slot}"))
+            if runs.has_receipt(slot_id, run_root):
+                # The state index may have disappeared after a successful enqueue.
+                entry = {"slot": slot, "outcome": "queued", "run_id": slot_id}
+            elif draft["id"] in active:
                 entry = {"slot": slot, "outcome": "skipped", "error": "Un'esecuzione precedente non è ancora terminata."}
             else:
                 # Record the slot first: a failure is reported once, never retried in a loop.
-                reserved_id = reserved_id or str(uuid.uuid4())
+                reserved_id = reserved_id or slot_id
                 state[draft["id"]] = {"slot": slot, "outcome": "starting",
                                       "run_id": reserved_id, "version": draft["version"]}
                 _write_state(state, run_root)
                 try:
                     run = create(draft["id"], draft["version"], schedule["mode"], schedule["input"],
-                                 bindings if bindings is not None else _bindings(), root=run_root, draft_root=draft_root,
+                                 inventory(), root=run_root, draft_root=draft_root,
                                  origin="event" if schedule.get("event") else "schedule", reserved_id=reserved_id)
                     entry = {"slot": slot, "outcome": "queued", "run_id": run["id"]}
                 except runs.RunRejected as error:
                     entry = {"slot": slot, "outcome": "rejected", "error": "; ".join(error.problems) or str(error)}
-                except (OSError, ValueError) as error:
+                except (OSError, ValueError, drafts.VersionConflict) as error:
                     entry = {"slot": slot, "outcome": "failed", "error": str(error)}
             state[draft["id"]] = entry
             outcomes[draft["id"]] = entry
@@ -264,11 +264,8 @@ def overview(now=None, draft_root=None, run_root=None):
     now = now or datetime.now(timezone())
     state = read_state(run_root)
     rows = []
-    for row in drafts.list_drafts(draft_root):
-        try:
-            schedule = schedule_of(drafts.get_draft(row["id"], draft_root))
-        except (OSError, ValueError):
-            continue
+    for row in drafts.snapshots(draft_root):
+        schedule = schedule_of(row)
         if not schedule:
             continue
         upcoming = next_start(schedule, now)

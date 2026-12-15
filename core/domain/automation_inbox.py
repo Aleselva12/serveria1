@@ -16,8 +16,8 @@ def subscriptions(now):
     from core.domain.automation_schedule import schedule_of
 
     requested = {}
-    for item in drafts.list_drafts():
-        rule = schedule_of(drafts.get_draft(item["id"]))
+    for draft in drafts.snapshots():
+        rule = schedule_of(draft)
         if not rule or rule["event"] != "mail.received":
             continue
         since = max(datetime.fromisoformat(rule["since"]), now-timedelta(minutes=rule["catchup"]))
