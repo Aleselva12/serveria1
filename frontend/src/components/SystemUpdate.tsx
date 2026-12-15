@@ -1,5 +1,5 @@
 import { ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiBaseUrl } from "../services/api";
 import { authenticatedFetch } from "../services/transport";
 
@@ -120,16 +120,24 @@ export default function SystemUpdate({ standalone = false }: { standalone?: bool
   const [metadataError, setMetadataError] = useState("");
   const [metadataRevision, setMetadataRevision] = useState(0);
 
+  // Polling and manual refresh can overlap during the API restart.
+  const sequence = useRef(0);
+  const accepted = useRef(0);
   async function refresh() {
+    const request = ++sequence.current;
     try {
       const response = await authenticatedFetch(apiBaseUrl + "/api/v1/system/update");
       if (!response.ok) throw Error("HTTP " + response.status);
       const data: Update = await response.json();
+      if (request < accepted.current) return;
+      accepted.current = request;
       setState(data); setConnected(true); setStatusError("");
     } catch {
       // Never display an old queued job as current when the API cannot be reached.
+      if (request < accepted.current) return;
+      accepted.current = request;
       setConnected(false);
-      setStatusError("Backend temporaneamente non raggiungibile. Durante l'installazione Cora può riavviarsi: l'updater sul Debian continua indipendentemente. Non ripetere la richiesta; la pagina riproverà automaticamente.");
+      setStatusError("Backend temporaneamente non raggiungibile. La pagina riproverà automaticamente.");
     }
   }
 
@@ -215,6 +223,7 @@ export default function SystemUpdate({ standalone = false }: { standalone?: bool
 
   const jobs = state?.jobs || [];
   const running = jobs.find(working);
+  const transition = running?.kind === "apply" || running?.kind === "rollback" ? running : undefined;
   const updateJobs = jobs.filter(job => job.kind !== "publish");
   const lastPublish = jobs.find(job => job.kind === "publish");
   const ready = jobs.find(job => job.kind === "prepare" && job.status === "ready" &&
@@ -245,7 +254,11 @@ export default function SystemUpdate({ standalone = false }: { standalone?: bool
       <ShieldCheck size={30} aria-hidden="true" />
     </header> : <button className="file-tool" onClick={() => setExpanded(v => !v)}>Aggiorna Cora</button>}
     {open && <section aria-label="Aggiornamento di Cora" aria-live="polite">
-      {connected === false && <p role="status" style={{ color: "var(--update-warning, #965a14)" }}>{statusError}</p>}
+      {connected === false && <p role="status" style={{ color: "var(--update-warning, #965a14)" }}>
+        {transition && <strong>Possibile riavvio dei servizi. </strong>}
+        {statusError}
+        {transition && " L’updater può proseguire sul server. Attendi la riconnessione senza ripetere la richiesta."}
+      </p>}
       {actionError && <p role="alert" style={{color:"var(--update-error, #b42318)",fontWeight:600}}>{actionError}</p>}
       {actionNote && !actionError && <p role="status">{actionNote}</p>}
       <button className="text-button" onClick={() => void refresh()}>Verifica stato</button>
@@ -273,7 +286,7 @@ export default function SystemUpdate({ standalone = false }: { standalone?: bool
             </div>
           </dl>
           {github?.available === false && <p role="status" style={{color:"var(--update-warning, #965a14)"}}>{github.reason}</p>}
-          {github?.state && <p role="status" style={{color: diverged ? "var(--update-error, #b42318)" : github.state === "ahead" ? "var(--update-warning, #965a14)" : "var(--update-ok, #1f7a4d)", fontWeight: 600}}>
+          {github?.state && !transition && connected === true && (!github.active_commit || github.active_commit === activeCommit) && <p role="status" style={{color: diverged ? "var(--update-error, #b42318)" : github.state === "ahead" ? "var(--update-warning, #965a14)" : "var(--update-ok, #1f7a4d)", fontWeight: 600}}>
             {compareText(github)}
           </p>}
           {diverged && <p role="alert" style={{color:"var(--update-error, #b42318)"}}>
@@ -283,7 +296,7 @@ export default function SystemUpdate({ standalone = false }: { standalone?: bool
           {state.available !== false && <button className="text-button" disabled={githubBusy} onClick={() => void refreshGithub()}>
             {githubBusy ? "Controllo GitHub…" : "Controlla GitHub"}
           </button>}
-          {connected === true && state.available !== false && <ComponentVersions value={state.components} />}
+          {connected === true && state.available !== false && <ComponentVersions value={state.components} transition={transition} />}
         </section>
         <section className="update-section" aria-label="Preparazione e installazione">
           <h2>Preparazione e installazione</h2>
@@ -440,7 +453,18 @@ export default function SystemUpdate({ standalone = false }: { standalone?: bool
   </div>;
 }
 
-function ComponentVersions({ value }: { value?: Components | null }) {
+function ComponentVersions({ value, transition }: { value?: Components | null; transition?: UpdateJob }) {
+  // The new images run before the updater promotes current.json. Only suspend
+  // the comparison while services are being replaced, never on a terminal job.
+  if (transition) {
+    const restoring = transition.kind === "rollback" || transition.phase === "restoring";
+    const checking = transition.phase === "candidate_starting";
+    const color = checking || restoring ? "var(--update-warning, #965a14)" : "var(--v2-status-info, #2366aa)";
+    return <p role="status" style={{color, borderInlineStart: "2px solid", paddingInlineStart: 12}}>
+      <strong>{restoring ? "Ripristino in corso" : checking ? "Verifica della nuova versione" : "Installazione in corso"}</strong>
+      {" · "}L’allineamento dei componenti verrà verificato al termine.
+    </p>;
+  }
   if (value === undefined) return null;
   if (value === null) return <p role="alert" style={{color:"var(--update-warning, #965a14)"}}>
     Versioni dei componenti non disponibili: l'updater host è di una versione precedente e si allineerà al prossimo aggiornamento.
