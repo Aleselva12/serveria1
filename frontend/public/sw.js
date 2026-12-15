@@ -1,4 +1,4 @@
-const CACHE = "cora-mobile-v1";
+const CACHE = "cora-mobile-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/cora-icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -8,7 +8,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("cora-mobile-") && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -19,19 +19,28 @@ self.addEventListener("fetch", (event) => {
   // OAuth return pages must reach the network; never replace them with the app shell.
   if (url.pathname.startsWith("/google-calendar-callback.") || url.pathname.startsWith("/google-mail-callback.")) return;
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/backend/")) return;
-  if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("/") ));
-    return;
-  }
-  event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-      if (response.ok) {
+  // Navigations and version probes must see the current release.
+  if (request.mode === "navigate" || url.pathname === "/") {
+    event.respondWith(fetch(request, {cache: "no-store"}).then(async response => {
+      if (response.ok && url.pathname === "/" && response.headers.get("content-type")?.includes("text/html")) {
         const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(request, copy));
+        await caches.open(CACHE).then(cache => cache.put("/", copy)).catch(() => {});
       }
       return response;
-    })),
-  );
+    }).catch(() => caches.match("/")));
+    return;
+  }
+  if (!url.pathname.startsWith("/assets/")) return;
+  event.respondWith(caches.open(CACHE).then(async cache => {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok && !response.headers.get("content-type")?.includes("text/html")) {
+      const copy = response.clone();
+      await cache.put(request, copy).catch(() => {});
+    }
+    return response;
+  }));
 });
 
 self.addEventListener("push", (event) => {

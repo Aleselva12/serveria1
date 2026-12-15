@@ -748,7 +748,15 @@
       "classification": "planet",
       "status": "partial",
       "note": "",
-      "parent": "R3.1"
+      "parent": "R3.1",
+      "observations": [
+        {
+          "type": "server_record",
+          "observedAt": "2026-12-15",
+          "environment": "Debian di produzione",
+          "text": "Inferenza Qwen3 0.6B su Tesla P40. Ollama indica collocazione interamente su GPU. Campione durante la prova: 74% di utilizzo e 1.083 MiB occupati."
+        }
+      ]
     },
     {
       "id": "R3.1.p1.m1",
@@ -1324,6 +1332,12 @@
           "type": "owner_report",
           "commit": null,
           "observedAt": null
+        },
+        {
+          "type": "manual",
+          "observedAt": "2026-12-15",
+          "environment": "PWA Windows e Chromium",
+          "text": "Riprodotta pagina vuota su Automazioni e Roadmap con moduli di una versione precedente. Il proprietario ha confermato il ripristino con ricarica completa."
         }
       ]
     },
@@ -2269,6 +2283,12 @@
           "text": "Cronologia e annullamento di una regola precedente osservati nella chat; il rispetto di un vincolo numerico non è riuscito. Qualità della selezione e precedenza dei ruoli ancora da collaudare.",
           "observedAt": "2026-11-08",
           "commit": null
+        },
+        {
+          "type": "server_record",
+          "observedAt": "2026-12-15",
+          "environment": "Debian di produzione",
+          "text": "Richiesta di un accordo precedente instradata al recupero in lettura. Esclusione esplicita rispettata e domanda sulla RAM instradata agli strumenti hardware."
         }
       ]
     },
@@ -2421,6 +2441,12 @@
           "observedAt": "2026-11-19",
           "commit": "52621159f66740f99447d9632fcbafbd90532714",
           "text": "Fatti, preferenze, persone, progetti e decisioni con ricerca e revisioni; manca la biblioteca navigabile. Collaudi e limiti: docs/MEMORY_REVIEW_2026-11-19.md. Nessuna certificazione del Debian installato."
+        },
+        {
+          "type": "server_record",
+          "observedAt": "2026-12-15",
+          "environment": "Debian di produzione",
+          "text": "Nota sintetica scritta e riletta da un secondo processo. Embedding separato con nomic-embed-text da 768 dimensioni."
         }
       ]
     },
@@ -3166,6 +3192,14 @@
       },
       "roadmapRefs": [
         "UI-PAGES"
+      ],
+      "observations": [
+        {
+          "type": "manual",
+          "observedAt": "2026-12-15",
+          "environment": "Chromium · frontend installato e API simulate",
+          "text": "Risposta simulata di 22 secondi a 390 e 1366 px. Timer e risposta finale visibili con cronologia simulata coerente."
+        }
       ]
     },
     {
@@ -3279,7 +3313,7 @@
     {
       "id": "T13",
       "title": "T13 · Motore comune automazioni",
-      "note": "Editor, validazione, prova a vuoto, esecuzione manuale e pianificazione per giorno e ora sono disponibili. Avvio pianificato e inbox osservati sul server. L’esito push del singolo promemoria resta da verificare.",
+      "note": "Editor, validazione, prova a vuoto, esecuzione manuale e pianificazione per giorno e ora sono disponibili. Avvio pianificato e inbox osservati sul server. Ricezione confermata su un iPhone per una prova mirata del 15 dicembre 2026.",
       "priority": "unknown",
       "parent": "tronco",
       "earlierNote": "Proposta V2 parziale. Responsabilità, evidenze e collegamenti da confermare.",
@@ -3298,13 +3332,13 @@
           }
         ],
         "present": {
-          "statement": "Esecuzione manuale e pianificazione attive. Riscontro storico su avvio e inbox. Conferma push aperta.",
+          "statement": "Avvio pianificato, esito di consegna e ricezione su un iPhone osservati in una prova mirata.",
           "source": "architecture-v2",
           "runtimeVerified": false
         },
         "future": [
-          "Rendere visibile l’esito push del singolo promemoria e confermare la ricezione su un dispositivo di prova",
-          "Definire l’avvio da eventi e il recupero degli slot persi dopo un’interruzione"
+          "Verificare il push con più dispositivi e una registrazione scaduta.",
+          "Ripetere il recupero degli slot dopo interruzione in ambiente di prova."
         ]
       },
       "roadmapRefs": [
@@ -3351,6 +3385,18 @@
           "observedAt": "2026-11-30",
           "commit": "cee534c64cfb0e0866f0bca1c1d0e203d9e23828",
           "text": "Esecuzione riuscita e voce inbox associata al run. Il campo pushed_at registra la presa in carico. L’esito push del singolo promemoria resta indeterminato."
+        },
+        {
+          "type": "server_record",
+          "observedAt": "2026-12-15",
+          "environment": "Debian di produzione",
+          "text": "Push mirata accettata alle 16:46:52, ora italiana, al primo tentativo. Il servizio registra la presa in carico."
+        },
+        {
+          "type": "owner_report",
+          "observedAt": "2026-12-15",
+          "environment": "iPhone",
+          "text": "Ricezione della push automatica confermata dal proprietario sul dispositivo destinatario."
         }
       ],
       "parent": "T13"
@@ -3379,13 +3425,19 @@
       "priority": "unknown",
       "classification": "planet",
       "status": "partial",
-      "note": "Lo scheduler avvia i flussi in base a giorno e ora. Le condizioni sono passaggi del flusso. L’avvio da eventi rimane un obiettivo.",
+      "note": "Avvii per giorno e ora o da eventi configurati. Le condizioni sono passaggi del flusso.",
       "observations": [
         {
           "type": "server_record",
           "observedAt": "2026-11-30",
           "commit": "cee534c64cfb0e0866f0bca1c1d0e203d9e23828",
           "text": "Per lo slot osservato, avvio pianificato e conclusione riuscita risultano nel registro delle esecuzioni."
+        },
+        {
+          "type": "server_record",
+          "observedAt": "2026-12-15",
+          "environment": "Debian di produzione",
+          "text": "Slot delle 16:46, ora italiana. Una sola esecuzione riuscita alle 16:46:22. Automazione temporanea rimossa."
         }
       ],
       "parent": "T13"
@@ -4285,7 +4337,15 @@
       "classification": "planet",
       "status": "partial",
       "note": "L’esito di accesso e lettura dipende dal collaudo degli account collegati sulla versione attiva.",
-      "parent": "C2"
+      "parent": "C2",
+      "observations": [
+        {
+          "type": "server_record",
+          "observedAt": "2026-12-15",
+          "environment": "Debian di produzione",
+          "text": "Entrambi i profili Gmail hanno risposto. Riepilogo notturno completato su 26 messaggi senza errori registrati."
+        }
+      ]
     },
     {
       "id": "C2.p1.m1",
@@ -6022,6 +6082,12 @@
           "type": "design_decision",
           "observedAt": "2026-11-19",
           "text": "Decisione di progetto; non prova implementazione. Schede versionate, indice gerarchico e collegamenti; PostgreSQL autorevole, Markdown come vista/esportazione senza doppia scrittura indipendente."
+        },
+        {
+          "type": "server_record",
+          "observedAt": "2026-12-15",
+          "environment": "Debian di produzione",
+          "text": "Schede di prova rilette da un secondo processo. Verificati revisione, ambiti, collegamenti ed export."
         }
       ]
     },
