@@ -1,0 +1,107 @@
+/* Collection and editor share the active V2 palette. */
+.auto-page .auto-workspace {display:block;max-width:1480px;padding:0 clamp(12px,3vw,48px) 36px}
+.auto-page .auto-main {max-width:100%;margin:auto}
+.auto-page .ac-heading,.ac-nav,.ac-create,.ac-filter,.ac-filter label,.ac-zone,.ac-group summary,.ac-recipes summary,
+.auto-page :is(.ac-primary,.ac-secondary,.ac-prompt,.ac-open,.ac-history,.ac-pause) {display:flex;align-items:center;gap:12px}
+.auto-page .ac-heading {justify-content:space-between;padding:32px 0 18px}
+.auto-page .ac-heading h1 {font:600 clamp(24px,3vw,36px)/1.12 var(--font-body);letter-spacing:-.04em}
+.auto-page .ac-nav {gap:clamp(16px,3vw,36px);border-bottom:1px solid var(--ops-border);overflow:auto;scrollbar-width:thin}
+.auto-page .ac-nav :is(a,button) {color:var(--ops-muted);font:500 14px var(--font-body);padding:14px 0;white-space:nowrap;border-bottom:3px solid transparent}
+.auto-page .ac-nav :is([aria-current=page],[aria-pressed=true],a:hover,button:hover) {color:var(--ops-text);border-color:var(--ops-accent)}
+.auto-page .ac-nav button {margin-left:auto}
+.auto-page :is(.ac-collection,.ac-detail,.auto-practice) {max-width:1100px;margin:26px auto;min-height:0;padding:0}
+.auto-page .auto-practice {max-width:800px}
+.auto-page :is(.ac-primary,.ac-secondary,.ac-pause,.ac-filter button,.ac-recipes button,.auto-language button) {
+  border-radius:10px;min-height:42px;padding:10px 15px;border:1px solid var(--ops-border);font-size:14px;font-weight:500;
+}
+.auto-page .ac-primary,.auto-page .auto-language form button {color:var(--ops-bg);background:var(--ops-accent)}
+.auto-page .ac-prompt {flex:1;text-align:left;background:linear-gradient(105deg,color-mix(in srgb,var(--ops-accent) 15%,var(--ops-panel)),var(--ops-panel));
+  border:1px solid color-mix(in srgb,var(--ops-accent) 35%,var(--ops-border));border-radius:14px;padding:18px 22px;gap:18px}
+.ac-prompt svg {color:var(--ops-accent);flex-shrink:0}
+.ac-prompt svg:last-child {margin-left:auto}
+.ac-prompt b {font-size:17px}
+.auto-page .ac-collection small {display:block;margin-top:5px;color:var(--ops-muted);font-size:13px;font-weight:400;line-height:1.4}
+.auto-page .ac-recipes {margin:12px 0 28px}
+.auto-page .ac-recipes summary {width:fit-content;font-size:14px;padding:8px 0;cursor:pointer}
+.auto-page .ac-recipes>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.auto-page .ac-recipes button {text-align:left;background:var(--ops-panel)}
+.auto-page .ac-filter label,.auto-page .ac-filter select {border:1px solid var(--ops-border);border-radius:10px;padding:0 12px;height:44px;background:var(--ops-panel);font-size:14px;color:inherit}
+.auto-page .ac-filter label {flex:1;min-width:0}
+.auto-page .ac-filter input {flex:1;border:0;background:transparent;color:inherit;font:inherit;width:100%;min-width:0;padding:0}
+.auto-page .ac-filter button {display:grid;place-items:center}
+.auto-page .ac-zone {font-size:12px;gap:6px;color:var(--ops-muted);margin:14px 0}
+.auto-page .ac-group {margin:16px 0;border-radius:14px;border:1px solid var(--ops-border);overflow:hidden}
+.auto-page .ac-group summary {background:var(--ops-panel);padding:16px 20px;cursor:pointer;font-size:15px;font-weight:600}
+.auto-page .ac-group summary::after,.ac-recipes summary::after {content:"›";font-size:20px;line-height:1;transition:transform .15s}
+.auto-page details[open]>summary::after {transform:rotate(90deg)}
+.auto-page .ac-group summary small {margin:0 0 0 auto}
+.ac-group summary span {font-size:12px;background:var(--ops-bg);border-radius:24px;padding:4px 9px}
+.ac-group summary svg,.ac-history svg {color:var(--ops-muted)}
+.auto-page .ac-row {display:grid;gap:14px;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(0,1fr) 92px;align-items:center;padding:15px 20px;border-top:1px solid var(--ops-border)}
+.ac-row:hover {background:color-mix(in srgb,var(--ops-accent) 4%,transparent)}
+.auto-page .ac-row button {text-align:left;padding:4px 0;min-width:0;font:500 14px var(--font-body)}
+.auto-page .ac-row .ac-pause {gap:6px;justify-content:center;min-height:38px}
+.auto-page .ac-symbol {background:var(--ops-panel);border-radius:10px;width:36px;height:36px;flex-shrink:0;display:grid;place-items:center;color:var(--ops-accent)}
+.ac-open span,.ac-history span {min-width:0;overflow-wrap:anywhere}
+.ac-open b {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:550}
+.ac-badge {display:inline-flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--ops-border);padding:4px 9px;border-radius:18px}
+.ac-badge::before {content:"";height:7px;width:7px;border-radius:50%;background:var(--ops-muted)}
+.ac-badge.live::before {background:var(--auto-success)}
+.ac-badge.dry_run::before {background:var(--ops-accent)}
+.auto-page .ac-alert,.auto-page .ac-collection .ac-alert {color:var(--ops-danger);overflow-wrap:anywhere}
+.auto-page .auto-main>.ac-alert,.ac-empty {padding:20px 0;line-height:1.6}
+.ac-detail {overflow-wrap:anywhere}
+.auto-page .ac-detail :is(h2,h3) {margin:22px 0 10px}
+.auto-page .ac-detail :is(details,article) {border-bottom:1px solid var(--ops-border);padding:14px 0}
+.auto-page .ac-detail summary {cursor:pointer;font-weight:500}
+.auto-page .ac-detail p {margin:8px 0;font-size:14px}
+.auto-page .ac-snapshot {height:340px;margin:20px 0;border:1px solid var(--ops-border);border-radius:12px;overflow:hidden}
+.auto-page .auto-flowbar {padding:18px 0;gap:12px;flex-wrap:wrap}
+.auto-page .auto-actions {flex-wrap:wrap;flex-shrink:1}
+.auto-page .auto-actions .source-button[aria-label="Salva"] {display:flex;gap:5px;width:auto;padding:0 12px;background:var(--ops-accent);color:var(--ops-bg)}
+.auto-page .auto-tabs {padding-inline:0}
+.auto-page .auto-tabs .source-button,.auto-page .auto-inspector label,.auto-page .auto-note,.auto-page .auto-inspector>p,
+.auto-page .auto-flowbar small,.auto-page .auto-actions>span,.auto-page .auto-log-list>div:not(.auto-log-empty),.auto-page .auto-status {font:400 13px/1.5 var(--font-body)}
+.auto-page .auto-side-label,.auto-page .auto-canvas-label {font-size:11px}
+.auto-page .auto-editor {border-radius:12px;border:1px solid var(--ops-border);overflow:hidden;margin-top:16px}
+.auto-page .auto-node {width:192px;min-height:104px;padding:12px 15px}
+.auto-page .auto-node-top {margin-bottom:7px;align-items:center}
+.auto-page .auto-node-top small {font-size:10px}
+.auto-page .auto-node>strong {font-size:14px;line-height:1.25}
+.auto-page .auto-node>small {font-size:12px;line-height:1.25;-webkit-line-clamp:1}
+.auto-page .auto-inspector :is(select,input:not([type=checkbox]),textarea) {font-size:14px;min-height:36px;width:100%;box-sizing:border-box}
+.auto-page .auto-inspector textarea {min-height:90px;resize:vertical}
+.auto-page .auto-inspector details {margin-top:14px;font-size:14px}
+.auto-page .auto-inspector summary {cursor:pointer}
+.auto-page .auto-canvas-tools .source-button {width:34px;height:36px}
+.auto-page .auto-run-table article {overflow-wrap:anywhere}
+.auto-page .auto-status {padding:12px 0;overflow-wrap:anywhere}
+.auto-page button:disabled {opacity:.55;cursor:not-allowed}
+.auto-page :is(summary,[role=button],button):focus-visible {outline:2px solid var(--ops-accent);outline-offset:-2px}
+@media(max-width:1050px){
+  .auto-page .auto-canvas-tools {bottom:70px;left:12px}
+  .auto-page .auto-run-buttons {right:12px;bottom:14px}
+}
+@media(max-width:780px){
+  .auto-page .ac-row {grid-template-columns:minmax(0,1fr) 96px;gap:12px;padding:14px}
+  .auto-page .ac-row .ac-open {grid-column:1/-1}
+  .auto-page .ac-row .ac-history {grid-row:3;grid-column:1/-1}
+  .auto-page .ac-group summary small {display:none}
+  .auto-page .ac-group summary::after {margin-left:auto}
+  .auto-page .ac-heading {padding:18px 0}
+  .auto-page .ac-create,.auto-page .ac-filter {flex-wrap:wrap;gap:8px}
+  .auto-page .ac-prompt,.auto-page .ac-filter label {flex-basis:100%}
+  .auto-page .ac-filter select {flex:1}
+  .auto-page .auto-editor,.auto-page .auto-bottom {grid-template-columns:minmax(0,1fr)}
+  .auto-page .auto-inspector {border-left:0;max-height:none;overflow:visible}
+  .auto-page .auto-canvas {height:420px}
+  .auto-page .auto-content {padding-inline:0}
+  .auto-page .auto-run-table article {display:flex;flex-wrap:wrap;gap:10px}
+  .auto-page .ac-primary {padding:8px 10px;font-size:12px}
+  .auto-page .ac-nav {flex-wrap:wrap;row-gap:0}
+  .auto-page .ac-nav :is(a,button) {padding:10px 0}
+  .auto-page .auto-canvas-label {font-size:9px}
+  .auto-page .ac-group summary {padding:14px;gap:8px}
+  .auto-page .auto-canvas-tools {bottom:68px;left:10px}
+  .auto-page .auto-actions>span {max-width:100%;overflow-wrap:anywhere}
+}

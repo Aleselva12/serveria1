@@ -99,6 +99,12 @@ export const toolsApi = {
       throw new ApiError("Pianificazioni non valide.", "invalid");
     return data as { runner_active: boolean; schedules: ScheduledAutomation[] };
   },
+  async overview():Promise<{drafts:DraftSummary[]; timezone:string; damaged:string[]}>{
+    const d=await request("/tools/drafts/overview","",{cache:"no-store"});
+    if(!Array.isArray(d?.drafts) || !Array.isArray(d?.damaged) || typeof d?.timezone!=="string")
+      throw new ApiError("Riepilogo automazioni non disponibile.","invalid");
+    return d;
+  },
   async listDrafts(token = ""): Promise<DraftSummary[]> {
     const d = await request("/tools/drafts", token);
     if (!Array.isArray(d) || !d.every(e => e && typeof e.id === "string" && typeof e.title === "string" &&

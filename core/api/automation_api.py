@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -76,6 +77,35 @@ def _catalog(request):
 @router.get("")
 def list_drafts():
     return _run(store.list_drafts)
+
+
+@router.get("/overview")
+def draft_overview():
+    """Owner dashboard, without graph parameters, event payloads or raw results."""
+    damaged = []
+    records = store.snapshots(damaged=damaged)
+    latest = {}
+    for run in runs.archive_rows():
+        latest.setdefault(run["draft_id"], run)
+    state = schedules.read_state()
+    timezone = schedules.timezone()
+    now = datetime.now(timezone)
+    items = store.list_drafts(records=records)
+    for row, record in zip(items, records, strict=True):
+        ident = row["id"]
+        trigger = next((node["config"] for node in record["nodes"] if node["kind"] == "trigger"), {})
+        rule = trigger.get("schedule")
+        valid = not schedules.schedule_problems(trigger)
+        enabled = schedules.schedule_of(record) if valid else None
+        last = state.get(ident)
+        row.update(issues=len(record.get("warnings", [])), invalid=not valid,
+                   schedule={k: rule[k] for k in ("enabled", "time", "days", "event", "mode", "source")
+                             if k in rule} if rule and valid else None,
+                   next_start=schedules.next_start(enabled, now) if enabled else None,
+                   last_start=last.get("outcome") if enabled and isinstance(last, dict) else None)
+        if ident in latest:
+            row["last_run"] = {k: latest[ident].get(k) for k in ("status", "created_at", "mode", "draft_version")}
+    return {"drafts": items, "damaged": damaged, "timezone": str(timezone)}
 
 
 # Declared before /{draft_id} routes so "validate" is never read as an id.

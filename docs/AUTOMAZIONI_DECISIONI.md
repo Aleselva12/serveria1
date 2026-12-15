@@ -79,3 +79,12 @@ Apri **Descrivi un’automazione**, scegli la raccolta, descrivi il risultato e 
 - Test con PostgreSQL usa eventi Gmail sintetici di due account, un filtro con due rami, strumenti del catalogo, un dispositivo fittizio e una proposta da approvare. Google e il servizio push sono simulati. I test non certificano la lettura sul telefono né la comprensione linguistica del modello installato.
 - I dieci esercizi restano locali. Le modifiche sopravvivono ai cambi di esercizio e di scheda finché la pagina rimane montata. Il conteggio delle correzioni confronta ora e testo con le soluzioni campione, ignorando maiuscole e spazi extra. Riprova consente di correggere una risposta.
 - Frontend finale. Separare le prove sintetiche dalle letture di dati veri. Quando servono i metadati di un evento mostrare il modo di provarlo. Non trasferire i valori inseriti da un flusso all'altro. Prevedere uno spazio per le bozze illeggibili con indicazioni di recupero.
+
+## Interfaccia delle raccolte
+
+La pagina si apre su Personali. Le sottopagine #automations/personali, #automations/aziendali, #automations/sistema e #automations/esercizi sono raggiungibili direttamente. Il pulsante Descrivi un’automazione propone la raccolta corrente. Il catalogo è disponibile su richiesta. Un avvio programmato in prova può consultare dati reali, mentre l’anteprima linguistica usa esempi fittizi.
+
+- Le righe indicano versione, modalità, ultimo esito e prossimo orario calcolato dal server. Pausa modifica gli avvii futuri della versione selezionata. Non interrompe un lavoro già partito. Le bozze danneggiate sono segnalate senza modificarle.
+- Ordina i blocchi distribuisce i rami su righe diverse. I nomi uguali rimangono validi. Il testo completo degli avvisi è nel pannello del nodo. I riferimenti ai dati dell’evento si inseriscono dopo avere selezionato un campo.
+- Lo storico apre la mappa salvata al momento dell’esecuzione, in sola lettura. Il confronto considera nodi, parametri e collegamenti. Per ripartire da una versione precedente aprila come copia, controlla i parametri e salvala. Nessuna riattivazione automatica.
+- Il dettaglio delle consegne separa il risultato del flusso dai tentativi sui dispositivi. I log completi, le proposte da valutare e le fonti rimangono disponibili in Attività e Gestione Memoria.

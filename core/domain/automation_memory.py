@@ -55,8 +55,12 @@ def evidence(run_id):
             ids.append(UUID(nid))
     with db_connection() as conn:
         deliveries = conn.execute(
-            """SELECT id, title, created_at, push_target, push_state, pushed_at, dismissed_at, ref
-               FROM app_notifications WHERE source='automation' AND (ref=%s OR id=ANY(%s::uuid[]))
+            """SELECT id, title, created_at, push_target, push_state, pushed_at, dismissed_at, ref,
+                   (SELECT jsonb_agg(jsonb_build_object('label',s.label,'state',a.state,
+                      'attempts',a.attempts) ORDER BY s.label,s.id)
+                    FROM automation_push_attempts a JOIN push_subscriptions s ON s.id=a.device_id
+                    WHERE a.notification_id=n.id) AS devices
+               FROM app_notifications n WHERE source='automation' AND (ref=%s OR id=ANY(%s::uuid[]))
                ORDER BY created_at""", (run["id"], ids),
         ).fetchall()
         decisions = {r["node_id"]: r for r in conn.execute(
