@@ -75,6 +75,9 @@ def _pinned_block(manual, user_text, run) -> str:
     if (manual is not None or memory_opt_out(user_text) or os.getenv("CORA_PINNED_CARDS", "1") == "0"
             or os.getenv("CORA_SMART_CONTEXT", "1") == "0"):
         return ""
+    from core.infra.database import database_configured
+    if not database_configured():
+        return ""
     from core.domain.context_memory import pinned_cards, render_pinned
     try:
         cards = pinned_cards()
@@ -135,8 +138,9 @@ def _runtime_system_prompt(messages, request_text=None, manual_tools=None, *, re
         prompt += "\n\n" + pinned_text
     card_block, card_status = "", "skipped"
     # Approved cards are looked up for every request, not only when the router recognises a memory question.
+    from core.infra.database import database_configured
     if (manual is None and "recall_memory_tool" not in tool_names and route not in {"off", "hardware", "manual"}
-            and os.getenv("CORA_CARD_CONTEXT", "1") != "0"):
+            and os.getenv("CORA_CARD_CONTEXT", "1") != "0" and database_configured()):
         from core.domain.context_memory import preload
         started = time.perf_counter()
         card_block, card_status = preload(user_text, cards_only=True)

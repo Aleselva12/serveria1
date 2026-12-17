@@ -39,7 +39,8 @@ class ProfileTests(unittest.TestCase):
 class PinnedPromptTests(unittest.TestCase):
     def prompt(self, text, manual=None, cards=PINNED, block=("", "empty")):
         import graph
-        with (patch("core.domain.context_memory.pinned_cards", return_value=cards),
+        with (patch("core.infra.database.database_configured", return_value=True),
+              patch("core.domain.context_memory.pinned_cards", return_value=cards),
               patch("core.domain.context_memory.preload", return_value=block) as preload,
               patch("core.intent_router.semantic", return_value=(None, "offline"))):
             prompt, data, _, tools = graph._runtime_system_prompt([], text, manual)
@@ -66,7 +67,8 @@ class PinnedPromptTests(unittest.TestCase):
 
     def test_database_failure_does_not_stop_the_chat(self):
         import graph
-        with (patch("core.domain.context_memory.pinned_cards", side_effect=RuntimeError("down")),
+        with (patch("core.infra.database.database_configured", return_value=True),
+              patch("core.domain.context_memory.pinned_cards", side_effect=RuntimeError("down")),
               patch("core.infra.logging.log_event") as log):
             self.assertEqual(graph._pinned_block(None, "ciao", None), "")
         self.assertEqual(log.call_args.kwargs["data"], {"error_type": "RuntimeError"})
@@ -85,6 +87,17 @@ class CardLookupTests(PinnedPromptTests):
         preload.assert_called_once()
         self.assertNotIn("recall_memory_tool", tools)
         self.assertNotIn("Ricordi candidati", data)
+
+    def test_without_database_nothing_is_read(self):
+        import graph
+        with (patch("core.infra.database.database_configured", return_value=False),
+              patch("core.domain.context_memory.pinned_cards") as pinned,
+              patch("core.domain.context_memory.preload") as preload,
+              patch("core.intent_router.semantic", return_value=(None, "offline"))):
+            prompt, _, _, tools = graph._runtime_system_prompt([], "A che ora parte il backup del server?")
+        pinned.assert_not_called()
+        preload.assert_not_called()
+        self.assertNotIn("INDICAZIONI FISSE", prompt)
 
     def test_skipped_for_short_text_manual_tools_and_opt_out(self):
         for text, manual in (("ciao", None), ("Scrivimi una poesia", []), ("Senza memoria scrivi una poesia", None)):
