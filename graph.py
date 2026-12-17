@@ -18,7 +18,7 @@ from core.context_pages import (
 )
 from core.governance import bind_capabilities, tool_contract
 from core.models import get_chat_model
-from core.prompt_context import with_permanent_context
+from core.prompt_context import PROFILE_HEADER, with_permanent_context
 from core.runtime import current_run
 from core.runtime_context import ensure_runtime_active
 from prompt import SUPERVISOR_BOOTSTRAP
@@ -103,12 +103,17 @@ def _runtime_system_prompt(messages, request_text=None, manual_tools=None, *, re
         selected, route = enrich(user_text, selected)
     route_ms = round((time.perf_counter() - route_start) * 1000, 2)
     page_text = render_pages(selected)
-    prompt = with_permanent_context(SUPERVISOR_BOOTSTRAP)
+    from core.intent_router import memory_opt_out
+    # The profile reaches every request, like the pinned cards: a manual tool choice or an opt-out skips it.
+    with_profile = manual_tools is None and not memory_opt_out(user_text)
+    prompt = with_permanent_context(SUPERVISOR_BOOTSTRAP, profile=with_profile)
+    profile_in_prompt = with_profile and PROFILE_HEADER in prompt
     if page_text:
         prompt += "\n\nTASK CONTEXT\n" + page_text
 
     preload_started = time.perf_counter()
-    preloaded_context, preload_providers = preload_context(selected)
+    preloaded_context, preload_providers = preload_context(
+        [page for page in selected if not (profile_in_prompt and page.preload == ("owner_context",))])
     from core.chat_tools import validate_selection
     manual = validate_selection(manual_tools, supervisor_tools)
     tool_names = manual if manual is not None else list(dict.fromkeys(selected_tool_names(selected)))

@@ -36,13 +36,14 @@ che conservano i propri strumenti. La selezione non esegue un tool da sola e
 non concede permessi. Le metriche registrano anche `tool_selection`.
 
 
-## Owner context on demand
+## Profilo del proprietario
 
-Il contenuto configurato in Gestione Memoria come contesto persistente non viene
-più concatenato a ogni prompt. La pagina `owner_context` precarica
-il contenuto tramite `owner_context`, senza esporre un tool aggiuntivo: il Supervisor carica quel contenuto solo quando il task
-dipende davvero dal profilo/contesto mantenuto dal proprietario o quando l'utente
-chiede esplicitamente di usarlo. Anche la memoria semantica non viene più
+Dal 17 dicembre 2026 il profilo scritto in Gestione Memoria → Profilo torna in
+ogni prompt, per tutti gli agenti, tramite `with_permanent_context` (massimo
+`CORA_OWNER_PROFILE_CHARS`, default 2000 caratteri; `CORA_OWNER_PROFILE=0` lo
+spegne). Il Supervisor lo omette quando l'utente sceglie i tool a mano o chiede
+di non usare la memoria. La pagina `owner_context` resta: precarica il profilo
+solo quando non è già nel prompt, senza esporre un tool aggiuntivo. Anche la memoria semantica non viene più
 recuperata automaticamente in ogni turno: la pagina `memory` espone i relativi
 tool quando il task lo richiede.
 

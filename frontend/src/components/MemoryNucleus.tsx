@@ -10,7 +10,7 @@ const families: { id: MemoryFamily; label: string; color: string }[] = [
   { id: "symbolic", label: "Simbolica", color: "#ff8a2a" },
   { id: "semantic", label: "Semantica", color: "#e0dcd3" },
   { id: "working", label: "Di lavoro", color: "#a7bf89" },
-  { id: "context", label: "Contesto permanente", color: "#d9ae76" },
+  { id: "context", label: "Profilo", color: "#d9ae76" },
 ];
 
 const supporting = [
