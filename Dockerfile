@@ -2,7 +2,7 @@ FROM python:3.13-slim-bookworm AS python-runtime
 # Apply Debian fixes even when the upstream Python image has not been rebuilt yet.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade \
-        libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 zlib1g \
+        libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 zlib1g login passwd \
         bsdutils libblkid1 libc-bin libc6 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra \
     && rm -rf /var/lib/apt/lists/*
 # Same idea for pip: the base image can ship a version with known advisories.
