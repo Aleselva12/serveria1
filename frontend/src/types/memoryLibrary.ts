@@ -7,6 +7,7 @@ export type MemoryDocument = {
   kind: "note" | "entity" | "fact" | "decision" | "brief";
   assertion: "user_statement" | "observation" | "inference";
   state: CardState;
+  pinned?: boolean;
   source_automation?: string | null;
   source_runs: string[];
   relations: {
@@ -19,7 +20,7 @@ export type MemoryDocument = {
 
 type Identity = { id: string; scope: string; slug: string; version: number; created_at: string };
 export type MemoryCard = Identity & { document: MemoryDocument };
-export type MemoryCardSummary = Identity & Pick<MemoryDocument, "title" | "description" | "kind" | "state">;
+export type MemoryCardSummary = Identity & Pick<MemoryDocument, "title" | "description" | "kind" | "state" | "pinned">;
 
 export type EvidenceRun = {
   id: string; target: string; kind: string; status: string; created_at: string;

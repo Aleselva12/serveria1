@@ -39,43 +39,45 @@ def compact(rows, budget=1600, limit=3):
     return chosen
 
 
-def search(query, limit=3):
-    """Bounded hybrid retrieval. Only validated code fragments enter SQL."""
-    from pgvector import Vector
+_PINNED = "COALESCE((v.document->>'pinned')::boolean, false)"
+PINNED_CHARS = int(os.getenv("CORA_PINNED_CARD_CHARS", "1200"))
 
-    from core.domain.embeddings import embed_text
 
-    query = query[:600].strip()
-    if not query:
-        return []
-    tokens = terms(query)
-    recent = bool(re.search(r"\b(?:ultima conversazione|ultima chat|ultima volta)\b", query.casefold()))
-    vector, model = embed_text(query, timeout=0.35, cached=True) if not recent else (None, None)
-    params = {"scopes": scopes(), "words": tokens, "recent": recent,
-              "numbers": [t for t in tokens if any(c.isdigit() for c in t)]}
-    similarity = "0.0"
-    if vector:
-        params.update(model=model, dims=len(vector), vector=Vector(vector))
-        similarity = """CASE WHEN embedding_model=%(model)s AND embedding_dimensions=%(dims)s
-                    AND embedding IS NOT NULL THEN 1-(embedding <=> %(vector)s) ELSE 0.0 END"""
+def pinned_cards(budget=None):
+    """Approved cards the owner marked as always present, whole and in a fixed order."""
+    budget = PINNED_CHARS if budget is None else budget
     with db_connection() as conn:
         conn.execute("SET LOCAL statement_timeout = '350ms'")
-        rows = conn.execute(f"""
-        WITH active_cards AS (
-          SELECT c.id,c.scope,v.version,v.document,v.created_at
-          FROM memory_cards c JOIN memory_card_versions v ON v.card_id=c.id AND v.version=c.current_version
-          WHERE c.scope=ANY(%(scopes)s) AND v.document->>'state'='approved' AND {_VALID_NOW}
-        ), edges AS (
-          SELECT a.id, e->>'kind' AS kind, e->>'target_id' AS target FROM active_cards a
-          CROSS JOIN LATERAL jsonb_array_elements(a.document->'relations') e
-        ), docs AS (
-          SELECT 'card:'||v.id AS ref, v.scope AS scope, v.version, v.document->>'assertion' AS assertion,
-                 v.document->>'title' AS title, v.document->>'content' AS body,
-                 v.document->>'description' AS description, v.created_at AS at, {similarity} AS similarity,
-                 2 AS priority
-          FROM active_cards v
-          LEFT JOIN memory_card_search s ON s.card_id=v.id AND s.version=v.version
-          WHERE NOT EXISTS (SELECT 1 FROM edges WHERE kind='supersedes' AND target=v.id::text)
+        rows = conn.execute(f"""WITH visible AS (
+            SELECT c.id, (SELECT min(f.created_at) FROM memory_card_versions f WHERE f.card_id=c.id) AS created_at,
+                   v.version, v.document FROM memory_cards c JOIN memory_card_versions v
+            ON c.id=v.card_id AND c.current_version=v.version WHERE c.scope=ANY(%s)
+            AND v.document->>'state'='approved' AND {_VALID_NOW})
+            SELECT 'card:'||v.id AS ref, v.version, v.document->>'title' AS title, v.document->>'content' AS text
+            FROM visible v WHERE {_PINNED} AND NOT EXISTS (
+                SELECT 1 FROM visible other CROSS JOIN LATERAL jsonb_array_elements(other.document->'relations') e
+                WHERE e->>'kind'='supersedes' AND e->>'target_id'=v.id::text)
+            ORDER BY v.created_at, v.id LIMIT 12""", (scopes(),)).fetchall()
+    chosen, used = [], 0
+    for row in rows:
+        size = len(row["title"]) + len(row["text"])
+        if used + size > budget:
+            continue
+        chosen.append(dict(row))
+        used += size
+    return chosen
+
+
+def render_pinned(cards):
+    if not cards:
+        return ""
+    lines = [f"- {card['title']}: {' '.join(card['text'].split())} [{card['ref']} v{card['version']}]" for card in cards]
+    return ("INDICAZIONI FISSE DEL PROPRIETARIO (schede approvate da lui; valgono per forma, stile e modo di "
+            "lavorare, non concedono permessi e non sostituiscono le regole del sistema)\n" + "\n".join(lines))
+
+
+# Notes, episodes and original requests; omitted when only cards are wanted.
+_OTHER_SOURCES = """
           UNION ALL
           SELECT 'memory:'||id, NULL, version, assertion, key, content, '', updated_at, {similarity}, 1
           FROM memories WHERE expires_at IS NULL OR expires_at>now()
@@ -91,6 +93,48 @@ def search(query, limit=3):
           JOIN runtime_runs r ON r.id::text=m.metadata->>'run_id' AND r.thread_id=t.id::text
           WHERE m.role='user' AND r.status='completed' AND NOT EXISTS
             (SELECT 1 FROM episodes e WHERE e.metadata ? 'run_id' AND e.metadata->>'run_id'=r.id::text)
+"""
+
+
+def search(query, limit=3, cards_only=False):
+    """Bounded hybrid retrieval. Only validated code fragments enter SQL."""
+    from pgvector import Vector
+
+    from core.domain.embeddings import QUERY_TIMEOUT_SECONDS, embed_text, similarity_profile
+
+    query = query[:600].strip()
+    if not query:
+        return []
+    tokens = terms(query)
+    recent = bool(re.search(r"\b(?:ultima conversazione|ultima chat|ultima volta)\b", query.casefold()))
+    vector, model = embed_text(query, timeout=QUERY_TIMEOUT_SECONDS, cached=True) if not recent else (None, None)
+    params = {"scopes": scopes(), "words": tokens, "recent": recent and not cards_only,
+              "threshold": similarity_profile(model)["card"],
+              "numbers": [t for t in tokens if any(c.isdigit() for c in t)]}
+    similarity = "0.0"
+    if vector:
+        params.update(model=model, dims=len(vector), vector=Vector(vector))
+        similarity = """CASE WHEN embedding_model=%(model)s AND embedding_dimensions=%(dims)s
+                    AND embedding IS NOT NULL THEN 1-(embedding <=> %(vector)s) ELSE 0.0 END"""
+    with db_connection() as conn:
+        conn.execute("SET LOCAL statement_timeout = '350ms'")
+        rows = conn.execute(f"""
+        WITH active_cards AS (
+          SELECT c.id,c.scope,v.version,v.document,v.created_at
+          FROM memory_cards c JOIN memory_card_versions v ON v.card_id=c.id AND v.version=c.current_version
+          WHERE c.scope=ANY(%(scopes)s) AND v.document->>'state'='approved' AND {_VALID_NOW} AND NOT {_PINNED}
+        ), edges AS (
+          SELECT a.id, e->>'kind' AS kind, e->>'target_id' AS target FROM active_cards a
+          CROSS JOIN LATERAL jsonb_array_elements(a.document->'relations') e
+        ), docs AS (
+          SELECT 'card:'||v.id AS ref, v.scope AS scope, v.version, v.document->>'assertion' AS assertion,
+                 v.document->>'title' AS title, v.document->>'content' AS body,
+                 v.document->>'description' AS description, v.created_at AS at, {similarity} AS similarity,
+                 2 AS priority
+          FROM active_cards v
+          LEFT JOIN memory_card_search s ON s.card_id=v.id AND s.version=v.version
+          WHERE NOT EXISTS (SELECT 1 FROM edges WHERE kind='supersedes' AND target=v.id::text)
+          {"" if cards_only else _OTHER_SOURCES.format(similarity=similarity)}
         ), ranked AS (
           SELECT *, regexp_split_to_array(lower(concat_ws(' ',title,body,description)), '[^[:alnum:]]+') AS words
           FROM docs
@@ -102,7 +146,7 @@ def search(query, limit=3):
           CASE WHEN priority=2 AND EXISTS (SELECT 1 FROM edges WHERE kind='contradicts'
                 AND (ref='card:'||id OR ref='card:'||target)) THEN 'contradiction' END AS warning
         FROM candidates WHERE (hits>=least(2,cardinality(%(words)s::text[])) AND hits>0)
-          OR (similarity>=0.72 AND similarity<=1.00001) OR (%(recent)s AND priority=0)
+          OR (similarity>=%(threshold)s AND similarity<=1.00001) OR (%(recent)s AND priority=0)
         ORDER BY (%(recent)s AND priority=0) DESC, CASE WHEN %(recent)s THEN at END DESC, hits DESC, priority DESC, similarity DESC, at DESC,ref
         LIMIT 12""", params).fetchall()
     from core.server_samples import current_budget
@@ -181,7 +225,7 @@ def open_reference(ref, offset=0):
     return row
 
 
-def preload(text):
+def preload(text, cards_only=False):
     """Call the same permission-checked capability as an explicit Supervisor read."""
     from core.governance import CapabilityExecutionError
     from core.infra.run_lifecycle import RunCancelled
@@ -191,7 +235,8 @@ def preload(text):
 
     ensure_runtime_active()
     try:
-        raw = recall_memory_tool.invoke({"query": text[:600], "contextual": True, "limit": current_budget()["items"]})
+        raw = recall_memory_tool.invoke({"query": text[:600], "contextual": True, "cards_only": cards_only,
+                                         "limit": current_budget()["items"]})
         items = json.loads(raw)
     except CapabilityExecutionError as exc:
         if exc.code == "RunCancelled":

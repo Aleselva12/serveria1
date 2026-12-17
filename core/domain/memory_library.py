@@ -35,6 +35,8 @@ class CardDocument(BaseModel):
     kind: Literal["note", "entity", "fact", "decision", "brief"]
     assertion: Literal["user_statement", "observation", "inference"] = "user_statement"
     state: CardState = "draft"
+    # Always added to the Supervisor prompt while approved and valid, within CORA_PINNED_CARD_CHARS.
+    pinned: bool = False
     source_automation: UUID | None = None
     source_runs: list[UUID] = Field(default_factory=list, max_length=10)
     relations: list[Relation] = Field(default_factory=list, max_length=20)
@@ -193,7 +195,8 @@ def list_cards(scope: str, query: str = "", state: str = "", after: str = "", li
         return connection.execute(
             """SELECT c.id, c.scope, c.slug, v.version, v.created_at,
                       v.document->>'title' AS title, v.document->>'description' AS description,
-                      v.document->>'kind' AS kind, v.document->>'state' AS state
+                      v.document->>'kind' AS kind, v.document->>'state' AS state,
+                      COALESCE((v.document->>'pinned')::boolean, false) AS pinned
                FROM memory_cards c JOIN memory_card_versions v
                    ON v.card_id = c.id AND v.version = c.current_version
                WHERE c.scope = %s AND c.slug > %s AND (%s = '' OR v.document->>'state' = %s)
