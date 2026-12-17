@@ -9,7 +9,7 @@ import type {
 
 const emptyDocument: MemoryDocument = {
   title: "", description: "", content: "", kind: "note", assertion: "user_statement",
-  state: "draft", source_runs: [], relations: [], valid_from: null, valid_until: null,
+  state: "draft", pinned: false, source_runs: [], relations: [], valid_from: null, valid_until: null,
 };
 
 const kinds = { note: "Nota", entity: "Entità", fact: "Fatto", decision: "Decisione", brief: "Memoria breve" };
@@ -128,6 +128,16 @@ export default function MemoryLibrary() {
     setDocument({ ...emptyDocument, source_runs: source ? [source] : [] });
   }
 
+  async function approveCard(current: MemoryCard) {
+    await perform(async () => {
+      const saved = await api.saveMemoryLibraryCard({ ...current.document, state: "approved" },
+        { id: current.id, version: current.version });
+      setCard(saved);
+      setNotice("Scheda approvata: da ora Cora può usarla.");
+      await loadCards(search.scope, search.query);
+    });
+  }
+
   async function saveCard(event: FormEvent) {
     event.preventDefault();
     if (!document) return;
@@ -224,7 +234,7 @@ export default function MemoryLibrary() {
         {cards.length ? <ul>{cards.map(item => (
           <li key={item.id}>
             <button onClick={() => void perform(() => openCard(item.id))}>{item.title}</button>
-            {" · "}{states[item.state]} · {item.description}
+            {" · "}{states[item.state]}{item.pinned ? " · Sempre presente" : ""} · {item.description}
           </li>
         ))}</ul> : cardsState === "loading" ? <p>Caricamento schede…</p>
           : cardsState === "error" ? <p role="alert">Schede non lette. Riprova con «Cerca schede».</p>
@@ -240,7 +250,8 @@ export default function MemoryLibrary() {
 
         {shown && <article>
           <h3>{shown.document.title}</h3>
-          <p>{shown.scope} · {states[shown.document.state]} · {assertions[shown.document.assertion]} · v{shown.version}</p>
+          <p>{shown.scope} · {states[shown.document.state]} · {assertions[shown.document.assertion]} · v{shown.version}
+            {shown.document.pinned ? " · Sempre presente in chat" : ""}</p>
           <p>{shown.document.description}</p>
           <p>ID scheda <code>{shown.id}</code></p>
           <p style={{ whiteSpace: "pre-wrap" }}>{shown.document.content}</p>
@@ -253,6 +264,8 @@ export default function MemoryLibrary() {
             onClick={() => void perform(() => openCard(item.target_id))}>
             {relationKinds[item.kind]} {item.target_id}
           </button>)}
+          {!revision && shown.document.state === "draft" && <button disabled={busy}
+            onClick={() => void approveCard(shown)}>Approva</button>}
           {!revision && <button onClick={() => setDocument(shown.document)}>Modifica o revisiona</button>}
           {revision && <button onClick={() => setRevision(null)}>Versione corrente</button>}
           {shown.version > 1 && <button onClick={() => void perform(async () => {
@@ -286,6 +299,9 @@ export default function MemoryLibrary() {
             onChange={event => setDocument({ ...document, state: event.target.value as MemoryDocument["state"] })}>
             {Object.entries(states).map(([value, text]) => <option value={value} key={value}>{text}</option>)}
           </select></label>
+          <label><input type="checkbox" checked={Boolean(document.pinned)}
+            onChange={event => setDocument({ ...document, pinned: event.target.checked })} /> Sempre presente in chat
+            (solo da approvata, poche righe in tutto)</label>
           <label>Valida dal <input type="datetime-local" value={dateInput(document.valid_from)}
             onChange={event => setDocument({ ...document, valid_from: event.target.value ? new Date(event.target.value).toISOString() : null })} /></label>
           <label>Valida fino al <input type="datetime-local" value={dateInput(document.valid_until)}

@@ -11,8 +11,40 @@ from urllib.request import Request
 from core.infra.ollama_transport import urlopen
 from core.models import get_ollama_base_url
 
-EMBEDDING_MODEL = os.getenv("CORA_EMBEDDING_MODEL", "nomic-embed-text").strip()
+EMBEDDING_MODEL = os.getenv("CORA_EMBEDDING_MODEL", "bge-m3").strip()
 EMBEDDING_TIMEOUT_SECONDS = float(os.getenv("CORA_EMBEDDING_TIMEOUT_SECONDS", "30"))
+# Interactive reads (router and recall) wait at most this long for one query vector.
+QUERY_TIMEOUT_SECONDS = float(os.getenv("CORA_QUERY_EMBED_TIMEOUT_SECONDS", "0.8"))
+# Keeps the embedding model loaded between messages; a cold load exceeds the query timeout.
+KEEP_ALIVE = os.getenv("CORA_EMBEDDING_KEEP_ALIVE", "30m").strip()
+
+# Cosine thresholds depend on the model: scores of different models are not comparable.
+# card: minimum similarity of an approved card or note without two shared words.
+# intent/margin: confidence and lead over the second area required by the intent router.
+# Calibrated on Italian questions (docs/MEMORY_DESIGN.md, "Soglie per modello").
+_PROFILES = {
+    "nomic-embed-text": {"card": 0.72, "intent": 0.70, "margin": 0.045},
+    "bge-m3": {"card": 0.44, "intent": 0.56, "margin": 0.02},
+}
+_FALLBACK = _PROFILES["nomic-embed-text"]
+
+
+def similarity_profile(model: str | None = None) -> dict[str, float]:
+    """Thresholds for the configured model; unknown models keep the strictest known values."""
+    name = (model if model is not None else EMBEDDING_MODEL).strip().removesuffix(":latest")
+    profile = dict(_PROFILES.get(name, _FALLBACK))
+    for key in profile:
+        value = os.getenv(f"CORA_EMBEDDING_{key.upper()}_THRESHOLD", "").strip()
+        if value:
+            profile[key] = float(value)
+    return profile
+
+
+def _payload(model: str, value) -> bytes:
+    body = {"model": model, "input": value}
+    if KEEP_ALIVE:
+        body["keep_alive"] = KEEP_ALIVE
+    return json.dumps(body, ensure_ascii=False).encode("utf-8")
 _cache = OrderedDict()
 _cache_lock = threading.Lock()
 
@@ -30,10 +62,7 @@ def embed_text(text: str, *, timeout: float | None = None, cached: bool = False)
                 _cache.move_to_end(key)
                 return list(entry[1]), EMBEDDING_MODEL
 
-    payload = json.dumps(
-        {"model": EMBEDDING_MODEL, "input": normalized},
-        ensure_ascii=False,
-    ).encode("utf-8")
+    payload = _payload(EMBEDDING_MODEL, normalized)
     request = Request(
         f"{get_ollama_base_url().rstrip('/')}/api/embed",
         data=payload,
@@ -65,7 +94,7 @@ def embed_batch(texts: list[str], *, timeout: float | None = None) -> list[list[
     """One bounded idle request; invalid batches are marked failed, never misaligned."""
     if not texts or not EMBEDDING_MODEL: return [None] * len(texts)
     request = Request(f"{get_ollama_base_url().rstrip('/')}/api/embed",
-        data=json.dumps({"model": EMBEDDING_MODEL, "input": texts}, ensure_ascii=False).encode(),
+        data=_payload(EMBEDDING_MODEL, texts),
         headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urlopen(request, timeout=timeout if timeout is not None else EMBEDDING_TIMEOUT_SECONDS) as response:

@@ -30,13 +30,15 @@ def cosine(a, b):
     return sum(x*y for x, y in zip(a, b, strict=True)) / norm if norm else -1
 
 
-def classify(vector, index):
+def classify(vector, index, profile=None):
+    from core.domain.embeddings import similarity_profile
+    profile = profile or similarity_profile()
     scores = sorted(((max(cosine(vector, v) for v in group), key)
                      for key, group in index.items()), reverse=True)
     if len(scores) < 2:
         return None
     (best, label), (second, _) = scores[:2]
-    if label != "none" and best >= 0.70 and best - second >= 0.045:
+    if label != "none" and best >= profile["intent"] and best - second >= profile["margin"]:
         return label
     return None
 
@@ -45,7 +47,7 @@ def semantic(text):
     global _retry_after
     if time.monotonic() < _retry_after:
         return None, "cooldown"
-    from core.domain.embeddings import EMBEDDING_MODEL, embed_batch, embed_text
+    from core.domain.embeddings import EMBEDDING_MODEL, QUERY_TIMEOUT_SECONDS, embed_batch, embed_text
     if not EMBEDDING_MODEL:
         return None, "disabled"
     if not _index:
@@ -53,7 +55,7 @@ def semantic(text):
             return None, "warming"
         try:
             if not _index:
-                vectors = embed_batch([s for group in EXAMPLES.values() for s in group], timeout=0.65)
+                vectors = embed_batch([s for group in EXAMPLES.values() for s in group], timeout=max(5.0, QUERY_TIMEOUT_SECONDS))
                 if not all(vectors):
                     _retry_after = time.monotonic() + 60
                     return None, "unavailable"
@@ -61,18 +63,23 @@ def semantic(text):
                 _index.update({key: [next(it) for _ in group] for key, group in EXAMPLES.items()})
         finally:
             _lock.release()
-    vector, _ = embed_text(text[:600], cached=True, timeout=0.35)
+    vector, _ = embed_text(text[:600].strip(), cached=True, timeout=QUERY_TIMEOUT_SECONDS)
     if not vector:
         _retry_after = time.monotonic() + 60
         return None, "unavailable"
     return classify(vector, _index), "semantic"
 
 
+def memory_opt_out(text):
+    clean = " ".join(re.findall(r"\w+", text.casefold()))
+    return bool(re.search(r"\b(?:non usare|ignora|senza|non consultare) (?:la )?memoria\b", clean))
+
+
 def enrich(text, selected):
     """Preserve explicit routes. Inferred memory grants only the read tool."""
     clean = " ".join(re.findall(r"\w+", text.casefold()))
     ids = {p.id for p in selected}
-    if re.search(r"\b(?:non usare|ignora|senza|non consultare) (?:la )?memoria\b", clean):
+    if memory_opt_out(text):
         return [p for p in selected if p.id != "memory"], "off"
     if (os.getenv("CORA_SMART_CONTEXT", "1") == "0" or len(clean.split()) < 2
             or "owner_context" in ids):

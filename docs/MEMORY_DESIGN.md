@@ -236,3 +236,76 @@ I test con PostgreSQL richiedono il database temporaneo dedicato della CI.
 Il campione di 50 richieste valuta il percorso testuale, senza embedding o
 generazione. Il tempo misurato comprende selezione e recupero, senza inferenza.
 Le simulazioni hardware cambiano soltanto i segnali disponibili al gestore.
+
+## 17 dicembre 2026 · Schede sempre presenti e soglie per modello
+
+Decisione del proprietario dopo la prima compilazione della biblioteca. Una misura su
+24 domande pertinenti alle schede globali e 12 domande estranee ha mostrato che il
+router riconosceva come domanda di memoria solo 2 richieste su 24, quindi le schede
+approvate non arrivavano quasi mai al Supervisor.
+
+**Schede sempre presenti.** Una scheda approvata, valida e visibile nell'ambito di
+`CORA_MEMORY_SCOPE` con `pinned: true` («Sempre presente in chat» nella Biblioteca)
+entra in ogni prompt del Supervisor come blocco «Indicazioni fisse del proprietario»,
+con riferimento e versione. Le schede si aggiungono intere, in ordine di creazione,
+finché restano entro `CORA_PINNED_CARD_CHARS` (1200 caratteri predefiniti); quelle
+che non entrano vengono saltate. Valgono per forma, stile e modo di lavorare: non
+concedono permessi e non sostituiscono le regole del sistema. Sono escluse dalla
+ricerca, per non occupare due volte lo spazio. Una scelta manuale dei tool,
+«senza memoria», `CORA_SMART_CONTEXT=0` o `CORA_PINNED_CARDS=0` le escludono. Se
+PostgreSQL non risponde la chat prosegue senza di esse e registra l'errore.
+
+**Schede a ogni richiesta.** Quando il router non sceglie la memoria, il Supervisor
+cerca comunque fra le sole schede approvate (`recall_memory_tool` con
+`cards_only=true`, contratto versione 4). Se trova candidati li aggiunge come
+ricordi da verificare e rende disponibile la sola lettura per aprirli. Non cerca per
+testi di una parola, scelta manuale dei tool, «senza memoria», richieste solo
+Libreria o domande sulla RAM; `CORA_CARD_CONTEXT=0` disattiva questo passaggio. Note,
+episodi e messaggi restano su richiesta, come prima.
+
+**Soglie per modello.** I punteggi di modelli diversi non sono confrontabili, quindi
+`core/domain/embeddings.py` tiene un profilo per modello: somiglianza minima di una
+scheda o nota (`card`), confidenza e distacco del router (`intent`, `margin`). Un
+modello senza profilo usa i valori più severi noti. Le variabili
+`CORA_EMBEDDING_CARD_THRESHOLD`, `CORA_EMBEDDING_INTENT_THRESHOLD` e
+`CORA_EMBEDDING_MARGIN_THRESHOLD` permettono una prova senza modificare il codice.
+
+| Modello | card | intent | margin |
+|---|---|---|---|
+| `nomic-embed-text` | 0,72 | 0,70 | 0,045 |
+| `bge-m3` (predefinito) | 0,44 | 0,56 | 0,02 |
+
+Misure del 17/12 sulla P40, prima della modifica:
+
+| | nomic-embed-text | bge-m3 |
+|---|---|---|
+| Scheda giusta al primo posto (24 domande) | 14 | 22 |
+| Schede giuste oltre soglia senza domande estranee | 10 (soglia 0,66, 1 estranea) | 19 (soglia 0,44, 0 estranee) |
+| Router: aree giuste su 36, errori | 14, 4 | 29, 0 |
+| Tempo per domanda | 28 ms | 262 ms |
+
+Le domande pertinenti nominano schede private e restano al proprietario. Il router
+usa l'insieme generico di `deploy/memory_calibration.py`. Le soglie scelte stanno a
+metà della fascia senza errori, ma un campione così piccolo non garantisce lo stesso
+risultato su domande nuove: ripetere la misura quando le schede crescono.
+
+`CORA_QUERY_EMBED_TIMEOUT_SECONDS` (0,8 s) limita l'attesa del vettore di una domanda
+per router e ricerca; l'indice degli esempi del router ha fino a 5 s alla prima
+costruzione. `CORA_EMBEDDING_KEEP_ALIVE` (30m) chiede a Ollama di tenere caricato il
+modello dei vettori fra un messaggio e l'altro: `bge-m3` occupa circa 1,2 GB di VRAM.
+Senza vettore restano la ricerca testuale e la regola delle due parole in comune.
+
+**Cambio di modello.** Il worker ricalcola da solo i vettori delle schede approvate
+con un modello diverso da quello configurato. I vettori già calcolati per messaggi e
+note restano con il modello precedente: la ricerca semantica delle note li ignora
+finché non vengono ricalcolati, e nessun percorso attivo usa quelli dei messaggi.
+
+**Prova ripetibile.** Nel container API:
+
+```bash
+docker compose exec -T api python deploy/memory_calibration.py - < domande.json
+```
+
+Il file contiene domande pertinenti con la chiave della scheda attesa, domande
+estranee ed eventualmente domande per area. Lo script legge soltanto e riporta
+risultati, mancati, falsi positivi e l'effetto di ogni soglia.

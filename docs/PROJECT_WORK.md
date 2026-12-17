@@ -90,6 +90,10 @@ Memoria e contesto sono ora selettivi per contenere il costo dei prompt.
 L'audit ha rilevato una divergenza rispetto alle descrizioni, ma non prova che
 la scelta sia sbagliata. Per decidere il comportamento finale servono esempi
 delle informazioni che devono essere sempre disponibili e misure comparative.
+Il 17 dicembre 2026 il proprietario ha deciso, con esempi e misure, le prime
+eccezioni: poche schede approvate «Sempre presente» in ogni richiesta e ricerca
+delle schede approvate a ogni richiesta (vedi `MEMORY_DESIGN.md`, sezione del
+17 dicembre). Note, episodi e messaggi restano su richiesta.
 
 La roadmap non implica che tutte le funzioni vadano costruite prima di
 aggiungere programmi non IA: il punto di passaggio è avere stabili accesso,
