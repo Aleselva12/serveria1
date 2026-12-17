@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import MemoryNucleus from "./MemoryNucleus";
 import MemoryLibrary from "./MemoryLibrary";
+import OwnerProfile from "./OwnerProfile";
 import { api } from "../services/api";
 import type {
   BackendRegistry,
@@ -191,8 +192,8 @@ export default function MemoryManagement({ registry }: Props) {
           <div className="eyebrow">REGISTRO MEMORIA</div>
           <h1>Gestione Memoria</h1>
           <p>
-            Memoria semantica, memoria episodica, provenienza e memoria di
-            lavoro degli agenti.
+            Profilo, biblioteca, memoria semantica, memoria episodica e memoria
+            di lavoro degli agenti.
           </p>
         </div>
         <button className="text-button" onClick={() => { setArchiveView(false); window.scrollTo(0, 0); }}>
@@ -218,6 +219,8 @@ export default function MemoryManagement({ registry }: Props) {
       </div>
 
       {error && <div className="connection-error">{error}</div>}
+
+      <OwnerProfile />
 
       <div id="memory-library" tabIndex={-1}><MemoryLibrary /></div>
 

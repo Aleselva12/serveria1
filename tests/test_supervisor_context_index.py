@@ -62,7 +62,7 @@ class SupervisorContextIndexGraphTests(unittest.TestCase):
     def _prompt(self, text, manual=None):
         import graph
         with patch("graph.preload_context", return_value=("", [])), \
-                patch("graph.with_permanent_context", side_effect=lambda s: s):
+                patch("graph.with_permanent_context", side_effect=lambda s, **_: s):
             return graph._runtime_system_prompt([], text, manual)
 
     def test_disabled_by_default(self):

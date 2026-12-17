@@ -12,7 +12,7 @@ BRANCHES = {
     "symbolic": ("PostgreSQL · biblioteca", "Schede revisionabili con fonti e relazioni. La biblioteca si consulta su richiesta."),
     "semantic": ("PostgreSQL + pgvector · memories", "Memorie persistenti ricercabili per testo e vettore con gli strumenti di Cora."),
     "working": ("PostgreSQL · working_memory", "Stato temporaneo di agenti e conversazioni, con scadenza."),
-    "context": ("PostgreSQL · system_context", "Contesto mantenuto dal proprietario, richiamabile su richiesta."),
+    "context": ("PostgreSQL · system_context", "Profilo scritto dal proprietario. Entra in ogni richiesta, per tutti gli agenti."),
     "chat": ("PostgreSQL e trascrizioni Markdown", "I turni recenti e le sintesi alimentano il prompt entro il budget. Le trascrizioni sono copie derivate."),
     "vectors": ("PostgreSQL + pgvector · Ollama", "L’indicizzatore calcola vettori dei messaggi. Il recupero dei turni indicizzati nel prompt rimane da integrare."),
     "evidence": ("PostgreSQL · registri di esecuzione", "Esecuzioni, eventi e diagnostica consultabili. Costituiscono una parte del registro delle evidenze."),
