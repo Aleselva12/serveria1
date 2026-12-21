@@ -309,3 +309,25 @@ docker compose exec -T api python deploy/memory_calibration.py - < domande.json
 Il file contiene domande pertinenti con la chiave della scheda attesa, domande
 estranee ed eventualmente domande per area. Lo script legge soltanto e riporta
 risultati, mancati, falsi positivi e l'effetto di ogni soglia.
+
+
+## 17 dicembre 2026 · Profilo sempre presente in tutti i canali
+
+Decisione del proprietario dopo la revisione della memoria: prima di costruire il
+Context Manager progressivo serve contenuto. Proposta a tre livelli approvata:
+
+1. **Profilo**: `system_context`, scritto dal proprietario (chi è, persone, gusti,
+   preferenze). Entra in ogni prompt tramite `with_permanent_context`, quindi in
+   Supervisor, Programmatore, Mail, Ricerca, Audio e Struttura. Una sola lettura per
+   esecuzione, condivisa dagli agenti delegati. Limite `CORA_OWNER_PROFILE_CHARS`
+   (2000), interruttore `CORA_OWNER_PROFILE`. Un solo editor (`OwnerProfile`), mostrato
+   in Impostazioni → Memoria e in Gestione Memoria. Il commit `ae15650` del 6 ottobre
+   l'aveva reso su richiesta; ora torna automatico, ma come blocco breve e limitato.
+2. **Biblioteca**: unica memoria durevole. Per ora le memorie imparate in chat
+   saranno **approvate automaticamente** (decisione del proprietario), con fonte e
+   possibilità di archiviarle.
+3. **Storia e lavoro in corso**: episodi per conversazione invece che per turno,
+   memoria di lavoro più lunga e letta dal modello. Da fare.
+
+Il router d'intenti serve la chat (Home e pagina Chat usano lo stesso grafo); gli
+agenti specializzati ricevono compiti già delimitati e non ne hanno bisogno.

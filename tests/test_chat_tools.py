@@ -21,7 +21,7 @@ class ChatToolTests(unittest.TestCase):
 
     def test_manual_selection_is_bound_to_model_without_calling_tools_or_approval(self):
         import graph
-        with patch('graph.preload_context', return_value=('', [])), patch('graph.with_permanent_context', side_effect=lambda s:s):
+        with patch('graph.preload_context', return_value=('', [])), patch('graph.with_permanent_context', side_effect=lambda s, **_: s):
             for selection in (['calculator_tool'], []):
                 _, _, _, names = graph._runtime_system_prompt([], 'Prepara un preventivo', selection)
                 self.assertEqual(names, selection)

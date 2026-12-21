@@ -35,12 +35,13 @@ class ContextContractTests(unittest.TestCase):
         with patch.dict(os.environ,{'CORA_CONTEXT_TOKENS':'4096'}):
             with self.assertRaises(ContextOverflow):fit_messages([HumanMessage('x'*6000),AIMessage('',tool_calls=[{'id':'a','name':'read','args':{}}]),ToolMessage('small',tool_call_id='a')],reserve=1024)
 
-    def test_owner_context_is_not_injected_into_every_prompt(self):
+    def test_owner_profile_is_not_injected_without_a_database(self):
         from core.prompt_context import with_permanent_context
-        rendered = with_permanent_context('base')
+        with patch('core.infra.database.database_configured', return_value=False):
+            rendered = with_permanent_context('base')
         self.assertIn('base', rendered)
         self.assertIn('CURRENT SERVER TIME', rendered)
-        self.assertNotIn('PERMANENT USER-CONFIGURED CONTEXT', rendered)
+        self.assertNotIn('PROFILO DEL PROPRIETARIO', rendered)
 
     def test_owner_context_is_loaded_only_when_selected(self):
         from core.context_pages import preload_context, resolve_context_pages

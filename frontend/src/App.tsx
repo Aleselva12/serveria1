@@ -13,7 +13,7 @@ import LibraryMonitorFeed from "./components/LibraryMonitorFeed";
 import LibraryMonitorSettings from "./components/LibraryMonitorSettings";
 import ThinkingPanel, { type ThinkingState } from "./components/ThinkingPanel";
 import { LengthChoice, RunTimer, type ResponseLength } from "./components/RunControls";
-import { usePermanentContext } from "./services/usePermanentContext";
+import OwnerProfile from "./components/OwnerProfile";
 import { streamChat, runtimeRequest, type LibraryActivity } from "./services/runtimeApi";
 import RuntimePanel from "./components/RuntimePanel";
 import { useEffect, useRef, useState } from "react";
@@ -33,7 +33,6 @@ import {
   RefreshCw,
   Send,
   Settings,
-  Save,
   Server,
 } from "lucide-react";
 import ChatToolPicker from "./components/ChatToolPicker";
@@ -185,7 +184,6 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
   const [activity, setActivity] = useState<RequestActivity[]>([]);
   const [selectedNode, setSelectedNode] = useState("supervisor");
   const backend = useBackend();
-  const { content: permanentContext, updatedAt: contextUpdatedAt, version: contextVersion, saving: contextSaving, error: contextError, edit: setPermanentContext, save: savePermanentContext, reload:reloadPermanentContext } = usePermanentContext(Boolean(backend.health));
   const history = useConversations(Boolean(backend.health), sending);
   const { chats, setChats, currentChat } = history;
   useEffect(() => setThinking({text: "", truncated: false}), [currentChat.id]);
@@ -877,20 +875,7 @@ export default function App({ authMode = "tailscale" }: { authMode?: string } = 
               </section>}
 
               {settingsTab === "memoria" && <section className="section-card settings-panel settings-wide">
-                <div className="settings-section-head">
-                  <div>
-                    <span className="settings-kicker">MEMORIA</span>
-                    <h2>Contesto permanente</h2>
-                    <p>Informazioni sul proprietario consultabili da Cora quando servono. Non vengono inserite automaticamente in ogni turno.</p>
-                  </div>
-                  <span className={"pill "+(contextUpdatedAt?"success":"pending")}>{contextUpdatedAt?"Salvato":"Non caricato"}</span>
-                </div>
-                <textarea className="settings-context-textarea" value={permanentContext} onChange={e=>setPermanentContext(e.target.value)} rows={6} placeholder="Poche frasi base comuni a Cora e agli agenti…"/>
-                {contextError&&<div className="connection-error">{contextError}<button className="text-button" disabled={contextSaving} onClick={()=>void reloadPermanentContext()}>Ricarica salvato</button></div>}
-                <div className="settings-memory-actions">
-                  <small>{contextUpdatedAt?"Ultima modifica: "+new Date(contextUpdatedAt).toLocaleString("it-IT")+(contextVersion?" · v"+contextVersion:""):"Contesto non ancora caricato"}</small>
-                  <button className="solid-button" disabled={!backend.health||contextSaving} onClick={()=>void savePermanentContext()}><Save size={15}/>{contextSaving?"Salvataggio…":"Salva"}</button>
-                </div>
+                <OwnerProfile connected={Boolean(backend.health)} />
                 <div className="settings-mini-stats">
                   <div><span>Memorie persistenti</span><strong>{typeof backend.health?.memory?.total === "number" ? backend.health.memory.total : "Non disponibile"}</strong></div>
                   <div><span>Motore</span><strong>{backend.health?.memory?.available===false?"Non disponibile":"PostgreSQL + pgvector"}</strong></div>
