@@ -122,7 +122,7 @@ def search(query, limit=3, cards_only=False):
         WITH active_cards AS (
           SELECT c.id,c.scope,v.version,v.document,v.created_at
           FROM memory_cards c JOIN memory_card_versions v ON v.card_id=c.id AND v.version=c.current_version
-          WHERE c.scope=ANY(%(scopes)s) AND v.document->>'state'='approved' AND {_VALID_NOW} AND NOT {_PINNED}
+          WHERE c.scope=ANY(%(scopes)s) AND v.document->>'state'='approved' AND {_VALID_NOW}
         ), edges AS (
           SELECT a.id, e->>'kind' AS kind, e->>'target_id' AS target FROM active_cards a
           CROSS JOIN LATERAL jsonb_array_elements(a.document->'relations') e
@@ -133,7 +133,8 @@ def search(query, limit=3, cards_only=False):
                  2 AS priority
           FROM active_cards v
           LEFT JOIN memory_card_search s ON s.card_id=v.id AND s.version=v.version
-          WHERE NOT EXISTS (SELECT 1 FROM edges WHERE kind='supersedes' AND target=v.id::text)
+          WHERE NOT {_PINNED}
+            AND NOT EXISTS (SELECT 1 FROM edges WHERE kind='supersedes' AND target=v.id::text)
           {"" if cards_only else _OTHER_SOURCES.format(similarity=similarity)}
         ), ranked AS (
           SELECT *, regexp_split_to_array(lower(concat_ws(' ',title,body,description)), '[^[:alnum:]]+') AS words
