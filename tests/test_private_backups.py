@@ -24,6 +24,82 @@ class BackupTests(unittest.TestCase):
         self.settings={'destination':str(self.root/'backups'),'audit_sha256':'approved',
                        'age_recipient':'age1example','keep':2}
 
+    def external_settings(self):
+        mount = self.root / 'nas'
+        mount.mkdir()
+        return {**self.settings, 'destination': str(mount / 'backups'),
+                'required_mount': {'target': str(mount), 'source': '//nas/backup'}}
+
+    def mount_result(self, target, source):
+        return subprocess.CompletedProcess([], 0, stdout=json.dumps({
+            'filesystems': [{'target': target, 'source': source}]}))
+
+    def test_external_mount_missing_fails_tick_before_creating_destination_or_stopping_services(self):
+        settings = self.external_settings()
+        self.engine.config = {'data_backups': {**settings, 'enabled': True}}
+        with (patch.object(backup, 'audit', return_value={'audit_sha256': 'approved'}),
+              patch.object(backup.subprocess, 'run', return_value=self.mount_result('/', '/dev/sda1'))):
+            backup.tick(self.engine)
+        status = json.loads((self.engine.root / 'data-backup-status.json').read_text())
+        self.assertEqual(status['status'], 'failed')
+        self.assertIn('Mount backup esterno', status['error'])
+        self.assertNotIn('//nas/backup', status['error'])
+        self.assertFalse(Path(settings['destination']).exists())
+        self.engine.compose.assert_not_called()
+
+    def test_external_mount_wrong_source_rejected_and_matching_source_allowed(self):
+        settings = self.external_settings()
+        target = settings['required_mount']['target']
+        with patch.object(backup.subprocess, 'run', return_value=self.mount_result(target, '//other/share')):
+            with self.assertRaisesRegex(ValueError, 'Mount backup esterno'):
+                backup.private_root(self.engine, settings)
+        self.assertFalse(Path(settings['destination']).exists())
+        with patch.object(backup.subprocess, 'run', return_value=self.mount_result(target, '//nas/backup')) as findmnt:
+            self.assertEqual(backup.private_root(self.engine, settings), Path(settings['destination']))
+        self.assertEqual(findmnt.call_args_list[0].args[0][3], target)
+        self.assertEqual(findmnt.call_args_list[1].args[0][3], settings['destination'])
+
+    def test_external_mount_nested_wrong_target_and_findmnt_failure_rejected(self):
+        settings = self.external_settings()
+        destination = Path(settings['destination'])
+        destination.mkdir(mode=0o700)
+        with patch.object(backup.subprocess, 'run', return_value=self.mount_result(str(destination), '//nas/backup')):
+            with self.assertRaisesRegex(ValueError, 'Mount backup esterno'):
+                backup.private_root(self.engine, settings)
+        with patch.object(backup.subprocess, 'run', side_effect=FileNotFoundError):
+            with self.assertRaisesRegex(ValueError, 'Mount backup esterno'):
+                backup.private_root(self.engine, settings)
+
+    def test_unconfigured_local_backup_keeps_existing_behavior(self):
+        with patch.object(backup.subprocess, 'run') as run:
+            self.assertEqual(backup.private_root(self.engine, self.settings), Path(self.settings['destination']))
+        run.assert_not_called()
+
+    def test_external_mount_lost_after_copy_does_not_publish_or_prune(self):
+        settings = self.external_settings()
+        target = settings['required_mount']['target']
+        destination = Path(settings['destination'])
+        for name in ('compose.json', 'config.json', 'current.json', 'bridge.token'):
+            (self.engine.root / name).write_text('fixture')
+        self.engine.images.return_value = {'api': 'sha256:api', 'web': 'sha256:web'}
+        self.engine.config = {'data_backups': {**settings, 'enabled': True}}
+        def check_mount(command, **kwargs):
+            self.assertEqual(command[0], 'findmnt')  # Must not start age.
+            if any(call.args[0] == 'up' for call in self.engine.compose.call_args_list):
+                return self.mount_result('/', '/dev/sda1')
+            return self.mount_result(target, '//nas/backup')
+        with (patch.object(backup, 'audit', return_value={'audit_sha256': 'approved'}),
+              patch.object(backup.shutil, 'which', return_value='/usr/bin/age'),
+              patch.object(backup.subprocess, 'run', side_effect=check_mount),
+              patch.object(backup, 'prune') as prune):
+            backup.tick(self.engine)
+        self.assertEqual(self.engine.compose.call_args.args[0], 'up')
+        self.assertFalse(list(destination.glob('*/complete.json')))
+        self.assertFalse(list(destination.glob('.staging-*')))
+        self.assertFalse(list(self.engine.root.glob('.staging-*')))
+        prune.assert_not_called()
+        self.assertEqual(json.loads((self.engine.root / 'data-backup-status.json').read_text())['status'], 'failed')
+
     def test_changed_mounts_fail_before_stopping_any_service(self):
         with patch.object(backup,'audit',return_value={'audit_sha256':'changed'}):
             with self.assertRaises(ValueError):backup.create(self.engine,self.settings)
