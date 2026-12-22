@@ -1,3 +1,4 @@
+import json
 import os
 import unittest
 from unittest.mock import patch
@@ -169,6 +170,62 @@ class MemoryLibraryPostgresTests(unittest.TestCase):
             self.assertNotIn("storico", source_text)
             self.assertEqual(evidence["derived"]["request"], "Richiesta originale")
             self.assertIn(str(evidence["messages"][0]["id"]), [t["id"] for t in evidence["timeline"]])
+
+    def test_fresh_chat_excludes_decision_superseded_by_pinned_card(self):
+        from langchain_core.messages import HumanMessage
+
+        import graph
+        from tools import recall_memory_tool
+
+        # No answer in the question or same-thread history. Use a unique subject
+        # and a source run belonging to a different conversation.
+        subject = "collaudomemoria" + uuid4().hex
+        stale, current = "OPZIONE RAME", "OPZIONE COBALTO"
+        thread_id = uuid4()
+        with database.db_connection() as conn:
+            conn.execute("INSERT INTO conversations (id) VALUES (%s)", (thread_id,))
+        self.addCleanup(self.remove_conversation, thread_id)
+        source = create_run(thread_id=str(thread_id))
+        run_id = source["id"]
+        self.addCleanup(self.remove_run, run_id)
+        transition_run(str(run_id), "running")
+        transition_run(str(run_id), "completed")
+        original = "Confermo la nuova scelta: " + current
+        with database.db_connection() as conn:
+            conn.execute(
+                """INSERT INTO messages (id, conversation_id, role, content, metadata)
+                   VALUES (%s, %s, 'user', %s, %s)""",
+                (uuid4(), thread_id, original, Jsonb({"run_id": str(run_id)})),
+            )
+        old = library.save_card(card(self.project, "old", title=subject,
+                                     content=stale, state="approved"))
+        new = library.save_card(card(self.project, "new", title=subject, content=current,
+                                     state="approved", pinned=True, source_runs=[run_id],
+                                     relations=[{"kind": "supersedes", "target_id": old["id"]}]))
+        query = "Ricordi cosa avevamo deciso su " + subject + "?"
+        current_ref = "card:" + str(new["id"])
+        old_ref = "card:" + str(old["id"])
+        with (patch.dict(os.environ, CORA_MEMORY_SCOPE=self.project, CORA_SMART_CONTEXT="1",
+                         CORA_PINNED_CARDS="1", CORA_CARD_CONTEXT="1"),
+              patch("core.domain.embeddings.embed_text", return_value=(None, None)),
+              patch("core.intent_router.semantic", return_value=(None, "offline"))):
+            state = graph.prepare_turn({"messages": [HumanMessage(content=query)]})
+            prompt = state["system_prompt"] + state["memory_context"] + state["recall_block"]
+            self.assertIn(current, prompt)
+            self.assertIn(current_ref, prompt)
+            self.assertNotIn(stale, prompt)
+            self.assertNotIn(old_ref, prompt)
+            self.assertIn("recall_memory_tool", state["selected_tool_names"])
+            opened = json.loads(recall_memory_tool.invoke({"ref": current_ref}))
+            self.assertEqual(opened["text"], current)
+            self.assertEqual(opened["sources"], ["run:" + str(run_id)])
+            evidence = json.loads(recall_memory_tool.invoke({"ref": opened["sources"][0]}))
+            self.assertIn(original, evidence["text"])
+            absent = "Ricordi cosa avevamo deciso su assente" + uuid4().hex + "?"
+            empty_state = graph.prepare_turn({"messages": [HumanMessage(content=absent)]})
+            self.assertNotIn("Ricordi candidati", empty_state["memory_context"] + empty_state["recall_block"])
+            self.assertEqual(json.loads(recall_memory_tool.invoke(
+                {"query": absent, "contextual": True})), [])
 
     def remove_run(self, run_id):
         with database.db_connection() as conn:
