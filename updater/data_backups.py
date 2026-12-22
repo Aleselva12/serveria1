@@ -40,6 +40,37 @@ def audit(engine):
     return evidence
 
 
+def require_destination_mount(root, settings):
+    """For an explicitly external target, reject a missing or substituted mount."""
+    if 'required_mount' not in settings:
+        return
+    required = settings['required_mount']
+    if not isinstance(required, dict):
+        raise ValueError('Configurazione required_mount non valida.')
+    target, source = required.get('target'), required.get('source')
+    if not isinstance(target, str) or not isinstance(source, str) or not source.strip():
+        raise ValueError('required_mount richiede target e source.')
+    mountpoint = Path(target)
+    if (not mountpoint.is_absolute() or mountpoint == Path('/') or
+            mountpoint.resolve() != mountpoint or not root.is_relative_to(mountpoint)):
+        raise ValueError('Destinazione fuori dal mount esterno richiesto.')
+    # The backup subdirectory may not exist yet. Query the deepest existing
+    # ancestor, without creating anything on the fallback local filesystem.
+    existing = next(p for p in (root, *root.parents) if p.exists())
+    try:
+        result = subprocess.run(
+            ['findmnt', '--json', '--target', str(existing), '--output', 'TARGET,SOURCE'],
+            capture_output=True, text=True, check=True, timeout=15,
+        )
+        mounts = json.loads(result.stdout)['filesystems']
+        matches = len(mounts) == 1 and mounts[0]['target'] == target and mounts[0]['source'] == source
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+        matches = False
+    if not matches:
+        # Never include the source/path or findmnt output in the status.
+        raise ValueError('Mount backup esterno assente o diverso da quello configurato.')
+
+
 def private_root(engine, settings):
     raw=Path(settings['destination']).expanduser()
     if not raw.is_absolute() or raw.is_symlink(): raise ValueError('Destinazione assoluta privata richiesta.')
@@ -50,7 +81,9 @@ def private_root(engine, settings):
         if root==protected or root.is_relative_to(protected) or protected.is_relative_to(root):
             raise ValueError('Backup fuori da state, updater e dai loro antenati.')
     if any(p.is_symlink() for p in (raw,*raw.parents)): raise ValueError('Link nella destinazione backup.')
+    require_destination_mount(root, settings)
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
+    require_destination_mount(root, settings)
     if os.name=='posix' and (root.stat().st_uid!=os.getuid() or root.stat().st_mode & 0o077):
         raise ValueError('Destinazione deve appartenere al servizio con permessi 0700.')
     return root
@@ -87,11 +120,14 @@ def create(engine, settings):
     if not recipient.startswith('age1') or len(recipient)>150: raise ValueError('Destinatario age pubblico richiesto.')
     if not shutil.which('age'): raise ValueError('Installare age sul server prima di abilitare i backup.')
     folder=root/('cora-'+datetime.now(UTC).strftime('%Y%m%dT%H%M%S')+'-'+os.urandom(4).hex())
+    require_destination_mount(root, settings)
     folder.mkdir(mode=0o700)
     images=engine.images()
     # Persist the exact restart images before stopping anything. On crash tick recovers only services.
     marker=engine.root/'data-backup-pending.json'
-    with tempfile.TemporaryDirectory(prefix='.staging-',dir=root) as temporary:
+    # Keep unencrypted temporary files on the updater host when targeting a NAS.
+    staging_root = engine.root if 'required_mount' in settings else root
+    with tempfile.TemporaryDirectory(prefix='.staging-',dir=staging_root) as temporary:
         stage=Path(temporary)
         atomic(marker,{'images':images})
         try:
@@ -120,17 +156,22 @@ def create(engine, settings):
         manifest={'version':2,'created_at':datetime.now(UTC).isoformat(),'images':images,
                   'audit':evidence,'sha256':{p.name:file_digest(p) for p in stage.iterdir()}}
         atomic(stage/'manifest.json',manifest)
-        with tempfile.TemporaryFile(dir=root) as archive:
+        require_destination_mount(root, settings)
+        with tempfile.TemporaryFile(dir=staging_root) as archive:
             with tarfile.open(fileobj=archive,mode='w') as tar:
                 for path in stage.iterdir(): tar.add(path,arcname=path.name,recursive=False)
             archive.seek(0)
+            require_destination_mount(root, settings)
             with (folder/'data.tar.age').open('xb') as output:
                 os.chmod(output.name,0o600)
                 subprocess.run(['age','--encrypt','--recipient',recipient],stdin=archive,stdout=output,stderr=subprocess.DEVNULL,check=True,timeout=7200)
+        require_destination_mount(root, settings)
         atomic(folder/'complete.json',{'version':2,'sha256':file_digest(folder/'data.tar.age')})
         verify_encrypted(folder)
     # Prune only after success and healthy restart, never updater release/rollback backups.
+    require_destination_mount(root, settings)
     prune(root,keep)
+    require_destination_mount(root, settings)
     return folder
 
 
