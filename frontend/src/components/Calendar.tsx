@@ -36,7 +36,7 @@ const initialForm = (day: string, hour = 9) => ({
 });
 export default function Calendar() {
   const [day, setDay] = useState(romeToday),
-    [view, setView] = useState<"month" | "day">("month");
+    [view, setView] = useState<"month" | "week" | "day">("month");
   const [events, setEvents] = useState<CalendarEvent[]>([]),
     [trash, setTrash] = useState<CalendarEvent[]>([]);
   const [proposals, setProposals] = useState<CalendarProposal[]>([]),
@@ -68,8 +68,11 @@ export default function Calendar() {
     generation = useRef(0),
     historyGeneration = useRef(0);
   const month = day.slice(0, 7) + "-01",
-    rangeStart = view === "month" ? month : day;
-  const rangeEnd = view === "month" ? shiftMonth(month, 1) : shiftDay(day, 1);
+    weekOffset = (new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7,
+    rangeStart = view === "month" ? month : view === "week" ? shiftDay(day, -weekOffset) : day;
+  const step = view === "week" ? 7 : 1;
+  const dates = Array.from({ length: step }, (_, i) => shiftDay(rangeStart, i));
+  const rangeEnd = view === "month" ? shiftMonth(month, 1) : shiftDay(rangeStart, step);
   const refresh = useCallback(
     async (quiet = false) => {
       const current = ++generation.current;
@@ -266,6 +269,7 @@ export default function Calendar() {
   const title =
     view === "day"
       ? dayLabel(day)
+      : view === "week" ? `${dayLabel(rangeStart)} – ${dayLabel(shiftDay(rangeStart, 6))}`
       : new Intl.DateTimeFormat("it-IT", {
           timeZone: "Europe/Rome",
           month: "long",
@@ -362,6 +366,12 @@ export default function Calendar() {
                 Mese
               </button>
               <button
+                className={view === "week" ? "active" : ""}
+                disabled={busy} onClick={() => setView("week")}
+              >
+                Settimana
+              </button>
+              <button
                 className={view === "day" ? "active" : ""}
                 disabled={busy} onClick={() => setView("day")}
               >
@@ -401,7 +411,7 @@ export default function Calendar() {
               disabled={busy} aria-label="Periodo precedente"
               onClick={() =>
                 setDay(
-                  view === "month" ? shiftMonth(day, -1) : shiftDay(day, -1),
+                  view === "month" ? shiftMonth(day, -1) : shiftDay(day, -step),
                 )
               }
             >
@@ -411,7 +421,7 @@ export default function Calendar() {
             <button
               disabled={busy} aria-label="Periodo successivo"
               onClick={() =>
-                setDay(view === "month" ? shiftMonth(day, 1) : shiftDay(day, 1))
+                setDay(view === "month" ? shiftMonth(day, 1) : shiftDay(day, step))
               }
             >
               <ChevronRight size={18} />
@@ -470,67 +480,90 @@ export default function Calendar() {
             </div>
           ) : (
             <>
-              <div className="calendar-all-day">
-                <strong>Tutto il giorno</strong>
-                {daily
-                  .filter((e) => e.all_day)
-                  .map((e) => (
-                    <button
-                      className="calendar-event"
-                      key={e.id}
-                      disabled={busy}
-                      onClick={() => void select(e)}
-                    >
-                      {e.title}
-                    </button>
-                  ))}
-                {!daily.some((e) => e.all_day) && <span>Nessun impegno</span>}
-              </div>
-              <div className="calendar-timeline-scroll">
-                <div className="calendar-timeline">
-                  {Array.from({ length: 24 }, (_, hour) => (
-                    <div
-                      className="calendar-hour"
-                      key={hour}
-                      style={{ top: hour * 60 }}
-                    >
-                      <span>{String(hour).padStart(2, "0")}:00</span>
-                      <button
-                        aria-label={"Aggiungi impegno alle " + hour}
-                        disabled={busy}
-                        onClick={() => newEvent(day, hour)}
-                      />
+              <div className="calendar-timeline-scroll" key={view}>
+                <div style={{
+                  display: "grid", gap: "0 5px",
+                  gridTemplateColumns: `56px repeat(${step}, minmax(112px, 1fr))`,
+                  minWidth: 56 + step * 117,
+                }}>
+                  <div style={{ position: "sticky", top: 0, left: 0, zIndex: 4,
+                    background: "var(--v2-panel)", fontSize: 11, paddingTop: 10 }}>
+                    Ora<br />Tutto il giorno
+                  </div>
+                  {dates.map((date, index) => (
+                    <div key={date} style={{ position: "sticky", top: 0, zIndex: 2,
+                      background: "var(--v2-panel)", minWidth: 0 }}>
+                      <button disabled={busy} title={dayLabel(date)}
+                        onClick={() => { setDay(date); setView("day"); }}
+                        style={{ width: "100%", padding: "10px 0", border: 0,
+                          cursor: "pointer", color: "white", fontWeight: 700,
+                          background: index % 2 ? "#995811" : "#236497",
+                          boxShadow: date === day ? "inset 0 -4px #78dfbf" : undefined }}>
+                        {new Intl.DateTimeFormat("it-IT", {
+                          weekday: step === 1 ? "long" : "short", day: "numeric",
+                          month: "short", timeZone: "UTC",
+                        }).format(new Date(date + "T12:00:00Z"))}
+                      </button>
+                      <div style={{ maxHeight: 120, overflow: "auto" }}>
+                        {eventsOnDay(events, date).filter(e => e.all_day).map(e => (
+                          <button key={e.id} className="calendar-event" disabled={busy}
+                            title={e.title} onClick={() => void select(e)}>
+                            {e.title}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   ))}
-                  <div className="calendar-timed-events">
-                    {layoutDay(events, day).map((item) => (
-                      <button
-                        key={item.event.id}
-                        className="calendar-timed-event"
-                        disabled={busy}
-                        style={{
-                          top: item.start,
-                          height: Math.max(24, item.end - item.start),
-                          left: `${(item.lane / item.lanes) * 100}%`,
-                          width: `calc(${100 / item.lanes}% - 4px)`,
-                        }}
-                        onClick={() => void select(item.event)}
-                        title={
-                          item.event.title +
-                          " · " +
-                          clock(item.event.start) +
-                          "–" +
-                          clock(item.event.end)
-                        }
-                      >
-                        <strong>{item.event.title}</strong>
-                        <span>
-                          {clock(item.event.start)}–{clock(item.event.end)}
-                        </span>
-                        {item.lanes > 1 && <small>Sovrapposto</small>}
-                      </button>
+                  <div style={{ position: "sticky", left: 0, zIndex: 1,
+                    background: "var(--v2-panel)", fontSize: 12 }}>
+                    {Array.from({ length: 24 }, (_, hour) => (
+                      <div key={hour} style={{ height: 60 }}>
+                        {String(hour).padStart(2, "0")}:00
+                      </div>
                     ))}
                   </div>
+                  {dates.map(date => (
+                    <div key={date} className="calendar-timeline"
+                      style={{ borderInline: "1px solid var(--v2-border)" }}>
+                      {Array.from({ length: 24 }, (_, hour) => (
+                        <div className="calendar-hour" key={hour}
+                          style={{ top: hour * 60, borderTopStyle: "dashed" }}>
+                          <button disabled={busy}
+                            aria-label={`Aggiungi impegno alle ${hour} · ${dayLabel(date)}`}
+                            onClick={() => { setDay(date); newEvent(date, hour); }} />
+                        </div>
+                      ))}
+                      <div className="calendar-timed-events" style={{ left: 2, right: 0 }}>
+                        {layoutDay(events, date).map((item) => (
+                            <button
+                              key={item.event.id}
+                              className="calendar-timed-event"
+                              disabled={busy}
+                              style={{
+                                top: item.start,
+                                height: Math.max(24, item.end - item.start),
+                                left: `${(item.lane / item.lanes) * 100}%`,
+                                width: `calc(${100 / item.lanes}% - 4px)`,
+                              }}
+                              onClick={() => void select(item.event)}
+                              title={
+                                item.event.title +
+                                " · " +
+                                clock(item.event.start) +
+                                "–" +
+                                clock(item.event.end)
+                              }
+                            >
+                              <strong>{item.event.title}</strong>
+                              <span>
+                                {clock(item.event.start)}–{clock(item.event.end)}
+                              </span>
+                              {item.lanes > 1 && <small>Sovrapposto</small>}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
               <p className="panel-note">
