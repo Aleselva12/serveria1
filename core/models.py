@@ -7,6 +7,7 @@ from pathlib import Path
 
 from langchain_ollama import ChatOllama
 
+from core import native_gpu
 from core.generation_policy import model_timeout, output_tokens, run_timeout
 from core.infra.ollama_transport import DEFAULT_BASE_URL as DEFAULT_BASE_URL
 from core.infra.ollama_transport import get_ollama_base_url, urlopen
@@ -58,17 +59,29 @@ class ConfiguredChatOllama(ChatOllama):
 
 
     def _create_chat_stream(self, messages, stop=None, **kwargs):
+        if not self.remote_machine_id and self.model==native_gpu.NAME:
+            response=native_gpu.chat(self._chat_params(messages,stop=stop,**kwargs))
+            self._observe_reply(response)
+            yield preserve_tool_argument_types(response)
+            return
         if self.remote_machine_id:
             from core.agent_models import chat_on_worker
             response = chat_on_worker(self.remote_machine_id, self.model, self._chat_params(messages, stop=stop, **kwargs))
             self._observe_reply(response)
             yield preserve_tool_argument_types(response)
             return
+        if native_gpu.SOCK:native_gpu.release()
         for response in super()._create_chat_stream(messages, stop, **kwargs):
             self._observe_reply(response)
             yield preserve_tool_argument_types(response)
 
     async def _acreate_chat_stream(self, messages, stop=None, **kwargs):
+        if not self.remote_machine_id and self.model==native_gpu.NAME:
+            import asyncio
+            response=await asyncio.to_thread(native_gpu.chat,self._chat_params(messages,stop=stop,**kwargs))
+            self._observe_reply(response)
+            yield preserve_tool_argument_types(response)
+            return
         if self.remote_machine_id:
             import asyncio
 
@@ -77,6 +90,9 @@ class ConfiguredChatOllama(ChatOllama):
             self._observe_reply(response)
             yield preserve_tool_argument_types(response)
             return
+        if native_gpu.SOCK:
+            import asyncio
+            await asyncio.to_thread(native_gpu.release)
         async for response in super()._acreate_chat_stream(messages, stop, **kwargs):
             self._observe_reply(response)
             yield preserve_tool_argument_types(response)
@@ -189,7 +205,7 @@ def list_ollama_models() -> list[dict]:
         }
         for item in payload.get("models", [])
         if item.get("name")
-    ]
+    ] + native_gpu.extra()
 
 
 def get_model_name(role: str = "default") -> str:
@@ -232,7 +248,7 @@ def _default_selection(role):
         return runtime_model, 'global_selection'
     if role == "shadow_router":
         configured = os.getenv("CORA_MODEL_SHADOW_ROUTER", "").strip()
-        return (configured or "qwen3:4b"), ("role_environment" if configured else "default")
+        return (configured or "qwen3:8b"), ("role_environment" if configured else "default")
     configured = os.getenv(ROLE_MODEL_ENV.get(role, ''), '').strip()
     if configured:
         return configured, 'role_environment'
@@ -257,6 +273,9 @@ def get_chat_model(
     resolved = resolve_model(role)
     model = resolved['model']
     remote_id = resolved['machine_id'] if resolved['machine_id'] != 'local' else None
+    if not remote_id:
+        from core.model_garage import restore_if_archived
+        restore_if_archived(model)
     from core.model_profiles import profile_for
     capabilities = kwargs.pop('model_profile', None) or profile_for(resolved)
     if capabilities.get('configuration_id') != resolved['configuration_id']:
@@ -310,7 +329,7 @@ def performance_configuration(target: str = "supervisor") -> dict:
         'configuration_id': resolved['configuration_id'],
         'model_selection_source': resolved['source'],
         "inference_machine": machine_id,
-        "inference_transport": "local-ollama" if machine_id == 'local' else 'worker-chat',
+        "inference_transport": "llama.cpp" if resolved['model']==native_gpu.NAME and machine_id=='local' else "local-ollama" if machine_id == 'local' else 'worker-chat',
 
         "profile": os.getenv("CORA_PERFORMANCE_PROFILE", "default"),
         "target": target,

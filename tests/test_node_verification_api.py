@@ -122,7 +122,7 @@ class AutoVerificationTests(unittest.TestCase):
                 patch("core.verify.project_checks._environment", return_value=environment),
                 patch.object(service, "_installed_release", return_value=release),
                 patch.object(service, "_connection", return_value=conn),
-                patch.object(service, "_latest", return_value=previous))
+                patch.object(service, "_latest_manual", return_value=previous))
 
     def _run(self, conn, **kwargs):
         from contextlib import ExitStack

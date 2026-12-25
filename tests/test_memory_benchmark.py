@@ -163,7 +163,9 @@ class MemoryBenchmark(unittest.TestCase):
                 memory_library.save_card(memory_library.CardCreate(scope=scope, slug="r"+str(i), title=title,
                     description="Fixture", content=f"Record numero {i}", state="approved", kind="note"))
             for count, expected in [(0,3),(1,4),(2,5),(3,7)]:
-                run = Run("test")
+                # This benchmark uses a standalone scope. An unknown conversation
+                # must never inherit the scope supplied by the environment.
+                run = Run(thread_id="")
                 run.timings["configuration"] = {"inference_machine":"local","model":"test","context_tokens":16384}
                 token = current_run.set(run)
                 data = {"devices":[{"freeMiB":12000,"totalMiB":24576}]*count,"ramPercent":30,
@@ -172,9 +174,14 @@ class MemoryBenchmark(unittest.TestCase):
                     with (patch.dict(os.environ,CORA_MEMORY_SCOPE=scope,CORA_ADAPTIVE_MEMORY="1"),
                           patch("core.domain.embeddings.embed_text",return_value=(None,None)),
                           patch("core.server_samples.latest",return_value=data)):
+                        self.assertIn(scope, context_memory.scopes())
                         results = context_memory.search("Porto prova", limit=10)
                         self.assertEqual(len(results),expected)
                         self.assertTrue(all(r["title"]=="Porto prova" for r in results))
+                        run.thread_id = str(uuid4())
+                        self.assertNotIn(scope, context_memory.scopes())
+                        self.assertFalse(any(r["scope"] == scope for r in
+                                             context_memory.search("Porto prova", limit=10)))
                 finally:
                     current_run.reset(token)
         finally:

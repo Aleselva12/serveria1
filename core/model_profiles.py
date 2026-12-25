@@ -38,7 +38,9 @@ def parse_profile(info, resolved):
 
 
 def profile_for(resolved, *, refresh=False):
+    from core import native_gpu
     from core.infra.ollama_transport import get_ollama_base_url, urlopen
+    if resolved['machine_id']=='local' and resolved['model']==native_gpu.NAME:return dict(parse_profile(native_gpu.INFO,resolved),transport='buffered')
     key = (resolved['machine_id'], resolved['model'], get_ollama_base_url())
     with _lock:
         cached = _cache.get(key)

@@ -72,7 +72,7 @@ def semantic(text):
 
 def memory_opt_out(text):
     clean = " ".join(re.findall(r"\w+", text.casefold()))
-    return bool(re.search(r"\b(?:non usare|ignora|senza|non consultare) (?:la )?memoria\b", clean))
+    return bool(re.search(r"\b(?:non usare|ignora|senza|non consultare|non utilizzare) (?:la |le |i |il )?(?:mia |mie |miei |mio )?(?:memoria|memorie|ricordi|profilo)\b", clean))
 
 
 def enrich(text, selected):
@@ -93,7 +93,7 @@ def enrich(text, selected):
         return [p for p in selected if p.id != "memory"], "hardware"
     if "memory" in ids:
         return selected, "explicit"
-    if re.search(r"\b(?:ricordi|avevamo|abbiamo deciso|ultima conversazione|ultima chat|"
+    if re.search(r"\b(?:ricordi|dove eravamo rimasti|riprendiamo da dove|a che punto eravamo|avevamo|abbiamo deciso|ultima conversazione|ultima chat|"
                  r"la volta scorsa|(?:prezzo|sconto|condizioni|data).{0,55}(?:concordat\w+|pattuit\w+|di questo cliente))\b", clean):
         label, mode = "memory", "pattern"
     elif len(ids) >= 3:

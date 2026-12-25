@@ -64,11 +64,11 @@ def _machines(usage: dict) -> list[dict]:
     try:
         local = [_model_row("local", m["name"], m["size"], usage, running=m["running"]) for m in list_ollama_models()]
         import psutil
-        machines.append({"id": "local", "name": "Server Cora (Ollama locale)", "kind": "server",
+        machines.append({"id": "local", "name": "Server Cora (Ollama e llama.cpp)", "kind": "server",
                          "enabled": True, "reachable": True, "models": local,
                          "memory_bytes": psutil.virtual_memory().total})
     except Exception:
-        machines.append({"id": "local", "name": "Server Cora (Ollama locale)", "kind": "server",
+        machines.append({"id": "local", "name": "Server Cora (Ollama e llama.cpp)", "kind": "server",
                          "enabled": True, "reachable": False, "models": [],
                          "detail": "Ollama del server non raggiungibile."})
     for machine in _read():
@@ -143,7 +143,7 @@ def start_trial(request: TrialRequest):
     from core.models import list_ollama_models
     from core.runtime import checkpoint, runtime
     if request.machine_id == "local":
-        name = "Server Cora (Ollama locale)"
+        name = "Server Cora (Ollama e llama.cpp)"
         if request.model not in {m["name"] for m in list_ollama_models()}:
             raise HTTPException(422, "Modello non installato nell'Ollama del server.")
     else:
@@ -212,12 +212,16 @@ class DownloadRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     machine_id: str = Field(min_length=1, max_length=100)
     model: str = Field(min_length=1, max_length=200)
+    size: int | None = Field(default=None,gt=0,le=800*1024**3)
 
 
 @router.post("/downloads", status_code=202)
 def start_download(request: DownloadRequest):
     from core.model_downloads import start
     try:
+        from core.model_garage import SOCKET, enqueue
+        if SOCKET and request.machine_id=="local":
+            return enqueue("download",request.model,request.size)
         return start(request.machine_id, request.model)
     except ValueError as error:
         raise HTTPException(409, str(error)) from error
@@ -270,3 +274,23 @@ def whisper_activate(body: WhisperChoice):
     finally:
         runtime.slot.release()
     return {"active": row, "note": "Attivo dalla prossima trascrizione; nessun riavvio necessario."}
+
+
+class GarageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: str = Field(max_length=30)
+    model: str = Field(default="",max_length=200)
+    size: int | None = Field(default=None,gt=0,le=800*1024**3)
+    confirm: bool = False
+
+@router.get("/garage")
+def garage():
+    from core.model_garage import snapshot
+    return snapshot()
+
+@router.post("/garage",status_code=202)
+def garage_action(body: GarageRequest):
+    from core.model_garage import enqueue
+    try:return enqueue(body.action,body.model,body.size,body.confirm)
+    except ValueError as e:raise HTTPException(409,str(e)) from e
+    except OSError as e:raise HTTPException(503,"Garage non raggiungibile") from e

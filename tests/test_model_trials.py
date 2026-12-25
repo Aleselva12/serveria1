@@ -98,6 +98,23 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(json.loads(self.file.read_text())[-1]["status"], "failed")
 
 
+    def test_required_reasoning(self):
+        fake=FakeModel()
+        result=mt.run_trial("local","q","test",chat=fake,declared=lambda *_:dict(capabilities=["tools","thinking"],thinking_values=[True]))
+        self.assertEqual(result["status"],"completed")
+        self.assertTrue(all(x["think"] is True and x["options"]["num_predict"]>=1536 for x in fake.payloads))
+
+    def test_length_is_inconclusive(self):
+        limits=[]
+        def short(_,p):
+            limits.append(p["options"]["num_predict"])
+            return dict(done_reason="length")
+        result=mt.run_trial("local","q","test",chat=short,declared=lambda *_:{})
+        self.assertEqual(result["status"],"failed")
+        self.assertIn("inconclusiva",result["error"])
+        self.assertEqual(limits,[160,512])
+        self.assertFalse(result["results"])
+
 class HubWarningTests(unittest.TestCase):
     def test_warnings(self):
         from core.api.models_hub_api import _warnings

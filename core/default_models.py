@@ -10,18 +10,18 @@ from core.models import list_ollama_models
 
 MODEL_PACKS = {
     "base": (
-        {"name": "qwen3:0.6b", "role": "Controlli leggeri / larva"},
-        {"name": "qwen3:4b", "role": "Router specializzato shadow"},
-        {"name": "qwen3:8b", "role": "Orchestratore principale leggero"},
-        {"name": "nomic-embed-text:latest", "role": "Embedding e retrieval"},
+        {"name": "qwen3:30b", "role": "Supervisore"},
+        {"name": "qwen3.5:4b", "role": "Lettura documenti e ricerca"},
+        {"name": "qwen3:8b", "role": "Smistamento e posta"},
+        {"name": "bge-m3:latest", "role": "Embedding e retrieval"},
     ),
     "now": (
-        {"name": "qwen2.5-coder:7b", "role": "Codice e supporto al Programmatore"},
-        {"name": "gemma3:4b", "role": "Visione e comprensione immagini/documenti"},
+        {"name": "gemma4:26b", "role": "Codice e supporto al Programmatore"},
+        {"name": "qwen4:35b-a3b", "role": "Visione e comprensione immagini/documenti"},
         {"name": "deepseek-r1:8b", "role": "Reasoning alternativo / verifica"},
     ),
     "future": (
-        {"name": "qwen3-coder:30b", "role": "Programmatore agentico futuro / repository grandi"},
+        {"name": "qwen3-coder:30b-a3b-q4_K_M", "role": "Programmatore agentico futuro / repository grandi"},
         {"name": "gemma3:12b", "role": "Visione più forte e documenti multimodali"},
         {"name": "deepseek-r1:14b", "role": "Reasoning futuro più capace"},
     ),

@@ -5,6 +5,7 @@ export type TrialResult = { status: "pass" | "fail" | "unsupported"; detail: str
 export type Trial = {
   id: string; status: "running" | "completed" | "failed"; started_at: string; finished_at?: string;
   results: Record<string, TrialResult>; error?: string;
+  gpu?: { verified: boolean; name: string; mib: number; busy: number } | null;
   metrics: { generation_tps?: number | null; prompt_tps?: number | null; load_s?: number | null; total_s?: number | null };
 };
 export type Declared = { capabilities?: string[] | null; context_max?: number | null };
@@ -57,7 +58,19 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 60000):
   return data as T;
 }
 
+type GarageJob = {id:string;model:string;action:string;status:string;created:number;finished?:number;detail?:string};
+export type GarageState = {
+  online:boolean;free:number|null;used:number|null;error?:string;reserve:number;budget:number;
+  models:{model:string;digest:string;size:number;verified:number}[];queue:GarageJob[];history:GarageJob[];
+  loans?:Record<string,{until:number}>;partials?:{days:number;size:number}[];
+  night:boolean;auto:boolean;protected:string[];pinned:string[];rejected:string[];temporary:Record<string,{at:number}>;
+  download?:Download;progress:{done?:number;total?:number};
+};
 export const modelsHubApi = {
+  garage() { return call<GarageState>("/api/v1/models/garage",{},12000); },
+  manage(action:string,model:string,size:number|null=null,confirm=false) {
+    return call<{ok:boolean}>("/api/v1/models/garage",{method:"POST",body:JSON.stringify({action,model,size,confirm})});
+  },
   async hub() {
     const data = await call<Hub>("/api/v1/models/hub");
     if (!data || !Array.isArray(data.roles) || !Array.isArray(data.machines)) throw Error("Risposta dell'hub modelli non valida.");
@@ -72,8 +85,8 @@ export const modelsHubApi = {
   },
   hfDetails(repo: string) { return call<HfDetails>("/api/v1/models/catalog/hf/" + repo.split("/").map(encodeURIComponent).join("/"), {}, 45000); },
   ollamaTags(name: string) { return call<{ tags: { model: string; size_bytes: number | null }[] }>("/api/v1/models/catalog/ollama/" + encodeURIComponent(name) + "/tags", {}, 45000); },
-  startDownload(machineId: string, model: string) {
-    return call<Download>("/api/v1/models/downloads", { method: "POST", body: JSON.stringify({ machine_id: machineId, model }) }, 15000);
+  startDownload(machineId: string, model: string, size:number|null=null) {
+    return call<Download|{ok:boolean}>("/api/v1/models/downloads", { method: "POST", body: JSON.stringify({ machine_id: machineId, model, size }) }, 15000);
   },
   downloads() { return call<{ downloads: Download[] }>("/api/v1/models/downloads", {}, 10000); },
   whisper() { return call<WhisperStatus>("/api/v1/models/whisper", {}, 20000); },

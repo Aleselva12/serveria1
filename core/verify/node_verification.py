@@ -44,6 +44,14 @@ def _latest(conn):
     return row["snapshot"] if row else None
 
 
+def _latest_manual(conn):
+    # Jobs predating trigger were manual. Empty targets intentionally reset both choices.
+    row = conn.execute("""SELECT snapshot FROM node_verification_runs
+        WHERE COALESCE(snapshot->>'trigger','manual')='manual'
+        ORDER BY created_at DESC, id DESC LIMIT 1""").fetchone()
+    return row['snapshot'] if row else None
+
+
 def _save(conn, job):
     from psycopg.types.json import Jsonb
     conn.execute("UPDATE node_verification_runs SET snapshot=%s WHERE id=%s", (Jsonb(job), job["id"]))
@@ -73,8 +81,8 @@ def _run(conn, job, settings):
             with conn.transaction():
                 conn.execute("""INSERT INTO project_health_results
                     (check_id,status,detail,source,environment,commit_sha,duration_ms,observed_at)
-                    VALUES (%s,%s,%s,'manual',%s,%s,%s,%s)""",
-                    (row["id"], row["status"], row.get("detail", "")[:240], row["environment"],
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+                    (row["id"], row["status"], row.get("detail", "")[:240], job.get("trigger") or "manual", row["environment"],
                      row["commit"] or "", row["durationMs"], row["at"]))
                 _save(conn, next_job)
             job.update(next_job)
@@ -194,7 +202,7 @@ _AUTO_THREAD = None
 
 
 def auto_verify_release():
-    """Start the suite unless this release already has a run. Returns the reason."""
+    """Start the suite unless this release already has a completed run. Returns the reason."""
     if os.getenv("CORA_AUTO_VERIFY", "1").strip() == "0":
         return "disabled"
     from core.verify.project_checks import _environment
@@ -202,9 +210,9 @@ def auto_verify_release():
     if _environment() != "debian-api" or not release:
         return "not_installed_release"
     with _connection() as conn:
-        if conn.execute("SELECT 1 FROM node_verification_runs WHERE snapshot->>'release'=%s LIMIT 1", (release,)).fetchone():
+        if conn.execute("SELECT 1 FROM node_verification_runs WHERE snapshot->>'release'=%s AND snapshot->>'status'='completed' LIMIT 1", (release,)).fetchone():
             return "already_verified"
-        previous = _latest(conn) or {}
+        previous = _latest_manual(conn) or {}
     # Reuse the owner's last machine choice; an unregistered machine falls back to none.
     targets = {k: v for k, v in (previous.get("targets") or {}).items() if k in Launch.model_fields and v}
     for body in (Launch(**targets), Launch()) if targets else (Launch(),):
@@ -287,7 +295,7 @@ def nightly_verify(now=None):
         if conn.execute("""SELECT 1 FROM node_verification_runs WHERE snapshot->>'trigger'='nightly'
                 AND created_at >= %s LIMIT 1""", (window_start,)).fetchone():
             return "already_ran"
-        previous = _latest(conn) or {}
+        previous = _latest_manual(conn) or {}
     targets, checks = nightly_plan(previous.get("targets") or {}, list(verify_nodes.available_checks()))
     try:
         _launch(Launch(**targets), "nightly", checks)
