@@ -1,5 +1,8 @@
 name: Merge verified Dependabot updates
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dependabot-merge.yml', 'deploy/dependabot_merge.py']
   workflow_run:
     workflows: ["Verify backend and frontend", "Frontend CPU compatibility"]
     types: [completed]
