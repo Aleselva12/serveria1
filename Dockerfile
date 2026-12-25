@@ -15,7 +15,10 @@ FROM python-runtime AS api
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements-deploy.lock ./
+# GHSA-rr9w-vmjp-9cg9. Exclude unused ImageMath in the installation layer.
 RUN pip install --no-cache-dir --require-hashes -r requirements-deploy.lock \
+    && python -c "from pathlib import Path; from PIL import _imagingmath; Path(_imagingmath.__file__).unlink()" \
+    && python -c "import importlib.util as u; from PIL import Image; assert u.find_spec('PIL._imagingmath') is None; assert Image.new('RGB',(2,2)).resize((1,1)).size == (1,1)" \
     && pip uninstall --yes pip
 COPY . .
 ARG CORA_GIT_COMMIT=

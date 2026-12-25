@@ -147,6 +147,31 @@ def apply_server(data: ApplyServerRequest):
         raise HTTPException(503, "Updater Debian non raggiungibile. Controlla il servizio host.") from exc
 
 
+class ReviewedSource(BaseModel):
+    digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    paths: list[str] = Field(min_length=1, max_length=200)
+
+
+def _source_request(method, data=None):
+    if desktop():
+        raise HTTPException(409, "Questa operazione richiede Debian.")
+    from programmer_agent import releases
+    try:
+        return releases.request(method, "/host/source-review", data, timeout=180)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(409, "Verifica l'updater e rigenera l'anteprima prima di riprovare.") from exc
+
+
+@router.get("/server/source-review")
+def review_active_source():
+    return _source_request("GET")
+
+
+@router.post("/server/source-review")
+def publish_active_source(data: ReviewedSource):
+    return _source_request("POST", data.model_dump())
+
+
 @router.post("/server/publish", status_code=202)
 def publish_server(data: ApplyServerRequest):
     """Push a verified server release to its own GitHub branch (no force, never main)."""

@@ -39,6 +39,9 @@ def handler(engine, token, apps=None):
                         from updater.components import inspect as components
                         return self.reply(200,components(engine))
                     if parts==['host','github']: return self.reply(200,engine.github_status())
+                    if parts==['host','source-review']:
+                        from updater.publication import review
+                        return self.reply(200,review(engine)[0])
                     if len(parts)==3 and parts[:2]==['host','dependencies']:
                         return self.reply(200,engine.dependency_versions(parts[2] if parts[2]!='installed' else ''))
                     if parts==['host','dependency-topics']:
@@ -52,6 +55,12 @@ def handler(engine, token, apps=None):
                     if not 0<length<=20000: raise ValueError('Richiesta troppo grande o vuota.')
                     data=json.loads(self.rfile.read(length))
                     if not isinstance(data,dict): raise ValueError('Richiesta non valida.')
+                    if parts==['host','source-review'] and set(data)=={'digest','paths'}:
+                        from updater.engine import BUSY
+                        from updater.publication import publish
+                        if any(j['status'] in BUSY | {'recovery_required'} for j in engine.list_jobs()):
+                            raise ValueError("Updater occupato")
+                        return self.reply(200,publish(engine,data["digest"],data["paths"]))
                     if parts==['host','maintenance'] and set(data)=={'commit','digest'} and apps is not None:
                         from updater.maintenance import submit
                         return self.reply(202,submit(engine,apps,data['commit'],data['digest']))

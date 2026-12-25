@@ -3,6 +3,68 @@ import { useEffect, useRef, useState } from "react";
 import { apiBaseUrl } from "../services/api";
 import { authenticatedFetch } from "../services/transport";
 
+type SourceReview = {
+  active: string; upstream: string; digest: string;
+  files: {path:string; status:string; diff:string}[];
+  excluded: {path:string; reason:string}[];
+};
+
+function SourcePublisher({enabled, revision}: {enabled:boolean; revision:string}) {
+  const [preview,setPreview] = useState<SourceReview | null>(null);
+  const [paths,setPaths] = useState<string[]>([]);
+  const [link,setLink] = useState("");
+  const [error,setError] = useState("");
+  const [loading,setLoading] = useState(false);
+  const disabled = !enabled || loading;
+  async function request(send:boolean) {
+    if (disabled) return;
+    if (send && (!preview || !paths.length || !window.confirm(
+      "Confermi di aver verificato le differenze dei " + paths.length + " file selezionati? Saranno pubblici su GitHub in un ramo separato."
+    ))) return;
+    setLoading(true); setError(""); setLink("");
+    try {
+      const response = await authenticatedFetch(apiBaseUrl + "/api/v1/system/update/server/source-review", send ? {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({digest:preview?.digest,paths})
+      } : {cache:"no-store"});
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (send) {
+        if (!result.compare_url?.startsWith("https://github.com/")) throw new Error();
+        setLink(result.compare_url); setPreview(null);
+      } else {
+        if (result.upstream !== revision || !Array.isArray(result.files)) throw new Error();
+        setPreview(result);
+      }
+    } catch {
+      setPreview(null);
+      setError("Operazione non confermata. Controlla GitHub e aggiorna l’anteprima prima di riprovare.");
+    } finally {setPaths([]); setLoading(false);}
+  }
+  return <div>
+    <h3>Codice della versione attiva</h3>
+    <p>Confronta il commit installato con GitHub, anche se lo ha preparato un altro assistente.
+      I file locali fuori dal commit e la cronologia privata restano sul server.</p>
+    <button className="file-tool" disabled={disabled} onClick={()=>void request(false)}>Controlla i file da pubblicare</button>
+    {loading && <p role="status">Verifica in corso…</p>}
+    {error && <p role="alert">{error}</p>}
+    {link && <p role="status">Ramo verificato. <a href={link} target="_blank" rel="noopener noreferrer">Apri PR su GitHub</a></p>}
+    {preview && <div>
+      <p>Versione {preview.active.slice(0,8)} · {preview.files.length} file selezionabili · {preview.excluded.length} esclusi</p>
+      {preview.excluded.map(f=><p key={f.path}><code>{f.path}</code> · {f.reason}</p>)}
+      {preview.files.length > 0 && <p>Apri le differenze e seleziona solo codice pubblico. Il filtro può non riconoscere tutte le personalizzazioni.</p>}
+      {preview.files.map(f=><details key={f.path}>
+        <summary>{paths.includes(f.path) ? "✓ " : ""}{f.status === "D" ? "Elimina" : f.status === "A" ? "Aggiungi" : "Modifica"} · {f.path}</summary>
+        <pre style={{maxHeight:320, overflow:"auto", whiteSpace:"pre-wrap", overflowWrap:"anywhere"}}>{f.diff}</pre>
+        <label><input type="checkbox" disabled={disabled} checked={paths.includes(f.path)}
+          onChange={e=>setPaths(e.target.checked ? [...paths,f.path] : paths.filter(p=>p!==f.path))}/> Ho verificato il file, includilo</label>
+      </details>)}
+      {preview.files.length > 0 && <button className="file-tool" disabled={disabled || !paths.length}
+        onClick={()=>void request(true)}>Pubblica selezione ({paths.length})</button>}
+    </div>}
+  </div>;
+}
+
 type UpdateJob = {
   id: string; kind: string; status: string; phase?: string; commit?: string;
   base_commit?: string; error?: string; error_stage?: string; error_detail?: string;
@@ -411,6 +473,9 @@ export default function SystemUpdate({ standalone = false }: { standalone?: bool
         </section>
         {state.available !== false && <section className="update-section" aria-label="Invia modifiche a GitHub">
           <h2>Invia modifiche a GitHub</h2>
+          {github?.configured && github.github_commit && <SourcePublisher key={github.github_commit + github.active_commit}
+            enabled={canAct} revision={github.github_commit}/>}
+          <h3>Rilasci del Programmatore</h3>
           {connected === true && lastPublish && working(lastPublish) && <p role="status">Invio a GitHub in corso…</p>}
           {connected === true && lastPublish?.status === "failed" && <p role="alert" style={{color:"var(--update-error, #b42318)"}}>
             Ultimo invio non riuscito: {lastPublish.error || "controlla il log del servizio updater."}
@@ -424,7 +489,7 @@ export default function SystemUpdate({ standalone = false }: { standalone?: bool
            !github ? <p>Controllo GitHub in corso…</p> :
            !pending.length ? <p role="status">
              {github.state === "ahead" || github.state === "diverged"
-               ? "Il server ha commit non su GitHub ma nessun rilascio verificato da inviare: preparali dal Programmatore."
+               ? "Nessun rilascio del Programmatore in attesa. Controlla i file della versione attiva qui sopra."
                : "Nessuna modifica del server da inviare: tutto è già su GitHub."}
            </p> :
            pending.map(item => <div key={item.release_id} className="settings-row">
