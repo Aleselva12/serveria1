@@ -11,8 +11,10 @@ const require=createRequire(import.meta.url);
 const external=n=>JSON.stringify(pathToFileURL(require.resolve(n)).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let calls=[],policy='auto',unknownEffects=[],history=[],reviewCalls=[],telemetry=null,failPaths=[],domainPages=null,diagnosticGate=null;
+let readPlan=null;
 globalThis.__panelRequest=async(path,init={})=>{
  calls.push(path);
+ if(path==='/runtime/read-plan')return readPlan;
  if(failPaths.some(prefix=>path.startsWith(prefix)))throw Error('Endpoint unavailable: '+path);
  if(path.startsWith('/runtime/runs?'))return history;
  if(path.startsWith('/runtime/operations?'))return unknownEffects;
@@ -33,6 +35,22 @@ let s=await readFile(new URL('../src/components/RuntimePanel.tsx',import.meta.ur
 let c=ts.transpileModule(s,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText.replace(/from "react\/jsx-runtime"/g,'from '+external('react/jsx-runtime')).replace(/from "react"/g,'from '+external('react')).replace('import { runtimeRequest } from "../services/runtimeApi";','const runtimeRequest=globalThis.__panelRequest;');
 c=c.replace(/from ['"]\.\/ActivityExplorer['"]/g,'from '+JSON.stringify(explorerUrl));
 const Panel=(await import('data:text/javascript;base64,'+Buffer.from(c).toString('base64'))).default;
+test('reading plan is loaded on demand, with literal sources and no execution of document markup',async()=>{
+ let r;
+ try {
+  readPlan={id:'fixture',objective:'Scadenza',phase:'done',draft:'Aprile',path:'notes.txt',
+    agents:{research:'local',structure:'local'},sources:[{number:1,text:'<script>test</script>'}]};
+  calls=[];
+  await act(async()=>{r=create(React.createElement(Panel));});
+  assert.ok(!calls.includes('/runtime/read-plan'));
+  const details=r.root.findAllByType('details').find(d=>d.findAllByType('summary').some(s=>s.children.includes('Piano di lettura con fonti')));
+  await act(async()=>details.props.onToggle({currentTarget:{open:true}}));
+  assert.ok(calls.includes('/runtime/read-plan'));
+  assert.match(JSON.stringify(details.findByType('blockquote').children),/script/);
+  assert.equal(details.findAllByType('script').length,0);
+  assert.match(JSON.stringify(r.toJSON()),/Bozza pronta da verificare/);
+ } finally {readPlan=null;if(r)await act(async()=>r.unmount());}
+});
 test('polling skips hidden tabs and no longer loads agent permissions (moved to Impostazioni)',async()=>{
  const original=globalThis.setInterval,clear=globalThis.clearInterval,doc=globalThis.document;let tick,r;
  globalThis.setInterval=f=>{tick=f;return 42;};globalThis.clearInterval=()=>{};globalThis.document={hidden:false};
