@@ -49,6 +49,11 @@ def jobs_pass(run, expected, get):
         return False
     result = get(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
     jobs = result["jobs"]
+    for job in jobs:
+        if job["name"] == "security-audit":
+            passed = {s["name"] for s in job.get("steps", []) if s["conclusion"] == "success"}
+            if not {"Verify Pillow mitigation", "pip-audit (Python lock files)"} <= passed:
+                return False
     return (
         result["total_count"] == len(jobs)
         and expected <= {j["name"] for j in jobs}

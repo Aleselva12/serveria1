@@ -39,6 +39,11 @@ class MergeTests(unittest.TestCase):
             for i, path in enumerate((m.VERIFY, m.CPU))
         ]
         self.jobs = [dict(name=name, conclusion="success") for name in sorted(m.JOBS)]
+        self.audit = next(j for j in self.jobs if j["name"] == "security-audit")
+        self.audit["steps"] = [
+            dict(name=n, conclusion="success")
+            for n in ("Verify Pillow mitigation", "pip-audit (Python lock files)")
+        ]
         self.commit = {"author": self.pr["user"], "commit": {"verification": {"verified": True}}}
         self.file = dict(filename="frontend/package.json", status="modified")
         self.writes = []
@@ -80,6 +85,10 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(len(self.writes), 1)
 
     def test_incomplete_or_failed(self):
+        with patch.dict(self.audit["steps"][0], conclusion="skipped"):
+            m.main(self.request)
+        with patch.dict(self.audit, steps=[]):
+            m.main(self.request)
         for state in ("cancelled", "failure", "skipped", None):
             with patch.dict(next(j for j in self.jobs if j["name"] == "security-audit"), conclusion=state):
                 m.main(self.request)
