@@ -1,5 +1,5 @@
 # Opens update PRs when a fixed version of a dependency is published.
-# Every PR still goes through the normal CI and the owner's merge.
+# The merge workflow checks every relevant CI job before integrating an update.
 version: 2
 updates:
   - package-ecosystem: pip

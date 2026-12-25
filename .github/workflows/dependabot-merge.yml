@@ -1,0 +1,42 @@
+name: Merge verified Dependabot updates
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dependabot-merge.yml', 'deploy/dependabot_merge.py']
+  workflow_run:
+    workflows: ["Verify backend and frontend", "Frontend CPU compatibility"]
+    types: [completed]
+    branches: ['dependabot/**']
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  checks: read
+  contents: write
+  pull-requests: write
+  statuses: read
+
+concurrency:
+  group: dependabot-merge-main
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Only the trusted main revision. Never check out PR code or consume its artifacts.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c18189e442e019 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            deploy/dependabot_merge.py
+          sparse-checkout-cone-mode: false
+      - name: Verify the exact pull request and merge at most one update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I deploy/dependabot_merge.py
