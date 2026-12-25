@@ -4,6 +4,10 @@ version: 2
 updates:
   - package-ecosystem: pip
     directory: "/"
+    # Faster-Whisper 1.2.1 requires av.open(metadata_errors=...). Revisit with its next release.
+    ignore:
+      - dependency-name: "av"
+        versions: [">=19.0.0,<20.0.0"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
