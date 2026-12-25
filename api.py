@@ -25,6 +25,7 @@ from core.api.memory_api import router as memory_router
 from core.api.models_hub_api import router as models_hub_router
 from core.api.orchestration_api import router as orchestration_router
 from core.api.permissions_api import router as permissions_router
+from core.api.read_plan_api import router as read_plan_router
 from core.api.roadmap_classifier_api import router as roadmap_classifier_router
 from core.api.runtime_api import router as runtime_router
 from core.api.server_register import router as server_register_router
@@ -94,6 +95,9 @@ async def lifespan(app):
         from core.domain import memory_keeper
         cleanup.callback(memory_keeper.stop)
         memory_keeper.start()
+        from core.domain import read_plan
+        cleanup.callback(read_plan.stop)
+        read_plan.start()
         cleanup.callback(project_checks.stop)
         cleanup.callback(library_monitor.stop)
         library_monitor.start()
@@ -145,6 +149,7 @@ app.include_router(machines_router)
 app.include_router(models_hub_router)
 app.include_router(runtime_router)
 app.include_router(orchestration_router)
+app.include_router(read_plan_router)
 app.include_router(permissions_router)
 app.include_router(monitoring_router)
 app.include_router(project_checks_router)

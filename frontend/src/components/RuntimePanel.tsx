@@ -1,6 +1,70 @@
 import { useEffect, useRef, useState } from "react";
 import { runtimeRequest, type RunSnapshot, type CapabilityOperation } from "../services/runtimeApi";
 import ActivityExplorer from './ActivityExplorer';
+
+type ReadPlan = {
+  id:string; objective?:string; path?:string; phase:"research"|"structure"|"done"|"blocked";
+  agents?:Record<string,string>; error?:string; draft?:string; sha256?:string;
+  sources?:{number:number;text:string}[];
+};
+
+function ReadPlanPanel() {
+  const [open,setOpen]=useState(false);
+  const [plan,setPlan]=useState<ReadPlan|null|undefined>();
+  const [objective,setObjective]=useState("");
+  const [path,setPath]=useState("");
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [revision,setRevision]=useState(0);
+  useEffect(()=>{
+    if(!open || busy)return;
+    let active=true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh(){
+      try {
+        const row=await runtimeRequest<ReadPlan|null>("/runtime/read-plan",{cache:"no-store"});
+        if(!active)return;
+        setPlan(row);
+        if(row && !row.error && row.phase!=="done")timer=setTimeout(refresh,4000);
+      }catch(e){if(active){setPlan(undefined);setError(String(e));}}
+    }
+    void refresh();
+    return ()=>{active=false;clearTimeout(timer);};
+  },[open,busy,revision]);
+  async function submit(action?:"clear"|"retry"){
+    if(busy || (action==="clear" && !window.confirm("Rimuovere il piano e la bozza? Il documento originale resta intatto.")))return;
+    setBusy(true); setError("");
+    try {
+      await runtimeRequest("/runtime/read-plan"+(action?"/"+plan?.id+"/"+action:""),{
+        method:"POST",body:action?undefined:JSON.stringify({objective:objective.trim(),path:path.trim()})
+      });
+      setPlan(undefined);setObjective("");setPath("");setRevision(v=>v+1);
+    }catch(e){setError(String(e));}
+    finally{setBusy(false);}
+  }
+  return <details className="section-card" onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary>Piano di lettura con fonti</summary>
+    <p>Ricerca seleziona i passaggi e Struttura prepara una bozza. Il server riprende dalla fase salvata anche se chiudi questa pagina. Nessun invio o modifica del documento.</p>
+    {error && <p role="alert">{error}</p>}
+    {plan===undefined && !error && <p role="status">Attendi…</p>}
+    {plan===null && <form onSubmit={e=>{e.preventDefault();void submit();}}>
+      <label>File nella Libreria IA <input required maxLength={500} placeholder="Progetti/verbale.pdf" value={path} onChange={e=>setPath(e.target.value)}/></label>
+      <p>TXT, Markdown, PDF o DOCX con testo fino a 12.000 caratteri.</p>
+      <label>Obiettivo <textarea required maxLength={500} value={objective} placeholder="Quali scadenze sono state concordate?" onChange={e=>setObjective(e.target.value)}/></label>
+      <button disabled={busy || !path.trim() || !objective.trim()}>Avvia piano</button>
+    </form>}
+    {plan && <>
+      <h3>{plan.objective}</h3><p>{plan.path}</p>
+      <p role="status">{plan.error || ({research:"1 di 2 · Ricerca dei passaggi",structure:"2 di 2 · Preparazione della bozza",done:"Bozza pronta da verificare",blocked:"Accesso sospeso"})[plan.phase]}</p>
+      {plan.agents?.research && <p>Ricerca · {plan.agents.research}{plan.agents.structure && " · Struttura · "+plan.agents.structure}</p>}
+      {plan.draft && <p style={{whiteSpace:"pre-wrap"}}>{plan.draft}</p>}
+      {plan.sources?.map(s=><blockquote key={s.number}>Passaggio {s.number} · {s.text}</blockquote>)}
+      {plan.error && plan.phase!=="blocked" && <button disabled={busy} onClick={()=>void submit("retry")}>Riprendi</button>}
+      <button disabled={busy} onClick={()=>void submit("clear")}>Rimuovi piano</button>
+    </>}
+    <button disabled={busy} onClick={()=>{setError("");setRevision(v=>v+1);}}>Aggiorna piano</button>
+  </details>;
+}
 type Event = import('./activityEvidence').TraceEvent;
 type Diagnostics = {pending:number;dropped:number;last_error:string|null;retention_days:number;worker_alive:boolean;accepted?:number;persisted?:number;write_failures?:number};
 type CoordinatorSnapshot = { mode:string; ownership_validation:{valid:boolean;count:number;duplicate_concerns:string[]}; runtime:{accepting_runs:boolean;active_runs:number;worker_slots:number}; component_bus:{components:Record<string,{status?:string;last_decision?:string;error_type?:string;last_duration_ms?:number}>;transport:string}; event_bus:{transport:string;sequence:number;authoritative_history:boolean}; permissions:{rules:number;policies:Record<string,number>;validation:{valid:boolean}}; guarantees:Record<string,boolean>; larva?:{version:number;mode:string;status:string;issues:{severity:string;code:string}[];actions_taken:string[]} };
@@ -160,6 +224,7 @@ export default function RuntimePanel() {
   }
   const decisionEvents = technical.filter(e => typeof e.payload?.decision === 'string');
   return <div className="runtime-panel">
+    <ReadPlanPanel/>
     {error && <p role="alert">{error}</p>}
     {traceError && <p role="status">Tracce tecniche non aggiornate: {traceError}. Gli esiti persistenti sono nella sezione Run.</p>}
     <ActivityExplorer runs={explorerRuns} selected={selectedSnapshot} selectedId={selectedRun} events={[...technical,...events.filter(e=>!technical.some(t=>t.id===e.id))]} operations={operations} onSelect={id=>void inspectRun(id)} loading={detailLoading} error={[detailError, error, operations.length===100 ? "Limite di 100 operazioni raggiunto: questa vista può essere parziale." : "", diagnostics && (diagnostics.dropped>0 || (diagnostics.write_failures ?? 0)>0) ? "L’archivio diagnostico segnala perdite o errori nel processo: il percorso potrebbe essere incompleto." : ""].filter(Boolean).join(" ")} older={Boolean(olderCursor)} onOlder={()=>{changeLive(false);void loadEvents(true);}} live={live} onLive={changeLive} onRefresh={()=>{void refresh();if(selectedRun)void inspectRun(selectedRun,true);}} />
