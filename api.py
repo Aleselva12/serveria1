@@ -86,8 +86,14 @@ async def lifespan(app):
         cleanup.callback(close_pool)
         cleanup.callback(archive.stop)
         archive.start()
+        from core import model_garage
+        cleanup.callback(model_garage.stop)
+        model_garage.start()
         cleanup.callback(background_embeddings.stop)
         background_embeddings.start()
+        from core.domain import memory_keeper
+        cleanup.callback(memory_keeper.stop)
+        memory_keeper.start()
         cleanup.callback(project_checks.stop)
         cleanup.callback(library_monitor.stop)
         library_monitor.start()
@@ -204,12 +210,17 @@ def execute_chat(request: ChatRequest, run):
     thread_id = str(request.thread_id) if request.thread_id else run.thread_id
     ensure_conversation(thread_id)
     phase = time.perf_counter()
+    from core.intent_router import memory_opt_out
+    from core.prompt_context import restrict_memory
+    opt_out = memory_opt_out(message)
+    restrict_memory(run, opt_out=opt_out, manual=request.manual_tools is not None)
+    excluded = opt_out or request.manual_tools is not None
     user_message = save_message(
         conversation_id=thread_id,
         role="user",
         content=enriched_message,
         agent_id="user",
-        metadata={"source": "chat_api", "run_id": run.id, "display_content": message, "attachments": [attachment_public(row) for row in attachments]},
+        metadata={**({"memory_excluded": True} if excluded else {}), "source": "chat_api", "run_id": run.id, "display_content": message, "attachments": [attachment_public(row) for row in attachments]},
         refresh_transcript_now=False,
     )
     run.timings["user_save_ms"] = round((time.perf_counter()-phase)*1000,2)

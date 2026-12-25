@@ -7,13 +7,16 @@ import ModelCompare, { pickKey } from "./ModelCompare";
 import WhisperModels from "./WhisperModels";
 import ModelBenchmarks from "./ModelBenchmarks";
 import "./models-hub.css";
+import Garage from "./Garage";
+import type { GarageState } from "../../services/modelsHubApi";
+import "./garage.css";
 
-type View = "in-uso" | "installati" | "catalogo" | "trascrizione" | "benchmark";
+type View = "garage" | "in-uso" | "installati" | "catalogo" | "trascrizione" | "benchmark";
 const MAX_COMPARE = 4;
 const TERMINAL = new Set(["completed", "failed", "cancelled", "timed_out", "interrupted"]);
 const DECLARED: [string, string][] = [["tools", "Strumenti"], ["vision", "Immagini"], ["thinking", "Ragionamento"]];
 
-function gb(size: number | null) { return size ? (size / 1024 ** 3).toFixed(1) + " GB" : "—"; }
+function gb(size: number | null) { return size ? (size / 1024 ** 3).toFixed(1) + " GiB" : "—"; }
 function day(iso?: string | null) { return iso ? new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""; }
 
 /** What the model says it can do (Ollama metadata). Unknown is shown as unknown, never as "no". */
@@ -37,6 +40,7 @@ export function TrialChips({ trial, labels }: { trial: Trial | null; labels: Rec
       return <span key={key} className={"mh-chip " + cls} title={result?.detail || "Non eseguita"}>
         {!result ? "—" : result.status === "pass" ? "✓" : "✗"} {label}</span>;
     })}
+    {trial.gpu && <span className={"mh-chip " + (trial.gpu.verified ? "yes" : "no")} title="Picchi di memoria e attività durante la prova">{trial.gpu.verified ? trial.gpu.name + " · " + trial.gpu.mib + " MiB · " + trial.gpu.busy + "%" : "GPU non verificata"}</span>}
     {trial.metrics?.generation_tps ? <span className="mh-chip neutral" title="Velocità di scrittura misurata su questa macchina">{trial.metrics.generation_tps} token/s</span> : null}
     {trial.status === "failed" && <span className="mh-chip no" title={trial.error}>Prova interrotta</span>}
     <small className="mh-muted">{day(trial.finished_at || trial.started_at)}</small>
@@ -104,7 +108,7 @@ function MachineCard({ machine, hub, running, onTrial, picked, onPick }: { machi
     {machine.detail && <p className="mh-note">{machine.detail}</p>}
     {machine.reachable && !machine.models.length && <p className="mh-note">Nessun modello installato.</p>}
     {machine.models.map(model => <article key={model.name} className="mh-model">
-      <div className="mh-model-head"><strong>{model.name}</strong><small className="mh-muted">{gb(model.size)}{model.running ? " · in memoria" : ""}</small>
+      <div className="mh-model-head"><strong>{model.name}</strong>{machine.id==="local" && <span className="mh-chip neutral">{model.name==="qwen4-gguf:35b-a3b" ? "llama.cpp · testo · 4096 token" : "Ollama"}</span>}<small className="mh-muted">{gb(model.size)}{model.running ? " · in memoria" : ""}</small>
         <label className="mh-pick"><input type="checkbox" checked={picked.includes(pickKey(machine.id, model.name))}
           disabled={!picked.includes(pickKey(machine.id, model.name)) && picked.length >= MAX_COMPARE}
           onChange={() => onPick(pickKey(machine.id, model.name))} /> Confronta</label>
@@ -120,6 +124,10 @@ function MachineCard({ machine, hub, running, onTrial, picked, onPick }: { machi
 
 export default function ModelsHub() {
   const [hub, setHub] = useState<Hub | null>(null);
+  const [garage, setGarage] = useState<GarageState|null>(null);
+  const [garageError,setGarageError] = useState("");
+  const [seq,bump] = useState(0);
+  const lastJob = useRef<string|undefined>(undefined);
   const [view, setView] = useState<View>("in-uso");
   const [editing, setEditing] = useState("");
   const [running, setRunning] = useState("");
@@ -137,6 +145,27 @@ export default function ModelsHub() {
     finally { if (alive.current) setLoading(false); }
   }
   useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, []);
+
+  useEffect(()=>{
+    if (!modelsHubApi.garage) return;
+    let active=true;
+    let timer:ReturnType<typeof setTimeout>;
+    async function poll(){
+      let delay=20000;
+      try{
+        const g=await modelsHubApi.garage();
+        if (!active) return;
+        setGarage(g);setGarageError("");
+        const id=g.history[0]?.id || "";
+        if(lastJob.current!==undefined && lastJob.current!==id) void load();
+        lastJob.current=id;
+        if(g.queue.length)delay=4000;
+      }catch(e){if(active)setGarageError(e instanceof Error?e.message:"Garage non disponibile");}
+      if(active)timer=setTimeout(poll,delay);
+    }
+    void poll();
+    return ()=>{active=false;clearTimeout(timer);};
+  },[seq,view]);
 
   async function trial(machine: HubMachine, model: string) {
     setNotice(""); setError("");
@@ -159,18 +188,22 @@ export default function ModelsHub() {
       <nav className="file-subnav" aria-label="Sezioni Modelli IA">
         <button aria-current={view === "in-uso" ? "page" : undefined} aria-selected={view === "in-uso"} onClick={() => setView("in-uso")}>In uso</button>
         <button aria-current={view === "installati" ? "page" : undefined} aria-selected={view === "installati"} onClick={() => setView("installati")}>Installati</button>
+        <button aria-current={view === "garage" ? "page" : undefined} aria-selected={view === "garage"} onClick={() => setView("garage")}>Garage NAS</button>
         <button aria-current={view === "catalogo" ? "page" : undefined} aria-selected={view === "catalogo"} onClick={() => setView("catalogo")}>Catalogo</button>
         <button aria-current={view === "trascrizione" ? "page" : undefined} aria-selected={view === "trascrizione"} onClick={() => setView("trascrizione")}>Trascrizione</button>
         <button aria-current={view === "benchmark" ? "page" : undefined} aria-selected={view === "benchmark"} onClick={() => setView("benchmark")}>Guida e benchmark</button>
       </nav>
-      <button className="text-button" disabled={loading} onClick={() => void load()}>{loading ? "Aggiornamento…" : "Ricarica dati"}</button>
+      <button className="text-button" disabled={loading} onClick={() => {void load();bump(n=>n+1)}}>{loading ? "Aggiornamento…" : "Ricarica dati"}</button>
     </div>
     {error && <p role="alert" className="connection-error">{error}</p>}
     {notice && <p role="status" className="mh-note">{notice}</p>}
     {!hub && loading && <p className="mh-muted">Lettura di modelli e macchine…</p>}
+    {garageError && <p className="mh-warning" role="alert">{garageError}</p>}
+    {hub && view==="garage" && (garage?<Garage data={garage} hub={hub} refresh={()=>bump(n=>n+1)} catalog={()=>setView("catalogo")} />:!garageError && <p>Lettura del Garage…</p>)}
+    {garage && view!=="garage" && <button className="mg-jump" onClick={()=>setView("garage")}><span>SSD · {gb(garage.free)} liberi</span><span>{garage.online?garage.models.length+" nel Garage":"NAS scollegato"} · {garage.queue.length} in coda</span><b>Garage NAS →</b></button>}
     {hub && view === "in-uso" && <>
-      <p className="mh-muted">Per ogni agente: il modello e la macchina che usa adesso, cosa il modello dichiara di saper fare e com'è andata l'ultima Prova Cora. Le scelte restano tue: Cora avvisa, non cambia niente da sola.</p>
-      {hub.roles.map(role => <section key={role.agent_id} className="section-card mh-role">
+      <p className="mh-muted">Scegli quale modello usa ogni agente. Le prove notturne non cambiano le assegnazioni.</p>
+      <div className="mg-roles">{hub.roles.map(role => <section key={role.agent_id} className="section-card mh-role">
         <div className="mh-role-head">
           <div><h3>{role.label}</h3><p><strong>{role.model}</strong> · {role.machine_name} <small className="mh-muted">({role.source})</small></p></div>
           <button className="text-button" onClick={() => setEditing(editing === role.agent_id ? "" : role.agent_id)}>{editing === role.agent_id ? "Chiudi" : "Cambia"}</button>
@@ -179,15 +212,15 @@ export default function ModelsHub() {
         <div className="mh-row"><span className="mh-label">Prova Cora</span><TrialChips trial={role.details?.last_trial ?? null} labels={hub.capabilities} /></div>
         {role.warnings.map(w => <p key={w} className={w.startsWith("Mai provato") ? "mh-note" : "mh-warning"}>{w}</p>)}
         {editing === role.agent_id && <ChangeModel role={role} hub={hub} onDone={message => { setEditing(""); setNotice(message); void load(); }} />}
-      </section>)}
+      </section>)}</div>
       <section className="section-card mh-role"><ModelSettings onChanged={() => void load()} /></section>
       <p className="mh-muted">La trascrizione dell'audio usa un modello a parte (Whisper): lo scegli nella scheda Trascrizione.</p>
     </>}
-    {hub && view === "catalogo" && <ModelCatalog hub={hub} onInstalled={() => void load()} />}
+    {hub && view === "catalogo" && <ModelCatalog hub={hub} onInstalled={() => {void load();bump(n=>n+1)}} />}
     {view === "benchmark" && <ModelBenchmarks />}
     {view === "trascrizione" && <WhisperModels memoryBytes={hub?.machines.find(m => m.id === "local")?.memory_bytes} />}
     {hub && view === "installati" && <>
-      <p className="mh-muted">Modelli installati su ogni macchina. "Prova Cora" verifica italiano, istruzioni esatte, JSON e uso degli strumenti, e misura la velocità su quella macchina. Salva solo esiti e tempi, mai il testo prodotto. Spunta "Confronta" su 2-{MAX_COMPARE} modelli per vederli affiancati.</p>
+      <p className="mh-muted">Scegli da 2 a {MAX_COMPARE} modelli per confrontarli. Prova Cora misura capacità e velocità sulla macchina selezionata.</p>
       {comparing && picked.length > 0 && <ModelCompare hub={hub} keys={picked} onClose={() => setComparing(false)}
         onRemove={key => setPicked(keys => keys.filter(k => k !== key))} />}
       {hub.machines.map(machine => <MachineCard key={machine.id} machine={machine} hub={hub} running={running} onTrial={(m, model) => void trial(m, model)}

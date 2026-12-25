@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Iterable
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -65,7 +64,8 @@ def primary_route(messages: Iterable[object]) -> str:
     return "direct"
 
 def _shadow_model_name() -> str:
-    return os.getenv("CORA_MODEL_SHADOW_ROUTER", "qwen3:4b").strip() or "qwen3:4b"
+    from core.models import resolve_model
+    return resolve_model("shadow_router")["model"]
 
 def _parse_reply(text: str) -> tuple[str, float | None]:
     text = text.strip()
@@ -94,6 +94,10 @@ def predict(request_text: str) -> tuple[str, float | None, str]:
     prompt = (
         "Sei il router shadow di Cora. Non rispondere alla richiesta e non usare tool. "
         "Classifica quale famiglia di capacità dovrebbe essere usata per prima. "
+        "email prepara posta e risposte, calendar gestisce eventi e promemoria, "
+        "programmer modifica o verifica codice, research cerca documenti, "
+        "library consulta la Libreria IA, audio trascrive registrazioni. "
+        "Classifica l'azione richiesta, non i termini citati. "
         "Route ammesse: " + ", ".join(ROUTE_LABELS) + ". "
         'Rispondi SOLO JSON: {"route":"...","confidence":0.0}. '
         "direct significa risposta diretta senza tool."

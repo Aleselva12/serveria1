@@ -1,0 +1,16 @@
+[Unit]
+Description=CORA - trasferimento verificato modelli Ollama
+After=docker.service
+[Service]
+Type=simple
+User=cora
+Group=cora
+EnvironmentFile=/etc/cora/garage.env
+ExecStart=/usr/bin/python3 -I /usr/local/lib/cora-garage.py
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+Nice=10
+[Install]
+WantedBy=multi-user.target

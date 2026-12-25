@@ -40,6 +40,12 @@ def _pull_local(job_id: str, model: str) -> None:
     with urlopen(request, timeout=None) as response:
         for line in response:
             row = json.loads(line)
+            from core.model_garage import SOCKET
+            if SOCKET and isinstance(row.get("total"),int):
+                import shutil
+                remaining=max(0,row["total"]-(row.get("completed") or 0))
+                if shutil.disk_usage("/state").free-remaining<150*1024**3:
+                    raise RuntimeError("Riserva SSD di 150 GiB. Download interrotto.")
             if row.get("error"):
                 raise RuntimeError(str(row["error"])[:200])
             last = str(row.get("status") or last)
@@ -67,7 +73,10 @@ def _pull_worker(job_id: str, machine: dict, model: str) -> None:
             raise RuntimeError(str(state.get("error") or "Download non riuscito sul worker.")[:200])
 
 
-def start(machine_id: str, model: str) -> dict:
+def start(machine_id: str, model: str, *, managed=False) -> dict:
+    if machine_id == "local" and not managed:
+        from core.model_garage import SOCKET
+        if SOCKET:raise ValueError("Seleziona la versione nel catalogo per controllare lo spazio.")
     if not MODEL_NAME.fullmatch(model):
         raise ValueError("Nome del modello non valido.")
     machine = None

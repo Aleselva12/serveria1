@@ -201,6 +201,13 @@ class Runtime:
             except Exception as error:
                 from core.infra.logging import report_swallowed_error
                 report_swallowed_error("working_memory_status", error, component="runtime")
+            if run.durable and run.status == "completed":
+                try:
+                    from core.domain.hybrid_memory import consolidate
+                    consolidate(run.id)
+                except Exception as error:
+                    from core.infra.logging import report_swallowed_error
+                    report_swallowed_error("hybrid_memory", error, component="runtime")
             with self.lock: self.last_foreground = time.monotonic()
             if acquired: self.slot.release()
             current_run.reset(token)

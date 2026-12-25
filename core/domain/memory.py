@@ -158,6 +158,23 @@ def search_memories(
 
     clauses = ["(%s OR expires_at IS NULL OR expires_at > NOW())"]
     params: list[Any] = [include_expired]
+    prefix = ""
+    if thread_id:
+        from core.domain.context_memory import _CURRENT, _NOTE, audience
+        context = audience()
+        if context["thread"] != str(thread_id):
+            return []
+        import re
+        def positional(sql, values):
+            def parameter(match):
+                values.append(context[match[1]])
+                return "%s"
+            return re.sub(r"%\((\w+)\)s",parameter,sql)
+        prefix_params = []
+        prefix = positional(_CURRENT,prefix_params)
+        clauses.append(positional(_NOTE,params))
+    else:
+        prefix_params = []
 
     if normalized_type:
         clauses.append("memory_type = %s")
@@ -194,7 +211,7 @@ def search_memories(
 
     minimum = float(os.getenv("CORA_MEMORY_MIN_SCORE", "0.25")) if query_embedding else 0.0
     sql = f"""
-        SELECT * FROM (
+        {prefix} SELECT * FROM (
         SELECT *,
                {score_sql} AS search_score
         FROM memories
@@ -208,7 +225,7 @@ def search_memories(
     with db_connection() as connection:
         rows = connection.execute(
             sql,
-            [*score_params, *params, minimum, not normalized_query, limit],
+            [*prefix_params, *score_params, *params, minimum, not normalized_query, limit],
         ).fetchall()
 
     results = [_public_memory(row) for row in rows]

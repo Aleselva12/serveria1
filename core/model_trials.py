@@ -15,6 +15,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from core import native_gpu
+
 MAX_TRIALS = 300
 PROBE_TIMEOUT = 300
 _lock = threading.RLock()
@@ -118,6 +120,7 @@ def tool_verdict(message: dict) -> str:
 
 def _declared(machine_id: str, model: str) -> dict:
     """Capabilities the model declares (Ollama /api/show), or {} when unknown."""
+    if machine_id=='local' and model==native_gpu.NAME:return dict(capabilities=native_gpu.INFO['capabilities'],context_max=4096)
     try:
         if machine_id == "local":
             from urllib.request import Request
@@ -135,7 +138,9 @@ def _declared(machine_id: str, model: str) -> dict:
     capabilities = info.get("capabilities") if isinstance(info, dict) else None
     metadata = info.get("model_info") if isinstance(info, dict) else None
     lengths = [v for k, v in (metadata or {}).items() if k.endswith(".context_length") and isinstance(v, int)]
-    return {"capabilities": capabilities if isinstance(capabilities, list) else None,
+    thinking = info.get("thinking") if isinstance(info,dict) else None
+    values = thinking.get("values") if isinstance(thinking,dict) else None
+    return {"thinking_values": values if isinstance(values,list) else [], "capabilities": capabilities if isinstance(capabilities, list) else None,
             "context_max": min(lengths) if lengths else None}
 
 
@@ -145,6 +150,7 @@ class Unsupported(Exception):
 
 def _chat(machine_id: str, payload: dict) -> dict:
     if machine_id == "local":
+        if payload['model']==native_gpu.NAME:return native_gpu.chat(payload)
         from urllib.error import HTTPError
         from urllib.request import Request
 
@@ -186,19 +192,34 @@ def run_trial(machine_id: str, model: str, machine_name: str, *, chat=_chat, dec
     thinking = isinstance(capabilities, list) and "thinking" in capabilities
     base = {"model": model, "keep_alive": "2m", "options": {"num_ctx": 4096, "temperature": 0}}
     if thinking:
-        base["think"] = False
+        modes = info.get("thinking_values") or []
+        # Some templates cannot turn thinking off. Prefer the least costly supported mode.
+        base["think"] = next((v for v in (False,"off","low",True) if v in modes), modes[0] if modes else False)
+    reasoning = base.get("think",False) not in (False,"off")
+    trial["protocol"] = {"version":2,"think":base.get("think"),"context":4096}
 
     def ask(content, *, extra=None, predict=160):
         checkpoint()
         payload = {**base, "messages": [{"role": "user", "content": content}],
                    "options": {**base["options"], "num_predict": predict}, **(extra or {})}
-        return chat(machine_id, payload)
+        budget = 1536 if reasoning else predict
+        for limit in (budget, 3072 if reasoning else max(512,2*budget)):
+            payload["options"]["num_predict"] = limit
+            reply = chat(machine_id, payload)
+            if reply.get("done_reason") not in ("length","max_tokens"):
+                return reply
+            checkpoint()
+        error = RuntimeError()
+        error.detail = "Risposta troncata anche al secondo tentativo. Prova inconclusiva."
+        raise error
 
     def record(name, status, detail):
         trial["results"][name] = {"status": status, "detail": detail}
         _save(trial)
 
+    monitor=native_gpu.Monitor(model) if native_gpu.SOCK and machine_id=='local' and chat is _chat else None
     try:
+        if monitor:monitor.start()
         reply = ask("In due o tre frasi: a cosa serve un preventivo per un cliente?")
         trial["metrics"] = _metrics(reply)
         text = (reply.get("message") or {}).get("content") or ""
@@ -228,6 +249,11 @@ def run_trial(machine_id: str, model: str, machine_name: str, *, chat=_chat, dec
     except Exception as error:
         trial["status"] = "failed"
         trial["error"] = str(getattr(error, "detail", "") or type(error).__name__)[:200]
+    if monitor:
+        trial['gpu']=monitor.finish()
+        if not trial['gpu']['verified']:
+            trial['status']='failed'
+            trial['error']='GPU non verificata. Controllare disponibilità e attività prima di riprovare. '+trial.get('error','')
     trial["finished_at"] = datetime.now(UTC).isoformat()
     _save(trial)
     return trial
@@ -236,4 +262,4 @@ def run_trial(machine_id: str, model: str, machine_name: str, *, chat=_chat, dec
 def summary(trial: dict | None) -> dict | None:
     if not trial:
         return None
-    return {key: trial.get(key) for key in ("id", "status", "started_at", "finished_at", "results", "metrics", "error", "declared")}
+    return {key: trial.get(key) for key in ("id", "status", "started_at", "finished_at", "results", "metrics", "error", "declared", "gpu", "protocol")}

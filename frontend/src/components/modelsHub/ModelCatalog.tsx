@@ -23,6 +23,7 @@ export function fit(size: number | null | undefined, memory: number | null | und
 }
 
 function DownloadButton({ hub, model, size, onStarted }: { hub: Hub; model: string; size: number | null; onStarted: () => void }) {
+  const [queued,setQueued] = useState("");
   const targets = hub.machines.filter(m => m.reachable);
   const [machineId, setMachineId] = useState(targets[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
@@ -38,12 +39,19 @@ function DownloadButton({ hub, model, size, onStarted }: { hub: Hub; model: stri
       {targets.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
     </select>
     <button className="text-button" disabled={busy || !machineId} onClick={async () => {
-      if (!window.confirm(`Scaricare ${model}${size ? " (" + gb(size) + ")" : ""} su ${machine?.name}? Nessun agente cambia modello.`)) return;
+      if (!window.confirm(`Installare ${model}${size ? " (" + gb(size) + ")" : ""} su ${machine?.name}? Nessun agente cambia modello.`)) return;
       setBusy(true); setError("");
-      try { await modelsHubApi.startDownload(machineId, model); onStarted(); }
+      try { await modelsHubApi.startDownload(machineId, model,size); if(machineId==="local")setQueued("In coda nel Garage"); onStarted(); }
       catch (e) { setError(e instanceof Error ? e.message : "Download non avviato."); }
       finally { setBusy(false); }
-    }}>Scarica</button>
+    }}>{machineId==="local"?"Installa":"Scarica"}</button>
+    {machineId==="local" && !!size && <button className="text-button" disabled={busy} onClick={async()=>{
+      setBusy(true);setError("");
+      try{await modelsHubApi.manage("tonight",model,size);setQueued("In coda per la notte");onStarted();}
+      catch(e){setError(e instanceof Error?e.message:"Prova non programmata");}
+      finally{setBusy(false);}
+    }}>Prova di notte</button>}
+    {queued && <small role="status">{queued}</small>}
     {error && <span role="alert" className="mh-warning">{error}</span>}
   </span>;
 }
@@ -166,7 +174,7 @@ export default function ModelCatalog({ hub, onInstalled }: { hub: Hub; onInstall
 
   const items = (data?.items ?? []).filter(i => (!onlyTools || i.tools) && (!onlyItalian || i.italian));
   return <div className="mh-catalog">
-    <p className="mh-muted">Modelli pubblici da Ollama e Hugging Face, con il parere della community: apprezzamenti, download e segnalazioni di problemi nelle discussioni. Scaricare un modello non lo assegna a nessun agente.</p>
+    <p className="mh-muted">Sul server CORA cerca prima una copia nel Garage. Se manca, scarica la variante selezionata. Segui trasferimenti e prove nella scheda Garage NAS.</p>
     <form className="mh-filters" onSubmit={e => { e.preventDefault(); setSubmitted(query.trim()); }}>
       <label>Elenco<select value={view} onChange={e => setView(e.target.value)}>{VIEWS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
       <label>Cerca<input value={query} maxLength={80} placeholder="es. qwen, gemma, coder" onChange={e => setQuery(e.target.value)} /></label>

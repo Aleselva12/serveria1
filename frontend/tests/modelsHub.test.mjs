@@ -21,7 +21,9 @@ const compiled = ts.transpileModule(source, {
   .replace('import ModelCompare, { pickKey } from "./ModelCompare";', 'const pickKey=(m,n)=>m+"::"+n;const ModelCompare=({keys})=>React.createElement("p",null,"CONFRONTO "+keys.join(","));')
   .replace('import ModelBenchmarks from "./ModelBenchmarks";', 'const ModelBenchmarks=()=>null;')
   .replace('import WhisperModels from "./WhisperModels";', 'const WhisperModels=()=>React.createElement("p",null,"WHISPER");')
-  .replace('import "./models-hub.css";', '');
+  .replace('import "./models-hub.css";', '')
+  .replace('import "./garage.css";', '')
+  .replace('import Garage from "./Garage";', 'const Garage=()=>null;');
 const text = node => node.children.map(child => typeof child === 'string' ? child : text(child)).join('');
 
 const gemma = { name: 'gemma3:4b', size: 3.4e9, running: false, declared: { capabilities: ['completion', 'vision'], context_max: 131072 },

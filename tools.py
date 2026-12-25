@@ -13,6 +13,7 @@ from core.infra.logging import logged_operation, tail_events
 from core.infra.run_lifecycle import RunCancelled, create_run, transition_run
 from core.infra.run_states import DurabilityLost
 from core.permissions import require_permission
+from core.prompt_context import memory_blocked
 from core.protocol import TaskEnvelope
 from core.registry import registry_json
 from core.runtime import RunStopped, checkpoint, publish_text
@@ -117,6 +118,8 @@ def recent_system_events_tool(
 def owner_context_tool() -> str:
     """Carica su richiesta il contesto persistente mantenuto esplicitamente dal proprietario."""
     _require_supervisor_permission("inspect_owner")
+    if memory_blocked():
+        return json.dumps({"status":"unavailable"})
     context = get_system_context()
     return json.dumps(
         {
@@ -136,6 +139,8 @@ def context_page_tool(page_id: str) -> str:
     from core.context_pages import page_by_id, preload_context, render_pages
     _require_supervisor_permission("inspect_context")
     page = page_by_id(page_id)
+    if memory_blocked() and page and (page.id in {"owner_context","memory"} or "owner_context" in page.preload):
+        return json.dumps({"status":"unavailable"})
     if page is None:
         from core.context_pages import pages
         return json.dumps({"status": "error", "error": "unknown_page",
@@ -165,6 +170,8 @@ def remember_tool(
 ) -> str:
     """Annota memoria: user_statement, observation o inference. Per aggiornare leggi ID e versione con recall_memory_tool e passa expected_memory_id e expected_version; 0 crea. Correggere memorie dell'utente richiede approvazione."""
     _require_supervisor_permission("remember_memory")
+    if memory_blocked():
+        return json.dumps({"status":"unavailable"})
     result = save_memory(
         memory_type=memory_type,
         key=key,
@@ -197,6 +204,8 @@ def recall_memory_tool(
 ) -> str:
     """Cerca ricordi. Con exact_sender cerca l’indirizzo completo nelle schede approvate. Con contextual=true unisce note, schede e episodi; con cards_only anche solo le schede approvate. Passa ref e offset per aprire un risultato, un collegamento o una fonte."""
     _require_supervisor_permission("recall_memory")
+    if memory_blocked():
+        return json.dumps({"status":"unavailable"})
     if exact_sender:
         from core.domain.context_memory import sender_cards
         return json.dumps(sender_cards(query), ensure_ascii=False, default=str)
@@ -205,6 +214,7 @@ def recall_memory_tool(
         data = open_reference(ref, offset) if ref else search(query, limit, cards_only=cards_only)
         return json.dumps(data, ensure_ascii=False, default=str)
     results = search_memories(
+        thread_id=current_runtime()[1] or None,
         query=query,
         memory_type=memory_type,
         limit=max(1, min(limit, 50)),
@@ -216,6 +226,8 @@ def recall_memory_tool(
 def forget_memory_tool(memory_id: str, expected_version: int) -> str:
     """Elimina una memoria su richiesta esplicita, indicando la versione letta. Le memorie dell'utente richiedono approvazione."""
     _require_supervisor_permission("forget_memory")
+    if memory_blocked():
+        return json.dumps({"status":"unavailable"})
     deleted = delete_memory(memory_id,editor="agent",expected_version=expected_version)
     return json.dumps(
         {"memory_id": memory_id, "deleted": deleted},
