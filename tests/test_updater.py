@@ -383,6 +383,50 @@ class UpdaterTests(unittest.TestCase):
         self.engine.config.update(github_repository='owner/project',github_branch=branch)
         return remote,branch
 
+    def test_exported_code_can_update_after_clean_merge(self):
+        from updater.publication import publish, review
+        remote, branch = self.remote_fixture()
+        active = self.change()
+        atomic(self.engine.root/'current.json',{'commit':active})
+        with patch.object(self.engine,'remote',return_value=str(remote)):
+            info, _ = review(self.engine)
+            result = publish(self.engine,info['digest'],['app.py'])
+            self.engine.git('push',str(remote),result['commit']+':refs/heads/'+branch)
+            self.assertEqual(self.engine.github_status()['state'],'behind')
+            self.assertEqual(self.engine.fetch_source(),result['commit'])
+            self.assertEqual(review(self.engine)[0]['files'],[])
+
+    def test_source_export_excludes_private_history_and_unselected_files(self):
+        from updater.publication import publish, review
+        remote, branch = self.remote_fixture()
+        (self.files/'app.py').write_text("password='synthetic'\n")
+        hidden = self.engine.commit_workspace(self.workspace['id'],'Private history')['commit']
+        (self.files/'config.py').write_text('example=1')
+        (self.files/'profile.json').write_text('{}')
+        (self.files/'other.py').write_text('value=1')
+        (self.files/'unsafe.py').write_text("token='synthetic'")
+        active = self.change()
+        atomic(self.engine.root/'current.json',{'commit':active})
+        with patch.object(self.engine,'remote',return_value=str(remote)):
+            with self.assertRaises(ValueError):
+                self.engine.publish_guard(active)
+            info, _ = review(self.engine)
+            self.assertEqual([x['path'] for x in info['files']],['app.py','other.py'])
+            self.assertEqual(len(info['excluded']),3)
+            self.assertNotIn('synthetic', json.dumps(info))
+            for selection in ([], ['config.py'], ['../app.py'], ['app.py','app.py']):
+                with self.assertRaises(ValueError):
+                    publish(self.engine,info['digest'],selection)
+            result = publish(self.engine,info['digest'],['app.py'])
+            self.assertEqual(result,publish(self.engine,info['digest'],['app.py']))
+            self.assertEqual(self.engine.git('rev-parse',result['commit']+'^'),self.base_commit)
+            self.assertEqual(self.engine.git('diff','--name-only',self.base_commit,result['commit']),'app.py')
+            self.assertFalse(self.engine.is_ancestor(hidden,result['commit']))
+            self.assertEqual(self.engine.fetch_upstream(),self.base_commit)
+            atomic(self.engine.root/'current.json',{'commit':self.base_commit})
+            with self.assertRaises(ValueError):
+                publish(self.engine,info['digest'],['app.py'])
+
     def test_publish_exact_verified_commit_and_refuse_remote_divergence(self):
         remote,branch=self.remote_fixture();ready=self.ready()
         with patch.object(self.engine,'remote',return_value=str(remote)):

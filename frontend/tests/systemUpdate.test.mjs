@@ -147,6 +147,32 @@ test('update page separates overview, installation and GitHub publication',async
  }finally{if(r)await act(async()=>r.unmount());}
 });
 
+test('active source review works without a programmer release and sends only the selected names',async()=>{
+ let r;
+ const github={available:true,configured:true,github_commit:'c'.repeat(40),state:'ahead',pending:[]};
+ const calls=[];
+ const preview={digest:'a'.repeat(64),active:'b'.repeat(40),upstream:github.github_commit,
+   files:[{path:'app.py',diff:'+example',status:'M'}],excluded:[{path:'private.json',reason:'Escluso'}]};
+ const before=globalThis.window;
+ globalThis.window={confirm:()=>true};
+ globalThis.__updateFetch=async(path,init={})=>{
+  if(!path.endsWith('/source-review'))return serverFetch(github)(path,init);
+  if(init.method==='POST')calls.push(JSON.parse(init.body));
+  return {ok:true,json:async()=>init.method==='POST'?{compare_url:'https://github.com/o/r/compare/a...b'}:preview};
+ };
+ try{
+  await act(async()=>{r=create(React.createElement(Panel,{standalone:true}));});
+  await act(async()=>button(r,'Controlla i file da pubblicare').props.onClick());
+  assert.match(text(r.toJSON()),/private.json/);
+  const submit=()=>r.root.findAllByType('button').find(b=>text(b).includes('Pubblica selezione'));
+  assert.equal(submit().props.disabled,true);
+  await act(async()=>r.root.findByType('details').findByType('input').props.onChange({target:{checked:true}}));
+  await act(async()=>submit().props.onClick());
+  assert.deepEqual(calls,[{digest:preview.digest,paths:['app.py']}]);
+  assert.match(text(r.toJSON()),/Ramo verificato/);
+ }finally{globalThis.window=before;if(r)await act(async()=>r.unmount());}
+});
+
 test('divergence blocks the update with a clear message',async()=>{
  let r;
  globalThis.__updateFetch=serverFetch({available:true,configured:true,github_commit:'c'.repeat(40),ahead:1,behind:2,state:'diverged',pending:[]});

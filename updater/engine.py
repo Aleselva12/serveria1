@@ -205,6 +205,8 @@ class Engine:
         common=self.git('merge-base',base,upstream)
         if common==base:return upstream
         if common==upstream:return base
+        from updater.publication import incorporated
+        if incorporated(self,base,upstream):return upstream
         raise ValueError('GitHub e versione attiva divergono. Integra il branch Cora su GitHub prima di creare un nuovo workspace.')
 
     def is_ancestor(self, older, newer):
@@ -223,6 +225,10 @@ class Engine:
         behind,ahead=(int(x) for x in self.git('rev-list','--left-right','--count',upstream+'...'+active).split())
         result.update(github_commit=upstream,ahead=ahead,behind=behind,
                       state='aligned' if not ahead and not behind else 'ahead' if not behind else 'behind' if not ahead else 'diverged')
+        if result["state"] == "diverged":
+            from updater.publication import incorporated
+            if incorporated(self,active,upstream):
+                result.update(state="behind",ahead=0)
         jobs=[self.load(entry['id']) for entry in self.list_jobs()]
         published={}
         for job in jobs:
@@ -284,6 +290,7 @@ class Engine:
 
     def publish_guard(self, commit):
         """Refuse to push files that look like host configuration or credentials."""
+        from updater.publication import guard_history
         upstream=self.fetch_upstream()
         changed=self.git('diff','--name-only','--no-renames',self.git('merge-base',upstream,commit),commit).splitlines()
         for name in changed:
@@ -294,13 +301,14 @@ class Engine:
                     or any(word in lower for word in ('credential','secret','token'))
                     or lower.endswith(('.pem','.key','.p12')) or lower.startswith(('id_rsa','id_ed25519'))):
                 raise ValueError('File riservato non pubblicabile su GitHub: '+name)
+        guard_history(self,commit,upstream)
 
     def publish(self, row):
         self.phase(row,'publishing')
         branch='cora/'+row['workspace_id']
         self.publish_guard(row['commit'])
         # No force push: concurrent changes on GitHub cause a failure, never data loss.
-        self.git('push',self.remote(),row['commit']+':refs/heads/'+branch)
+        self.git('push','--no-follow-tags',self.remote(),row['commit']+':refs/heads/'+branch)
         remote=self.git('ls-remote',self.remote(),'refs/heads/'+branch).split()
         if not remote or remote[0]!=row['commit']:raise ValueError('Commit remoto diverso: verificare GitHub.')
         from urllib.parse import quote
