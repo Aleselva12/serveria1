@@ -8,6 +8,11 @@ from core.runtime import Run, current_run
 
 class Profile(unittest.TestCase):
     def test_request_bound(self):
+        # The offline deployment suite has no PostgreSQL journal or policy store.
+        # Keep the real dispatch, default permissions and memory checks.
+        if not os.getenv("CORA_DATABASE_URL", "").strip():
+            self.enterContext(patch("core.infra.operation_journal.begin", return_value=None))
+            self.enterContext(patch("core.permissions.policy_overrides", return_value={}))
         import graph
         from audio_agent import audio_graph
         from email_agent import email_graph
