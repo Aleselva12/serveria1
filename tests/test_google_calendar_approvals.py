@@ -54,6 +54,11 @@ class GoogleCalendarApprovalTests(unittest.TestCase):
                 google_calendar.update_event(current["id"], DATA, expected_version=41)
             self.assertFalse(request.execute.called)
             result = google_calendar.update_event(current["id"], DATA, expected_version=42)
+            self.assertNotIn("reminders", service.events.return_value.patch.call_args.kwargs["body"])
+            for minutes, overrides in [(None, []), (10, [{"method": "popup", "minutes": 10}])]:
+                google_calendar.update_event(current["id"], dict(DATA, reminder_minutes=minutes), expected_version=42)
+                body = service.events.return_value.patch.call_args.kwargs["body"]
+                self.assertEqual(body["reminders"], {"useDefault": False, "overrides": overrides})
         self.assertEqual(request.headers["If-Match"], '"old"')
         self.assertEqual(result["id"], current["id"])
 
@@ -85,6 +90,14 @@ class GoogleCalendarApprovalTests(unittest.TestCase):
         self.assertEqual(wire["status"], "pending")
         self.assertFalse(create.called)
         self.assertIn("calendar_google_provider:fingerprint", propose.call_args.kwargs["actions"])
+        self.assertEqual(propose.call_args.args[3]["reminder_minutes"], 30)
+
+    def test_reminder_in_approval_preserves_explicit_off_and_omission(self):
+        row = dict(id=uuid4(), actor="supervisor", capability_id="supervisor.calendar_update_event",
+                   status="pending", created_at=datetime(2026, 1, 1))
+        for value in (None, 10, "keep"):
+            payload = calendar_api._google_proposal(dict(row, payload={"reminder_minutes": value}))["payload"]
+            self.assertEqual(payload, {} if value == "keep" else {"reminder_minutes": value})
 
     def test_calendar_ui_only_lists_approvals_for_calendar_tools(self):
         calendar_row = dict(id=uuid4(), actor="supervisor",
@@ -113,13 +126,14 @@ class GoogleApprovalPostgresTests(unittest.TestCase):
                  patch.object(google_calendar, 'connection_fingerprint', return_value='synthetic-account-A') as fingerprint, \
                  patch.object(permissions, 'policy_overrides', return_value={}), \
                  patch.object(google_calendar, 'create_event', return_value={'id': 'synthetic-google-event'}) as create:
-                proposal = json.loads(tool.invoke({**DATA, 'title': 'Synthetic ' + str(uuid4())}))
+                proposal = json.loads(tool.invoke({**DATA, 'title': 'Synthetic ' + str(uuid4()), 'reminder_minutes': 10}))
                 self.assertEqual(proposal['status'], 'pending')
                 identifiers.append(proposal['approval_id'])
                 create.assert_not_called()
                 result = governance.resolve(identifiers[-1], True, 'synthetic-owner')
                 self.assertEqual(result['status'], 'approved')
                 self.assertEqual(create.call_args.kwargs['request_id'], identifiers[-1])
+                self.assertEqual(create.call_args.args[0]['reminder_minutes'], 10)
                 with self.assertRaises(ValueError):
                     governance.resolve(identifiers[-1], True, 'synthetic-owner')
                 self.assertEqual(create.call_count, 1)

@@ -106,6 +106,14 @@ class CalendarPostgresTests(unittest.TestCase):
     def list(self, deleted=False):
         return self.client.get(self.base+"/events",params={"start":"2026-10-02T00:00:00+02:00","end":"2026-10-03T00:00:00+02:00","deleted":deleted}).json()
 
+    def test_update_proposal_keeps_existing_reminder_unless_overridden(self):
+        event = self.create(reminder_minutes=15)
+        for extra, expected in [({}, 15), ({"reminder_minutes": None}, None), ({"reminder_minutes": 5}, 5)]:
+            result = store.propose_event("supervisor", "update", event_id=event["id"],
+                                         version=event["version"], data={**DATA, **extra})
+            self.assertEqual(result["proposal"]["payload"]["reminder_minutes"], expected)
+            store.resolve_proposal(result["proposal"]["id"], False)
+
     def test_persistence_updates_conflicts_soft_delete_restore_and_audit(self):
         event=self.create(); eid=event["id"]
         self.assertEqual(self.list()[0]["id"],eid)

@@ -168,6 +168,7 @@ test("agent proposal is visible and resolved through approval control", async ()
       action: "create",
       payload: {
         title: "Proposta",
+        reminder_minutes: 10,
         start: time.dayStart(time.romeToday()),
         end: time.dayStart(time.shiftDay(time.romeToday(), 1)),
       },
@@ -176,6 +177,7 @@ test("agent proposal is visible and resolved through approval control", async ()
     },
   ];
   const r = await mount();
+  assert.ok(JSON.stringify(r.toJSON()).includes("Promemoria 10 minuti prima"));
   assert.ok(button(r, "Approva"));
   await act(async () => button(r, "Approva").props.onClick());
   assert.equal(proposals.length, 0);

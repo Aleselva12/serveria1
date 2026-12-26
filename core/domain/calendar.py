@@ -158,6 +158,8 @@ def propose_event(actor, action, *, event_id=None, version=None, data=None, reas
             previous = current
             if current["version"] != version:
                 raise CalendarConflict("L'evento è cambiato. Rileggilo prima di proporre una modifica.")
+            if action == "update" and "reminder_minutes" not in data:
+                normalized["reminder_minutes"] = current["reminder_minutes"]
         if decision.allowed:
             result = _write(conn, action, actor=actor, event_id=event_id, version=version, data=normalized)
             return {"status": "executed", "event": result}
