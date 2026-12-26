@@ -231,9 +231,13 @@ def cancel_run(run_id, root=None, withdraw=withdraw_approval):
         if run["status"] not in ACTIVE:
             raise drafts.VersionConflict("L’esecuzione è già terminata.")
         if run["status"] == "running":
+            run["cancel_requested"] = True
+            _write(run, root)
             _CANCEL.add(run_id)  # stops before the next node; a tool already running finishes
             return run
-        run.update(status="cancelled", finished_at=engine.now(), error="Esecuzione annullata dall’utente.")
+        if run["status"] == "waiting_approval":
+            run["cancel_requested"] = True
+            _write(run, root)  # a restart must retry withdrawal, never resume the graph
         for state in run["nodes"].values():
             if state["status"] == "waiting_approval":
                 # Before: the request stayed in Attività and could still be approved there.
@@ -242,9 +246,15 @@ def cancel_run(run_id, root=None, withdraw=withdraw_approval):
                         raise LookupError("missing approval id")
                     withdraw(state["approval_id"])
                     note = "Richiesta in Attività ritirata con l’annullamento."
+                except (ValueError, LookupError):
+                    note = "Richiesta in Attività non ritirata (già gestita, scaduta o assente): controllala in Attività."
                 except Exception:
-                    note = "Richiesta in Attività non ritirata (già gestita, scaduta o non raggiungibile): controllala in Attività."
+                    run["error"] = "Annullamento in corso. Ritiro della richiesta in Attività da riprovare."
+                    _write(run, root)
+                    return run
                 state.update(status="cancelled", note=note)
+        run.pop("cancel_requested", None)
+        run.update(status="cancelled", finished_at=engine.now(), error="Esecuzione annullata dall’utente.")
         _write(run, root)
         return run
 
@@ -280,12 +290,14 @@ def process(run, root=None, execute=_execute, decide=approval_decision):
     if fresh["status"] != run["status"]:
         return fresh  # cancelled while it was waiting in the queue
     run = fresh
+    if run.get("cancel_requested"):
+        return cancel_run(run["id"], root)
     if run["status"] == "waiting_approval":
         waiting = [(node_id, state) for node_id, state in run["nodes"].items() if state["status"] == "waiting_approval"]
         for node_id, state in waiting:
             decision = decide(state["approval_id"])
             if decision["status"] == "pending":
-                return run
+                return get_run(run["id"], root)
             engine.apply_approval(run, node_id, decision)
     if run["status"] == "queued":
         run["started_at"] = engine.now()
@@ -302,10 +314,17 @@ def process(run, root=None, execute=_execute, decide=approval_decision):
 
     def persist(current):
         with _LOCK:
+            if current["id"] in _CANCEL and current["status"] == "running":
+                current["cancel_requested"] = True
             _write(current, root)
 
-    run["status"] = "running"
-    persist(run)
+    with _LOCK:
+        # A concurrent cancellation may have completed while decide() was reading the database.
+        latest = get_run(run["id"], root)
+        if latest["status"] != run["status"] or latest.get("cancel_requested"):
+            return latest
+        run["status"] = "running"
+        _write(run, root)
     try:
         engine.advance(run, run["graph"], run["bindings"], execute, should_stop=should_stop, persist=persist)
     except Exception as error:  # a defect in the engine must not leave the run "running"
@@ -315,9 +334,15 @@ def process(run, root=None, execute=_execute, decide=approval_decision):
     run["active_seconds"] = round(run.get("active_seconds", 0.0) + time.monotonic() - started, 1)
     if run["status"] in FINAL:
         run["finished_at"] = engine.now()
-    _CANCEL.discard(run["id"])
-    persist(run)
-    return run
+    with _LOCK:
+        # An in-flight tool may return a new approval after the owner pressed Cancel.
+        withdraw = run["id"] in _CANCEL and run["status"] == "waiting_approval"
+        run.pop("cancel_requested", None)
+        if withdraw:
+            run["cancel_requested"] = True
+        _write(run, root)
+        _CANCEL.discard(run["id"])
+        return cancel_run(run["id"], root) if withdraw else run
 
 
 def _wait_reason(resource):
@@ -398,6 +423,20 @@ def recover_interrupted(root=None):
             if row["status"] != "running":
                 continue
             run = get_run(row["id"], root)
+            if run.get("cancel_requested"):
+                # The last checkpoint may already contain the late approval.
+                _CANCEL.discard(run["id"])
+                if any(s["status"] == "waiting_approval" for s in run["nodes"].values()):
+                    run["status"] = "waiting_approval"
+                    _write(run, root)
+                    cancel_run(run["id"], root)
+                else:
+                    # No receipt to withdraw. Do not claim that an in-flight effect was undone.
+                    run.pop("cancel_requested")
+                    run.update(status="interrupted", finished_at=engine.now(),
+                               error="Riavvio durante l’annullamento. Verifica l’esito in Attività.")
+                    _write(run, root)
+                continue
             # Resume only replay-safe runs, once. Never rerun an uncertain live tool call.
             if (not run.get("recoveries") and (run["mode"] == "dry_run" or not run["bindings"])
                     and any(n["kind"] == "trigger" and n["config"].get("recover") is True
