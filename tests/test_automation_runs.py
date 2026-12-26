@@ -215,6 +215,18 @@ class RunStoreTests(unittest.TestCase):
         calls = Calls({"search:cap": ok({"count": 1, "items": ["A"]}), "send:cap": pending})
         return runs.process(run, self.root, execute=calls, decide=lambda _id: {"status": "pending"})
 
+    def test_cancel_during_approval_lookup_cannot_be_overwritten(self):
+        run = self.waiting_run()
+
+        def decide(_identifier):
+            runs.cancel_run(run["id"], self.root, withdraw=lambda _: None)
+            return {"status": "approved", "result": {}}
+
+        result = runs.process(run, self.root, decide=decide)
+        self.assertEqual(result["status"], "cancelled")
+        self.assertEqual(runs.get_run(run["id"], self.root)["status"], "cancelled")
+        self.assertEqual(result["nodes"]["end"]["status"], "pending")
+
     def test_cancelling_a_waiting_run_withdraws_its_request_in_attivita(self):
         run = self.waiting_run()
         withdrawn = []
@@ -223,6 +235,36 @@ class RunStoreTests(unittest.TestCase):
         self.assertEqual(cancelled["status"], "cancelled")
         self.assertEqual(cancelled["nodes"]["send"]["status"], "cancelled")
         self.assertIn("ritirata", cancelled["nodes"]["send"]["note"])
+
+    def test_cancel_retries_withdrawal_without_resuming_after_database_outage(self):
+        run = self.waiting_run()
+        def unavailable(_identifier):
+            raise OSError("offline")
+        retry = runs.cancel_run(run["id"], self.root, withdraw=unavailable)
+        self.assertTrue(retry["cancel_requested"])
+        with patch("core.governance.resolve") as reject:
+            result = runs.process(retry, self.root, decide=lambda _: self.fail("resumed"))
+        reject.assert_called_once_with("appr", False, "automazione annullata")
+        self.assertEqual(result["status"], "cancelled")
+
+    def test_restart_with_uncertain_effect_does_not_replay_or_claim_withdrawal(self):
+        run = self.create()
+        run.update(status="running", cancel_requested=True)
+        runs._write(run, self.root)
+        runs.recover_interrupted(self.root)
+        result = runs.get_run(run["id"], self.root)
+        self.assertEqual(result["status"], "interrupted")
+        self.assertIsNone(runs._next_queued(self.root))
+
+    def test_restart_after_cancel_with_late_approval(self):
+        run = self.waiting_run()
+        run.update(status="running", cancel_requested=True)
+        runs._write(run, self.root)
+        with patch("core.governance.resolve") as reject:
+            runs.recover_interrupted(self.root)
+            runs.recover_interrupted(self.root)
+        reject.assert_called_once()
+        self.assertEqual(runs.get_run(run["id"], self.root)["status"], "cancelled")
 
     def test_cancel_still_succeeds_when_the_request_was_already_handled(self):
         run = self.waiting_run()
