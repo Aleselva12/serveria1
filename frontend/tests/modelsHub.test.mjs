@@ -35,12 +35,14 @@ const qwen = { name: 'qwen3:8b', size: 5.2e9, running: false, declared: { capabi
   last_trial: { ...gemma.last_trial, results: { ...gemma.last_trial.results, strumenti: { status: 'pass', detail: '' } } }, usage: null };
 const hub = {
   general_model: 'qwen3:0.6b',
+  comparison: { model: 'test', device: 'GPU test', context: 4096, at: '2026-01-01',
+    cpu: { tps: 10, seconds: 2, mib: 0, tool: false }, gpu: { tps: 20, seconds: 1, mib: 512, tool: true } },
   capabilities: { italiano: 'Italiano', istruzioni: 'Istruzioni', json: 'JSON', strumenti: 'Strumenti' },
   machines: [{ id: 'local', name: 'Server Cora', kind: 'server', enabled: true, reachable: true, models: [gemma, qwen] },
              { id: 'w1', name: 'Desktop', kind: 'worker', enabled: false, reachable: false, models: [],
                detail: 'Worker spento: accendi il PC, Docker e Ollama, poi attivalo in Sistema › Macchine.' }],
   roles: [{ agent_id: 'supervisor', role: 'supervisor', label: 'Supervisor (chat)', needs_tools: true, model: 'qwen3:8b',
-            machine_id: 'local', machine_name: 'Server Cora', source: 'assegnato', details: qwen, warnings: [] }],
+            machine_id: 'local', machine_name: 'Server Cora', source: 'assegnato', details: qwen, evidence: { probe: { at: '2026-01-01', tool: true } }, warnings: [] }],
 };
 
 test('the hub warns about a model without tools and asks for an explicit confirmation before saving', async () => {
@@ -52,7 +54,13 @@ test('the hub warns about a model without tools and asks for an explicit confirm
   await act(async () => { view = create(React.createElement(ModelsHub)); });
   assert.ok(text(view.root).includes('Supervisor (chat)'));
   assert.ok(text(view.root).includes('✓ Strumenti'));
+  assert.ok(text(view.root).includes('Chiamata simulata corretta'));
+  assert.ok(text(view.root).includes('Nessuna risposta verificabile'));
   const button = label => view.root.findAllByType('button').find(b => text(b) === label);
+  await act(async () => button('Guida e benchmark').props.onClick());
+  assert.ok(text(view.root).includes('512 MiB'));
+  assert.ok(text(view.root).includes('Chiamata fallita'));
+  await act(async () => button('In uso').props.onClick());
   await act(async () => button('Cambia').props.onClick());
   const selects = view.root.findAllByType('select');
   await act(async () => selects[1].props.onChange({ target: { value: 'gemma3:4b' } }));

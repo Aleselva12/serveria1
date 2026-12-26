@@ -200,6 +200,7 @@ def list_ollama_models() -> list[dict]:
     return [
         {
             "name": str(item.get("name", "")),
+            "digest": item.get("digest"),
             "size": int(item.get("size", 0) or 0),
             "running": str(item.get("name", "")) in running,
         }
