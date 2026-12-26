@@ -756,6 +756,11 @@ export default function Calendar() {
                   {p.payload.all_day && " · Tutto il giorno (fine esclusa)"}
                 </p>
               )}
+              {p.action !== "delete" && (
+                <p>{p.payload.reminder_minutes === null ? "Nessun promemoria" :
+                  p.payload.reminder_minutes === undefined && p.action === "update" ? "Promemoria invariato" :
+                  `Promemoria ${p.payload.reminder_minutes ?? 30} minuti prima`}</p>
+              )}
               {p.payload.notes && <p>{p.payload.notes}</p>}
               {p.reason && <p>{p.reason}</p>}
               {p.previous.start && (

@@ -403,8 +403,12 @@ def _conditional_event_request(event_id: str, expected_version: int, *, data: di
             calendarId=calendar_id(), eventId=event_id, sendUpdates="none",
         )
     else:
+        body = _google_body(data)
+        if "reminder_minutes" not in data:
+            # Preserve the provider's full reminder list, including calendar defaults.
+            body.pop("reminders")
         request = calendar_service.events().patch(
-            calendarId=calendar_id(), eventId=event_id, body=_google_body(data), sendUpdates="none",
+            calendarId=calendar_id(), eventId=event_id, body=body, sendUpdates="none",
         )
     request.headers["If-Match"] = etag
     try:

@@ -160,7 +160,8 @@ def _google_proposal(row: dict) -> dict:
         "event_id": payload.get("event_id"),
         "expected_version": payload.get("version"),
         "payload": {name: payload[name] for name in
-                    ("title", "start", "end", "all_day", "notes") if name in payload},
+                    ("title", "start", "end", "all_day", "notes", "reminder_minutes")
+                    if name in payload and not (name == "reminder_minutes" and payload[name] == "keep")},
         "previous": {},
         "reason": payload.get("reason") or "",
         "status": row["status"],
