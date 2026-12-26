@@ -210,6 +210,16 @@ export default function ModelsHub() {
         </div>
         <div className="mh-row"><span className="mh-label">Dichiara</span><DeclaredChips model={role.details} /></div>
         <div className="mh-row"><span className="mh-label">Prova Cora</span><TrialChips trial={role.details?.last_trial ?? null} labels={hub.capabilities} /></div>
+        <div className="mh-row"><span className="mh-label">Uso osservato</span>
+          {role.evidence?.reply ? <span className={role.evidence.reply.matched ? "mh-note" : "mh-warning"}>
+            {role.evidence.reply.matched ? "Modello confermato" : "Modello diverso da quello richiesto"} · {new Date(role.evidence.reply.at).toLocaleString("it-IT")}
+          </span> : <span className="mh-muted">Nessuna risposta verificabile per questa scelta</span>}
+        </div>
+        {role.evidence?.probe && <div className="mh-row"><span className="mh-label">Test del ruolo</span>
+          <span className={role.evidence.probe.tool ? "mh-note" : "mh-warning"}>
+            {role.evidence.probe.tool ? "Chiamata simulata corretta" : "Chiamata simulata non riuscita"} · {new Date(role.evidence.probe.at).toLocaleString("it-IT")}
+          </span>
+        </div>}
         {role.warnings.map(w => <p key={w} className={w.startsWith("Mai provato") ? "mh-note" : "mh-warning"}>{w}</p>)}
         {editing === role.agent_id && <ChangeModel role={role} hub={hub} onDone={message => { setEditing(""); setNotice(message); void load(); }} />}
       </section>)}</div>
@@ -217,6 +227,18 @@ export default function ModelsHub() {
       <p className="mh-muted">La trascrizione dell'audio usa un modello a parte (Whisper): lo scegli nella scheda Trascrizione.</p>
     </>}
     {hub && view === "catalogo" && <ModelCatalog hub={hub} onInstalled={() => {void load();bump(n=>n+1)}} />}
+    {view === "benchmark" && hub?.comparison && <section className="section-card">
+      <h3>CPU e GPU a confronto · {hub.comparison.model}</h3>
+      <p className="mh-muted">{new Date(hub.comparison.at).toLocaleString("it-IT")} · Stessi dati e parametri, contesto {hub.comparison.context}. Mediane di tre risposte a modello già caricato.</p>
+      {(["cpu", "gpu"] as const).map(key => {
+        const sample = hub.comparison![key];
+        return <div className="mh-row" key={key}>
+          <strong>{key === "cpu" ? "CPU" : hub.comparison!.device}</strong>
+          <span>{sample.tps.toLocaleString("it-IT")} token/s · {sample.seconds.toLocaleString("it-IT")} s · picco VRAM {sample.mib} MiB</span>
+          <span className={"mh-chip " + (sample.tool ? "yes" : "no")}>{sample.tool ? "Chiamata corretta" : "Chiamata fallita"}</span>
+        </div>;
+      })}
+    </section>}
     {view === "benchmark" && <ModelBenchmarks />}
     {view === "trascrizione" && <WhisperModels memoryBytes={hub?.machines.find(m => m.id === "local")?.memory_bytes} />}
     {hub && view === "installati" && <>

@@ -15,11 +15,14 @@ export type HubMachine = {
   id: string; name: string; kind: "server" | "worker"; enabled: boolean; reachable: boolean;
   models: HubModel[]; detail?: string; memory_bytes?: number | null;
 };
+type Measurement = { tps: number; seconds: number; mib: number; tool: boolean };
+type Comparison = { model: string; device: string; at: string; context: number; cpu: Measurement; gpu: Measurement };
 export type HubRole = {
+  evidence?: { reply?: { at: string; matched: boolean }; probe?: { at: string; tool: boolean } };
   agent_id: string; role: string; label: string; needs_tools: boolean; model: string; machine_id: string;
   machine_name: string; source: string; details: HubModel | null; warnings: string[];
 };
-export type Hub = { roles: HubRole[]; machines: HubMachine[]; general_model: string; capabilities: Record<string, string> };
+export type Hub = { comparison?: Comparison | null; roles: HubRole[]; machines: HubMachine[]; general_model: string; capabilities: Record<string, string> };
 
 export type CatalogItem = {
   id: string; source: "ollama" | "huggingface"; name: string; url: string; updated?: string | null;

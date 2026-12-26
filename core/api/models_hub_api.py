@@ -62,7 +62,7 @@ def _machines(usage: dict) -> list[dict]:
     from core.models import list_ollama_models
     machines = []
     try:
-        local = [_model_row("local", m["name"], m["size"], usage, running=m["running"]) for m in list_ollama_models()]
+        local = [dict(_model_row("local", m["name"], m["size"], usage, running=m["running"]), digest=m.get("digest")) for m in list_ollama_models()]
         import psutil
         machines.append({"id": "local", "name": "Server Cora (Ollama e llama.cpp)", "kind": "server",
                          "enabled": True, "reachable": True, "models": local,
@@ -113,6 +113,10 @@ def hub():
     machines = _machines(usage)
     by_machine = {m["id"]: m for m in machines}
     assigned = bindings()
+    from core import model_checks, model_evidence
+    observed = model_evidence.observations()
+    probes = model_checks.read("model-role-checks.json")
+    pair = model_checks.comparison(model_checks.read("model-pair.json"), by_machine.get("local", {}).get("models", []))
     roles = []
     for agent_id, label in ROLE_LABELS.items():
         role = ROLES[agent_id]
@@ -124,9 +128,10 @@ def hub():
                       "machine_name": (machine or {}).get("name", "Worker non registrato"),
                       "source": "assegnato" if role in assigned else "modello generale",
                       "details": model_row,
+                      "evidence": model_checks.evidence(resolved, (model_row or {}).get("digest"), observed, probes),
                       "warnings": _warnings(model_row, True) if machine and machine.get("reachable") else
                       ["Macchina non raggiungibile: capacità e prove non leggibili ora."]})
-    return {"roles": roles, "machines": machines, "general_model": get_default_model_name("supervisor"),
+    return {"comparison": pair, "roles": roles, "machines": machines, "general_model": get_default_model_name("supervisor"),
             "capabilities": CAPABILITIES}
 
 
